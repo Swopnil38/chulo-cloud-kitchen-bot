@@ -60,7 +60,8 @@ def system_prompt(kitchen_name: str, menu_block: str, faq_text: str) -> str:
 
 def user_prompt(text: str, ctx: NLUContext) -> str:
     cart = ", ".join(ctx.cart_codes) if ctx.cart_codes else "empty"
-    clean = " ".join((text or "").split())[:MAX_USER_TEXT]
+    # angle brackets are neutralised so the text cannot close the <msg> wrapper
+    clean = " ".join((text or "").split())[:MAX_USER_TEXT].replace("<", "‹").replace(">", "›")
     return (f"Conversation step: {ctx.state.value}. Cart: {cart}.\n"
             f"Customer message (between <msg> tags):\n<msg>{clean}</msg>\n"
             "Return the JSON object only.")
