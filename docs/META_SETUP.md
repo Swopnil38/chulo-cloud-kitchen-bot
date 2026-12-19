@@ -1,6 +1,6 @@
 # Meta setup guide (Messenger, Instagram, WhatsApp)
 
-This is the owner's checklist for connecting the kitchen bot to **Facebook Messenger**, **Instagram DM**
+This is the owner's checklist for connecting Chulo to **Facebook Messenger**, **Instagram DM**
 and **WhatsApp** through Meta's free official APIs. It is written for a kitchen in Nepal and assumes no
 programming experience. Plan for **2–3 evenings** of clicking, plus **a few days to 2 weeks** of waiting
 for Meta's business verification and App Review.
@@ -233,7 +233,7 @@ approved in about 1–2 days.
 
 The 24-hour test token is not suitable for the kitchen. Create a permanent one:
 
-1. **Business settings → Users → System users → Add.** Name `kitchen-bot`, role **Admin**.
+1. **Business settings → Users → System users → Add.** Name `chulo`, role **Admin**.
 2. **Assign assets**:
    * *Apps* → your app → **Full control**.
    * *WhatsApp accounts* → your WhatsApp Business Account → **Full control**.
