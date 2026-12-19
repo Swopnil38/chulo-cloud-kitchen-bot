@@ -60,17 +60,18 @@ def phone_from_wa_id(wa_id: str) -> str | None:
 
 
 def clean_name(text: str) -> str | None:
-    """2..60 chars of letters, spaces and . ' - ; returned title-cased."""
+    """2..60 chars of letters, spaces and . ' - ; first letter of each word upper-cased."""
     if not text:
         return None
     name = _collapse(_strip_controls(text)).strip(" .-'")
     if not 2 <= len(name) <= 60:
         return None
-    if not all(ch.isalpha() or ch in _NAME_EXTRA for ch in name):
+    if not all(ch.isalpha() or ch in _NAME_EXTRA or unicodedata.category(ch).startswith("M")
+               for ch in name):
         return None
     if sum(ch.isalpha() for ch in name) < 2:
         return None
-    return " ".join(w[:1].upper() + w[1:].lower() if w.isascii() else w for w in name.split())
+    return " ".join(w[:1].upper() + w[1:] for w in name.split())
 
 
 def clean_address(text: str) -> str | None:
