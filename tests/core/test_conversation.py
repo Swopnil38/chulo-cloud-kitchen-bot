@@ -767,3 +767,14 @@ async def test_cancel_after_fonepay_claim_keeps_order_for_staff(pchat: Chat,
     await pay_container.orders.mark_paid(order_id, method=PaymentMethod.FONEPAY,
                                          payment_ref="staff")
     assert pchat.state is ConvState.ORDER_PLACED
+
+
+@pytest.mark.parametrize("typed", ["change", "change payment"])
+async def test_change_on_confirm_screen_picks_payment_not_note(chat: Chat, typed: str) -> None:
+    await _fill_cart(chat)
+    await _to_payment(chat)
+    await chat.tap("PAY:cod")
+    assert chat.state is ConvState.CONFIRM_ORDER
+    await chat.text(typed)
+    assert chat.state is ConvState.CHOOSE_PAYMENT
+    assert "note" not in chat.ctx

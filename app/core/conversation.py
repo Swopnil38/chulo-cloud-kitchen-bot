@@ -409,6 +409,8 @@ class ConversationEngine:
                 return await self._confirm_yes(w)
             if norm in {"edit", "edit cart", "change order"}:
                 return self._to_cart(w)
+            if norm in CHANGE_WORDS:
+                return await self._pay(w, "change")
             note = clean_note(body)
             if note is None:
                 return None
