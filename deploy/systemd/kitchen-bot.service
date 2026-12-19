@@ -1,0 +1,21 @@
+# Kitchen bot web app as a systemd service (Linux).
+# `make autostart-install` fills in the placeholder values; see docs/DEPLOYMENT.md.
+# The app reads .env itself from WorkingDirectory, so no EnvironmentFile is needed.
+[Unit]
+Description=Kitchen ordering bot (FastAPI, one worker)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{USER}}
+WorkingDirectory={{REPO}}
+ExecStart="{{PYTHON}}" -m scripts.serve
+Environment=PYTHONUNBUFFERED=1
+Restart=always
+RestartSec=5
+StandardOutput=append:{{LOG_DIR}}/systemd-app.log
+StandardError=append:{{LOG_DIR}}/systemd-app.log
+
+[Install]
+WantedBy=multi-user.target
