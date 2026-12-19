@@ -1,0 +1,12 @@
+# Placeholder menu for the skeleton; the full sample menu ships with the core workstream.
+currency: NPR
+categories:
+  - id: momo
+    title: Momo
+    items:
+      - {code: MOMO-CHK-STEAM, name: Chicken Steam Momo, price: 220, description: "10 pcs with tomato achar", aliases: [chicken momo]}
+      - {code: MOMO-VEG-STEAM, name: Veg Steam Momo, price: 170, veg: true, aliases: [veg momo]}
+  - id: drinks
+    title: Drinks
+    items:
+      - {code: DRK-COKE, name: Coke 500ml, price: 80, aliases: [coke]}
