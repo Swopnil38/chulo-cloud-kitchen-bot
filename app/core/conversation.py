@@ -708,7 +708,10 @@ class ConversationEngine:
     def _checkout_blocker(self, w: _Work) -> list[OutgoingMessage] | None:
         """Shared checks for checkout and Confirm: availability, hours, minimum."""
         removed = w.cart.drop_unavailable(self.menu)
-        if removed or w.cart.is_empty():
+        if removed:
+            return self._to_cart(w, f"Sorry, {self._names(removed)} is no longer available "
+                                    "and was removed. Please check your cart.")
+        if w.cart.is_empty():
             return self._to_cart(w)
         if not is_open(w.now, self.settings):
             w.state = ConvState.CART_REVIEW
