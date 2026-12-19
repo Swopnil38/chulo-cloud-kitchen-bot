@@ -18,7 +18,7 @@ Customers message the kitchen on **Facebook Messenger**, **Instagram DM** or **W
 
 Design goals, in priority order: **zero running cost**, **reliability on a single small PC**, **few outbound WhatsApp messages**, **simple code a small team can maintain**.
 
-Locale: Nepal. Currency NPR (stored as integer rupees). Timezone `Asia/Kathmandu` (UTC+05:45). Phone numbers are Nepali mobiles matching `9[678]XXXXXXXX` (NTC 984–986/974–976, Ncell 980–982/970, Smart Cell 961–962/988; optional `+977`/`977` prefix). Bot language: simple English with light Nepali greetings ("Namaste"); the NLU must understand romanised Nepali ("2 plate momo chahiyo", "kati ho?").
+Locale: Nepal. Currency NPR (stored as integer rupees). Timezone `Asia/Kathmandu` (UTC+05:45). Phone numbers are Nepali mobiles matching `9[678]XXXXXXXX` (e.g. NTC 984/985/986, Ncell 980/981/982, Smart Cell 961/962/988; optional `+977`/`977` prefix). Bot language: simple English with light Nepali greetings ("Namaste"); the NLU must understand romanised Nepali ("2 plate momo chahiyo", "kati ho?").
 
 ---
 
