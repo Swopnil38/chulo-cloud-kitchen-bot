@@ -94,7 +94,8 @@ class PaymentServiceImpl:
                                       provider_txn_id=check.provider_txn_id, raw=raw,
                                       verified_at=now)
                 store.set_order_alert(self.session_factory, order.id, AMOUNT_MISMATCH_ALERT, now)
-                if old not in ("failed", "expired", "cancelled", "completed"):
+                if (old not in ("failed", "expired", "cancelled", "completed")
+                        and self._is_current_method(order, method)):
                     return await self.orders.mark_payment_failed(
                         order.id, payment_ref=payment.provider_ref,
                         reason="amount did not match", notify=True)
@@ -110,6 +111,8 @@ class PaymentServiceImpl:
                                   provider_txn_id=check.provider_txn_id, raw=raw)
             if old in ("failed", "expired", "cancelled"):
                 return order  # already handled once
+            if not self._is_current_method(order, method):
+                return self.orders.get(order.id)  # attempt of a method the customer left
             return await self.orders.mark_payment_failed(
                 order.id, payment_ref=payment.provider_ref,
                 reason=f"{method.value} payment {check.status}", notify=notify)
@@ -120,6 +123,16 @@ class PaymentServiceImpl:
                          status="pending" if check.status == "pending" else payment.status,
                          provider_txn_id=check.provider_txn_id, raw=raw)
         return order
+
+    @staticmethod
+    def _is_current_method(order: OrderView, method: PaymentMethod) -> bool:
+        """A failed attempt only fails the order while the order still uses that method.
+
+        Fonepay reuses its first payments row, so after Fonepay -> eSewa -> Fonepay the
+        abandoned eSewa attempt is the newest row and the latest-row guard alone would let
+        its expiry fail a Fonepay order the customer has already paid and claimed.
+        """
+        return order.payment_method is method
 
     async def check_payment(self, payment: Payment) -> ProviderCheck | None:
         provider = self.providers.get(PaymentMethod(payment.provider))

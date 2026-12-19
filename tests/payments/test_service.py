@@ -168,3 +168,27 @@ async def test_reconcile_skips_manual_and_survives_errors(pc, svc, clock) -> Non
     # claimed Fonepay orders are left for staff
     assert pc.orders.get(fone.id).status is OrderStatus.AWAITING_PAYMENT
     assert pc.orders.get(order.id).status is OrderStatus.CANCELLED
+
+
+async def test_abandoned_attempt_of_another_method_does_not_fail_the_order(pc, svc) -> None:
+    # Fonepay -> eSewa (link opened) -> back to Fonepay, paid and claimed. The eSewa row is the
+    # newest payments row, but its expiry must not fail the order or drop the claim.
+    order = make_order(pc, PaymentMethod.FONEPAY)
+    await svc.start(order)
+    pc.orders.change_method(order.id, PaymentMethod.ESEWA)
+    esewa = _esewa_attempt(pc, pc.orders.get(order.id))
+    back = pc.orders.change_method(order.id, PaymentMethod.FONEPAY)
+    await svc.start(back)
+    pc.orders.set_payment_claimed(order.id)
+    sent = len(pc.notifier.sent)
+    view = await svc.apply_check(esewa, ProviderCheck("expired", None, None, {}))
+    assert view.payment_status is PaymentStatus.PENDING
+    assert view.payment_claimed is True
+    assert len(pc.notifier.sent) == sent
+    assert store.get(pc.session_factory, esewa.id).status == "expired"
+    # a wrong-amount answer for the abandoned method alerts staff but keeps the order open
+    khalti = store.create(pc.session_factory, order=order, provider="khalti",
+                          provider_ref="pidx-old", status="initiated", now=svc.clock())
+    view = await svc.apply_check(khalti, ProviderCheck("completed", "K", 5, {}))
+    assert view.payment_status is PaymentStatus.PENDING and view.payment_claimed is True
+    assert view.payment_alert == AMOUNT_MISMATCH_ALERT
