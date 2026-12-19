@@ -177,7 +177,10 @@ class EsewaProvider(PaymentProvider):
         self.clock = clock
 
     def configured(self) -> bool:
-        return bool(self.settings.esewa_product_code and self.settings.esewa_secret_key)
+        s = self.settings
+        if s.app_env == "prod" and s.esewa_env != "live":
+            return False  # public test credentials would "pay" real orders for free
+        return bool(s.esewa_product_code and s.esewa_secret_key)
 
     async def start(self, order: OrderView) -> PaymentStart:
         url = pay_link(self.settings, self.method, order.order_ref)

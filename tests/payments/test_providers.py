@@ -119,3 +119,17 @@ def test_fonepay_hidden_until_the_qr_image_exists(make_container, settings) -> N
     assert PaymentMethod.FONEPAY not in c.payments.available_methods()
     qr.write_bytes(b"\x89PNG\r\n\x1a\n")
     assert PaymentMethod.FONEPAY in c.payments.available_methods()
+
+
+def test_test_mode_wallets_are_never_offered_in_prod(make_container) -> None:
+    # eSewa/Khalti test credentials are public: in prod a sandbox "payment" would confirm a
+    # real order for free
+    c = make_container(app_env="prod", khalti_secret_key="test_key")
+    methods = c.payments.available_methods()
+    assert PaymentMethod.ESEWA not in methods and PaymentMethod.KHALTI not in methods
+    assert PaymentMethod.COD in methods
+    c = make_container(app_env="prod", esewa_env="live", esewa_product_code="SHOP",
+                       esewa_secret_key="live-secret", khalti_env="live",
+                       khalti_secret_key="live_key")
+    methods = c.payments.available_methods()
+    assert PaymentMethod.ESEWA in methods and PaymentMethod.KHALTI in methods

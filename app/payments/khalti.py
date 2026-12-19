@@ -162,6 +162,8 @@ class KhaltiProvider(PaymentProvider):
         self.clock = clock
 
     def configured(self) -> bool:
+        if self.settings.app_env == "prod" and self.settings.khalti_env != "live":
+            return False  # sandbox payments use public test wallets
         return bool(self.settings.khalti_secret_key)
 
     async def start(self, order: OrderView) -> PaymentStart:
