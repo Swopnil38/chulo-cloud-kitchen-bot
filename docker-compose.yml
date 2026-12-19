@@ -1,0 +1,33 @@
+# Linux server option: the bot plus a local Ollama model server.
+#   cp .env.example .env    (fill it in)
+#   docker compose up -d --build
+#   docker compose exec ollama ollama pull qwen2.5:1.5b
+# The kitchen board is on http://127.0.0.1:8000/kitchen (published on localhost only).
+# Run cloudflared on the host (docs/DEPLOYMENT.md) pointing at http://127.0.0.1:8000.
+services:
+  app:
+    build: .
+    image: kitchen-bot
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      APP_HOST: 0.0.0.0
+      OLLAMA_BASE_URL: http://ollama:11434
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./data:/app/data
+    depends_on:
+      - ollama
+
+  ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    volumes:
+      - ollama:/root/.ollama
+    # Uncomment to reach Ollama from the host as well
+    # ports:
+    #   - "127.0.0.1:11434:11434"
+
+volumes:
+  ollama:
