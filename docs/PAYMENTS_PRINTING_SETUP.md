@@ -302,8 +302,9 @@ If a print fails during service, the order card shows a red **Print failed** ban
 
 * Open `http://<kitchen-pc-ip>:8000/kitchen` on the kitchen PC or a tablet on the same Wi-Fi
   (set `APP_HOST=0.0.0.0` to allow tablets). It is never reachable through the tunnel.
-* Log in with `KITCHEN_USERNAME` / `KITCHEN_PASSWORD`. If the password is empty, a random one is
-  generated at start-up and written once to the log (`data/logs/app.log`). Set your own in `.env`.
+* Log in with `KITCHEN_USERNAME` / `KITCHEN_PASSWORD`. `make setup` puts a random password in `.env`;
+  change it there if you like. With `APP_ENV=prod` the bot refuses to start without one (in `dev`
+  an empty password gets a random one per run, shown only in the terminal).
 
 ---
 

@@ -5,6 +5,7 @@ import asyncio
 import contextlib
 import logging
 import secrets
+import sys
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
@@ -36,7 +37,10 @@ def _prepare(container: Container) -> None:
             raise RuntimeError("Refusing to start in prod: " + "; ".join(problems))
     if not s.kitchen_password:
         s.kitchen_password = secrets.token_urlsafe(12)
-        log.warning("Kitchen password not set; generated: %s", s.kitchen_password)
+        # dev only (prod refuses to start without one): shown on the console, never in the log file
+        print(f"Kitchen password not set; generated for this run: {s.kitchen_password}",
+              file=sys.stderr)
+        log.warning("Kitchen password not set; a random one was generated for this run")
     log.info(
         "kitchen-bot %s env=%s menu=%s channels: messenger=%s instagram=%s whatsapp=%s "
         "llm=%s printer=%s payments=%s",

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
+from app.config import Settings
 from app.main import create_app
 
 
@@ -25,3 +26,9 @@ def test_generated_kitchen_password_when_unset(make_container) -> None:
     container = make_container(kitchen_password="")
     with TestClient(create_app(container)):
         assert len(container.settings.kitchen_password) >= 12
+
+
+def test_prod_requires_kitchen_password() -> None:
+    problems = Settings(_env_file=None, app_env="prod", app_secret_key="x",
+                        meta_verify_token="y", kitchen_password="").validate_for_prod()
+    assert "KITCHEN_PASSWORD is required" in problems

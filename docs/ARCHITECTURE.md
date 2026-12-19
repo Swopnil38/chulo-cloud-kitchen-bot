@@ -484,7 +484,7 @@ The sink runs only if `rowcount == 1`; a concurrent second confirm sees `rowcoun
 | `KITCHEN_USERNAME` / `KITCHEN_PASSWORD` | `kitchen` / — | always enforced; random one generated and logged at startup if unset |
 | `KITCHEN_REFRESH_SECONDS` | `10` | |
 
-In `APP_ENV=prod` the app refuses to start if `APP_SECRET_KEY`, `META_VERIFY_TOKEN` or an enabled channel's token/secret is missing, or if `ESEWA_ENV=live` while the secret is still the public test key.
+In `APP_ENV=prod` the app refuses to start if `APP_SECRET_KEY`, `META_VERIFY_TOKEN`, `KITCHEN_PASSWORD` or an enabled channel's token/secret is missing, or if `ESEWA_ENV=live` while the secret is still the public test key.
 
 ---
 

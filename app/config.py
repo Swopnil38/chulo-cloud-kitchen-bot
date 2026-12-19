@@ -169,6 +169,8 @@ class Settings(BaseSettings):
             problems.append("APP_SECRET_KEY is required")
         if not self.meta_verify_token:
             problems.append("META_VERIFY_TOKEN is required")
+        if not self.kitchen_password:
+            problems.append("KITCHEN_PASSWORD is required")
         if self.messenger_enabled:
             if not self.messenger_page_access_token:
                 problems.append("MESSENGER_PAGE_ACCESS_TOKEN is required (Messenger enabled)")
