@@ -1,0 +1,26 @@
+{
+  "object": "page",
+  "entry": [
+    {
+      "id": "100000000000001",
+      "time": 1766130000000,
+      "messaging": [
+        {
+          "sender": {
+            "id": "100000000000001"
+          },
+          "recipient": {
+            "id": "7000000000000001"
+          },
+          "timestamp": 1766130000000,
+          "message": {
+            "mid": "m_echo1",
+            "is_echo": true,
+            "app_id": 1,
+            "text": "Namaste"
+          }
+        }
+      ]
+    }
+  ]
+}

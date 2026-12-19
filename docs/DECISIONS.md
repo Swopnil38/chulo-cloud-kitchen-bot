@@ -46,6 +46,49 @@ Short records of choices made where the docs were silent or ambiguous. Newest at
 - **Tests** run with `--import-mode=importlib` and the repo root on `pythonpath`, so test files in
   different folders may share a basename and can import `tests.conftest` constants.
 
+## meta-channels
+
+- **Default model is `qwen2.5:1.5b`, not `qwen2.5:3b`.** The 3B Qwen 2.5 weights use the Qwen Research
+  Licence (non-commercial); 1.5B and 7B are Apache-2.0. Changed the default in `app/config.py` and
+  `.env.example` (core files, one line each); `docs/AI_SETUP.md` lists commercially usable options.
+  ARCHITECTURE §3/§7/§10 now state `qwen2.5:1.5b` as well.
+- **WhatsApp `url_button` + options = one call.** A `cta_url` message cannot carry reply buttons, so when a
+  message has both, the link goes into the body text (clickable on WhatsApp) and the options are sent as
+  buttons/list: 1 billable message instead of 2. A `url_button` alone still uses `cta_url`.
+- **WhatsApp image + options**: image without caption, then the buttons with the text (2 calls, as
+  designed). Image without options: one call with the text as caption.
+- **WhatsApp duplicate titles** after truncation get a ` 2`, ` 3` suffix (the API rejects duplicates).
+- **Ignored inbound events that would otherwise cost a reply**: WhatsApp `reaction`/`system`, Messenger
+  and Instagram reactions, reads, deliveries, echoes, Instagram story mentions/shares/reels. Stickers
+  (e.g. Messenger thumbs-up) are `unsupported`, never `media`, so they cannot mark a Fonepay order as paid.
+- **Messenger `url_button` with text over 640 chars**: full text first, then the button template with a
+  short line (2 free calls). Quick replies always ride on the last body.
+- **Instagram payment link** is appended to the text after cutting the text so the URL is never truncated
+  (1,000-byte limit).
+- **Webhook adapters when the notifier is a stub** (tests, CLI): `app/web/webhooks.adapters_for` builds and
+  caches a set of adapters on the container, so parsing works with `LoggingNotifier`.
+- **Graph send retries**: once on 500/502/503/504, timeouts and network errors (1 s); 4xx is logged with
+  Meta's error code and not retried. A failed body stops the rest of that message and of the batch, so the
+  customer never sees replies out of order. Every API call is one `outbound_log` row via `budget.record`
+  (read receipts are not recorded).
+- **`WHATSAPP_HARD_STOP=true`** refuses WhatsApp sends once the month's billable count reaches
+  `WHATSAPP_MONTHLY_FREE`; default false (lean mode only).
+- **Handshake with an empty `META_VERIFY_TOKEN`** is refused (403); a disabled channel answers 404 on both
+  routes, and Meta's dashboard verification therefore requires the channel to be enabled first.
+- **Empty app secret** rejects every POST (403) even in dev; `scripts/simulate_webhook.py` signs with
+  the configured secret.
+- **Keyword NLU**: a question without an explicit quantity ("is tea available?") is never an order
+  (`show_menu` instead); a bare dish family ("2 plate momo") shows the menu rather than guessing a variant;
+  quantities outside 1–20 are ignored; `chha`/`sat` are not number words (they are common Nepali/English
+  words).
+- **LLM NLU**: very short texts (≤ 2 words) that keywords understand skip the model. A model answer of
+  `unknown` defers to a keyword hit. `add_items` without a valid code and `faq` without an answer count as
+  failures (keyword fallback). Sentences in FAQ answers that mention a price are removed. Customer text in
+  the prompt is wrapped in `<msg>` with angle brackets neutralised. An `asyncio.wait_for` cap of
+  `LLM_TIMEOUT_SECONDS + 1` protects against servers that ignore the HTTP timeout.
+- **`docs/AI_SETUP.md`** added (not in the plan's layout) for the owner's Ollama / free-provider setup;
+  `docs/DEPLOYMENT.md` can link to it.
+
 ## Payments-kitchen workstream
 
 - **One path for provider answers.** `PaymentServiceImpl.apply_check(payment, check)` is used by the
@@ -111,6 +154,15 @@ Short records of choices made where the docs were silent or ambiguous. Newest at
   being saved as the order note. Other free text there is still the note (IMPLEMENTATION_PLAN §core).
 - **Command words are not names.** At the name prompt, replies such as *checkout*, *hello*, *yes*, *ok*
   get the invalid-name hint.
+
+## meta-channels QA pass
+
+- **Phone numbers starting 96 are valid.** Nepali mobiles match `9[678]\d{8}` (Smart Cell uses 961/962);
+  `+977`/`977`/`00977`/`0` prefixes are still stripped. Log masking covers
+  96x numbers too.
+- **Engine failure opens the reply window.** When the engine crashes, the inbound time is still recorded,
+  so a brand-new customer (or one returning after 24 h) receives the apology instead of being blocked by
+  the 24 h window check.
 
 ## Payments-kitchen QA pass
 

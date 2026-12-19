@@ -18,7 +18,7 @@ Customers message the kitchen on **Facebook Messenger**, **Instagram DM** or **W
 
 Design goals, in priority order: **zero running cost**, **reliability on a single small PC**, **few outbound WhatsApp messages**, **simple code a small team can maintain**.
 
-Locale: Nepal. Currency NPR (stored as integer rupees). Timezone `Asia/Kathmandu` (UTC+05:45). Phone numbers are Nepali mobiles (`98XXXXXXXX` / `97XXXXXXXX`, optional `+977`). Bot language: simple English with light Nepali greetings ("Namaste"); the NLU must understand romanised Nepali ("2 plate momo chahiyo", "kati ho?").
+Locale: Nepal. Currency NPR (stored as integer rupees). Timezone `Asia/Kathmandu` (UTC+05:45). Phone numbers are Nepali mobiles matching `9[678]XXXXXXXX` (e.g. NTC 984/985/986, Ncell 980/981/982, Smart Cell 961/962/988; optional `+977`/`977` prefix). Bot language: simple English with light Nepali greetings ("Namaste"); the NLU must understand romanised Nepali ("2 plate momo chahiyo", "kati ho?").
 
 ---
 
@@ -95,7 +95,7 @@ Single process (**uvicorn `--workers 1`**, always: per-user locks, the printer l
 | Printing | python-escpos (imported lazily), CUPS `lp` / Windows `os.startfile(..., "print")`, or file |
 | Config | pydantic-settings, `.env` |
 | Menu | YAML (`data/menu.yaml`) loaded at startup, hot-reload on kitchen screen button |
-| AI | Ollama `/api/chat` (default `qwen2.5:3b`), or any OpenAI-compatible endpoint |
+| AI | Ollama `/api/chat` (default `qwen2.5:1.5b`, Apache-2.0; `qwen2.5:3b` is not used because its licence forbids commercial use), or any OpenAI-compatible endpoint |
 | Tests | pytest, pytest-asyncio (`asyncio_mode = auto`), respx (httpx mocking) |
 | Timezone data | `tzdata` package (required on Windows for `zoneinfo`) |
 
@@ -113,7 +113,7 @@ All timestamps stored as timezone-aware UTC (`DateTime(timezone=True)`); display
 | channel_user_id | str(64) | PSID / IGSID / wa_id |
 | display_name | str(120) null | from WhatsApp `contacts.profile.name` when available |
 | name | str(120) null | name given for delivery |
-| phone | str(20) null | normalised `98XXXXXXXX` |
+| phone | str(20) null | normalised 10 digits `9[678]XXXXXXXX` |
 | address | text null | last delivery address |
 | created_at, updated_at | datetime | |
 
@@ -288,7 +288,7 @@ Option(id, title, description=None)
 | | Messenger | Instagram | WhatsApp |
 |---|---|---|---|
 | Endpoint | `POST https://graph.facebook.com/{v}/me/messages` (Page access token) | `instagram_login` mode: `POST https://graph.instagram.com/{v}/me/messages` (IG user token, Bearer). `facebook_login` mode: same URL as Messenger with Page token. | `POST https://graph.facebook.com/{v}/{PHONE_NUMBER_ID}/messages` (Bearer system-user token) |
-| Text limit | 2000 chars | **1000 bytes** UTF-8 | 4096 (1024 inside interactive body) |
+| Text limit | 2000 chars | **1000 bytes** UTF-8 | 4096 (interactive body: 1024 for buttons/cta_url, 4096 for lists) |
 | ≤3 options | quick replies (title ≤20) | quick replies | `interactive.type=button` (≤3, title ≤20) |
 | 4–10 options | quick replies (max 13) + numbered lines with descriptions in text | quick replies + numbered lines in text | `interactive.type=list` (≤10 rows, row title ≤24, desc ≤72, button ≤20, section title ≤24) |
 | url_button | button template (`web_url`), text ≤640 | plain text with link appended (conservative) | `interactive.type=cta_url` (`display_text` ≤20) |
@@ -297,7 +297,7 @@ Option(id, title, description=None)
 
 `messaging_type: "RESPONSE"` is used for Messenger/IG replies. Outbound outside the 24 h window is **not attempted** in v1 (engine/notifier checks `sessions.last_inbound_at`); we never send paid templates.
 
-Default Graph API version: **`v26.0`** (`META_GRAPH_VERSION`; Meta docs currently show v26–v27 examples; bump in config only).
+Default Graph API version: **`v26.0`** (`META_GRAPH_VERSION`; v26.0 is the newest version, released 29 July 2026; bump in config only).
 
 ### WhatsApp message budget
 
@@ -324,7 +324,7 @@ Target metric: a full WhatsApp order ≤ **8 outbound messages** with buttons (F
 * Prompt = system prompt + compact menu (code, name, price, aliases) + `data/faq.md` + the customer's text. The model must return JSON `{"intent": ..., "items": [{"code": ..., "qty": ...}], "answer": ...}`.
 * **Validation**: unknown item codes dropped, qty clamped 1–20, `answer` truncated to 600 chars; FAQ answers must not invent prices — prices in the reply text are always rendered from the menu by the engine, not by the model.
 * **Fallback**: `KeywordNLU` (aliases from `menu.yaml`, Nepali/English keywords, number words "ek/dui/tin", FAQ keyword sections in `faq.md`). Used when provider is `none`, on timeout (`LLM_TIMEOUT_SECONDS`, default 8), on HTTP error or invalid JSON. Circuit breaker: after 3 consecutive failures skip the LLM for 5 minutes.
-* Cost: Ollama on the kitchen PC = 0. A 3B model needs ~3 GB RAM; on weak PCs use `qwen2.5:1.5b` or `LLM_PROVIDER=none`.
+* Cost: Ollama on the kitchen PC = 0. The default `qwen2.5:1.5b` (Apache-2.0) needs ~2 GB RAM; stronger PCs can use `qwen2.5:7b` (Apache-2.0); very weak PCs use `LLM_PROVIDER=none`. Do not use `qwen2.5:3b` (Qwen Research Licence, non-commercial). See docs/AI_SETUP.md.
 
 ---
 
@@ -462,7 +462,7 @@ The sink runs only if `rowcount == 1`; a concurrent second confirm sees `rowcoun
 | `NOTIFY_STATUSES_MESSENGER` / `_INSTAGRAM` / `_WHATSAPP` | `confirmed,ready,out_for_delivery` / same / `out_for_delivery` | |
 | `LLM_PROVIDER` | `ollama` | `ollama` \| `openai_compat` \| `none` |
 | `OLLAMA_BASE_URL` | `http://127.0.0.1:11434` | |
-| `LLM_MODEL` | `qwen2.5:3b` | |
+| `LLM_MODEL` | `qwen2.5:1.5b` | Apache-2.0 licence (see AI_SETUP.md) |
 | `LLM_BASE_URL` / `LLM_API_KEY` | — | openai_compat only |
 | `LLM_TIMEOUT_SECONDS` | `8` | |
 | `PAYMENT_METHODS` | `cod,esewa,khalti,fonepay` | order shown to customer |

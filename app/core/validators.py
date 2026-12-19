@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 import unicodedata
 
-_PHONE_RE = re.compile(r"^9[78]\d{8}$")
+_PHONE_RE = re.compile(r"^9[678]\d{8}$")
 _NAME_EXTRA = set(" .'-")
 
 NUMBER_WORDS: dict[str, int] = {
@@ -35,7 +35,7 @@ def _collapse(text: str) -> str:
 
 
 def normalize_np_phone(text: str) -> str | None:
-    """Accept +977/977/00977/0 prefixes, spaces and dashes; return '98XXXXXXXX' or None."""
+    """Accept +977/977/00977/0 prefixes, spaces and dashes; return '9[678]XXXXXXXX' or None."""
     if not text:
         return None
     digits = re.sub(r"[\s\-().]", "", text.translate(_DEVANAGARI_DIGITS))
