@@ -747,3 +747,23 @@ async def test_typed_add_reports_real_quantity_when_capped(core) -> None:
     await chat.text("15 chicken momo")
     assert chat.cart.qty_of("MOMO-CHK-STEAM") == 20
     assert chat.last[0].text.startswith("Added Chicken Steam Momo (now 20, max 20).")
+
+
+async def test_cancel_after_fonepay_claim_keeps_order_for_staff(pchat: Chat,
+                                                                pay_container) -> None:
+    await _fill_cart(pchat)
+    await _to_payment(pchat)
+    await pchat.tap("PAY:fonepay")
+    await pchat.tap("CONFIRM:yes")
+    order_id = pchat.ctx["pending_order_id"]
+    await pchat.tap("PAID:fonepay")
+    await pchat.text("cancel")
+    order = pay_container.orders.get(order_id)
+    assert order.status is OrderStatus.AWAITING_PAYMENT
+    assert order.payment_claimed
+    assert "9800000000" in pchat.text_out
+    # staff can still confirm the payment and the session follows the order
+    assert pchat.ctx["pending_order_id"] == order_id
+    await pay_container.orders.mark_paid(order_id, method=PaymentMethod.FONEPAY,
+                                         payment_ref="staff")
+    assert pchat.state is ConvState.ORDER_PLACED

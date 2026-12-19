@@ -931,6 +931,9 @@ class ConversationEngine:
         menu_opt = [_opt("MENU", "View Menu")]
         pending = self._pending_order(w)
         if pending is not None:
+            if is_unpaid_awaiting(pending) and pending.payment_claimed:
+                # the customer says they paid: only staff may cancel (refund) it
+                return [OutgoingMessage(text=text.handoff_cancel_claimed(pending, phone))]
             if is_unpaid_awaiting(pending):
                 await self.orders.cancel(pending.id, reason="customer", notify=False)
                 self._reset(w)
