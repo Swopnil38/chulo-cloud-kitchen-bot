@@ -1,0 +1,27 @@
+# Cloudflare named tunnel for the kitchen bot.
+#
+# 1. cp deploy/cloudflared/config.example.yml deploy/cloudflared/config.yml
+# 2. Replace <TUNNEL_ID>, the credentials path and bot.example.com.np (docs/DEPLOYMENT.md).
+# config.yml and the <TUNNEL_ID>.json credentials file are git-ignored: never commit them.
+#
+# Only the paths Meta and the payment providers need are public. Everything else,
+# including the kitchen screen (/kitchen), gets a 404 from Cloudflare. The app also
+# refuses non-public paths that arrive through the tunnel (defence in depth).
+
+tunnel: <TUNNEL_ID>
+# Absolute path. Default location after `cloudflared tunnel create`:
+#   macOS/Linux: /Users/<you>/.cloudflared/<TUNNEL_ID>.json  (Linux: /home/<you>/...)
+#   Windows:     C:\Users\<you>\.cloudflared\<TUNNEL_ID>.json
+credentials-file: /Users/<you>/.cloudflared/<TUNNEL_ID>.json
+
+ingress:
+  # Meta webhooks (Messenger, Instagram, WhatsApp) and payment pages / callbacks
+  - hostname: bot.example.com.np
+    path: ^/(webhooks|pay)/.*
+    service: http://127.0.0.1:8000
+  # Health check (used by `make doctor` and uptime monitors)
+  - hostname: bot.example.com.np
+    path: ^/healthz$
+    service: http://127.0.0.1:8000
+  # Everything else: 404
+  - service: http_status:404

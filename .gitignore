@@ -49,3 +49,7 @@ Thumbs.db
 .idea/
 .vscode/
 *.swp
+
+# Local tunnel config (copy of deploy/cloudflared/config.example.yml) and rendered services
+deploy/cloudflared/config.yml
+deploy/out/

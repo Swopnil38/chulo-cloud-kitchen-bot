@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.channels.base import truncate, truncate_utf8
+from app.channels.base import strip_bold, truncate, truncate_utf8
 from app.channels.instagram import InstagramAdapter
 from app.channels.messenger import MessengerAdapter
 from app.channels.whatsapp import WhatsAppAdapter
@@ -284,3 +284,50 @@ def test_endpoints_use_configured_version(meta_settings, http):
     assert WhatsAppAdapter(s, http).endpoint() == \
         "https://graph.facebook.com/v27.0/100000000000003/messages"
     assert MessengerAdapter(s, http).endpoint() == "https://graph.facebook.com/v27.0/me/messages"
+
+
+# ---------------------------------------------------------------- bold markers
+
+def test_strip_bold_removes_whatsapp_markers():
+    assert strip_bold("Order *CK-007* is *confirmed*") == "Order CK-007 is confirmed"
+    assert strip_bold("*Total: Rs 640*") == "Total: Rs 640"
+
+
+def test_strip_bold_keeps_lone_and_spaced_asterisks():
+    assert strip_bold("2 * 3 = 6") == "2 * 3 = 6"
+    assert strip_bold("rating 5*") == "rating 5*"
+    assert strip_bold("a ** b") == "a ** b"
+    assert strip_bold("*one\ntwo*") == "*one\ntwo*"
+
+
+def test_wa_keeps_bold_markers(wa):
+    [body] = wa.render(USER, OutgoingMessage(text="Order *CK-1* ok"))
+    assert body["text"]["body"] == "Order *CK-1* ok"
+
+
+def test_fb_strips_bold_markers(fb):
+    msg = OutgoingMessage(text="Tap *View Menu*", header="*Your cart*", footer="*menu*",
+                          options=[Option("A", "*Momo*")])
+    [body] = fb.render(USER, msg)
+    text = body["message"]["text"]
+    assert "*" not in text and "View Menu" in text and "Your cart" in text
+    assert body["message"]["quick_replies"][0]["title"] == "Momo"
+
+
+def test_fb_url_template_strips_bold(fb):
+    msg = OutgoingMessage(text="Pay for *CK-1*", url_button=UrlButton("Pay", "https://x.test/p"))
+    [body] = fb.render(USER, msg)
+    assert body["message"]["attachment"]["payload"]["text"] == "Pay for CK-1"
+
+
+def test_ig_strips_bold_markers(ig):
+    [body] = ig.render(USER, OutgoingMessage(text="Order *CK-1* is *confirmed*"))
+    assert body["message"]["text"] == "Order CK-1 is confirmed"
+
+
+def test_ig_url_text_strips_bold_but_keeps_url(ig):
+    url = "https://x.test/pay/a*b*c"
+    msg = OutgoingMessage(text="Pay for *CK-1*", url_button=UrlButton("Pay", url))
+    [body] = ig.render(USER, msg)
+    assert body["message"]["text"].startswith("Pay for CK-1")
+    assert body["message"]["text"].endswith(url)

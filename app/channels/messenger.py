@@ -5,7 +5,7 @@ import logging
 from datetime import UTC, datetime
 from typing import Any
 
-from app.channels.base import GRAPH_FB, ChannelAdapter, compose_text, truncate
+from app.channels.base import GRAPH_FB, ChannelAdapter, compose_text, strip_bold, truncate
 from app.contracts import Channel, IncomingMessage, OutgoingMessage
 
 log = logging.getLogger(__name__)
@@ -114,7 +114,7 @@ class PageMessagingAdapter(ChannelAdapter):
         return truncate(text, self.text_limit)
 
     def _quick_replies(self, msg: OutgoingMessage) -> list[dict[str, str]]:
-        return [{"content_type": "text", "title": truncate(o.title, QUICK_REPLY_TITLE),
+        return [{"content_type": "text", "title": truncate(strip_bold(o.title), QUICK_REPLY_TITLE),
                  "payload": o.id} for o in msg.options[:MAX_QUICK_REPLIES]]
 
     image_key = "attachment"
@@ -133,7 +133,8 @@ class PageMessagingAdapter(ChannelAdapter):
             image_body = self._image_body(user_id, msg.image_path)
             bodies.append(image_body)
         with_numbered = any(o.description for o in msg.options)
-        text = compose_text(msg, with_numbered=with_numbered)
+        # Messenger and Instagram do not render WhatsApp-style *bold*
+        text = strip_bold(compose_text(msg, with_numbered=with_numbered))
         if msg.url_button:
             bodies.extend(self._url_bodies(user_id, text, msg))
         elif text or msg.options:

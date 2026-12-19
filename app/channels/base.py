@@ -5,6 +5,7 @@ import asyncio
 import hashlib
 import hmac
 import logging
+import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Any, ClassVar
@@ -64,6 +65,14 @@ def truncate_utf8(text: str, max_bytes: int) -> str:
         out.append(ch)
         used += size
     return "".join(out).rstrip() + ELLIPSIS
+
+
+_BOLD = re.compile(r"\*(?=[^\s*])([^*\n]*?[^\s*])\*|\*([^\s*])\*")
+
+
+def strip_bold(text: str) -> str:
+    """Remove WhatsApp-style *bold* markers (Messenger/Instagram show them literally)."""
+    return _BOLD.sub(lambda m: m.group(1) or m.group(2), text)
 
 
 def numbered_lines(options: list[Option]) -> str:
