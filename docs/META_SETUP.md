@@ -11,6 +11,63 @@ for Meta's business verification and App Review.
 
 ---
 
+## Owner checklist (follow in order, tick each box)
+
+Each step points to the section below that explains it. You can do steps 1–6 in one evening; steps 7 and
+14 involve waiting for Meta.
+
+**Prepare first (nothing in Meta yet)**
+
+1. [ ] Owner's personal Facebook account with two-factor authentication on (§0).
+2. [ ] Business documents for Nepal, scanned clearly, with the **same legal name** on each (§0):
+   * one registration proof: company registration certificate (Office of the Company Registrar),
+     **or** PAN/VAT registration certificate (Inland Revenue Department), **or** ward/municipality
+     business (firm) registration certificate;
+   * one address proof: electricity (NEA) / water / internet bill or bank statement showing the business
+     name and address.
+3. [ ] A business email address and phone number you can receive a code on.
+4. [ ] A **new phone number for WhatsApp** (NTC or Ncell SIM, or a landline) that is **not** registered
+   on the WhatsApp or WhatsApp Business app (§5.1).
+5. [ ] A public **privacy policy** web page (free GitHub Pages / Google Sites page is fine; content in
+   §8.2). The same URL is used for Terms and for data-deletion instructions.
+6. [ ] The bot running behind its public HTTPS address (`docs/DEPLOYMENT.md`), and the `.env` note from §0.
+
+**Set up Meta**
+
+7. [ ] Create the business portfolio, add the Page and Instagram account, **start business verification**
+   (§1). Waiting time: 2 days to 2 weeks – continue meanwhile.
+8. [ ] Create the developer app (type *Business*), copy the app secret, fill in privacy policy URL, icon,
+   category (§2).
+9. [ ] Invent the verify token, put the secrets in `.env`, enable the channels, restart the bot (§3).
+10. [ ] Messenger: connect the Page, generate the Page token, verify the webhook, subscribe `messages` and
+    `messaging_postbacks`, test with `hi` (§4).
+11. [ ] WhatsApp: test with Meta's test number first (§5.2), then add display name (§5.3), register the
+    real number (§5.4), create the system user and permanent token (§5.5), configure the webhook (§5.6).
+12. [ ] Instagram: allow access to messages in the Instagram app, generate the token, copy the Instagram app
+    secret, verify the webhook, add a tester and test (§6).
+13. [ ] Run the end-to-end checks in §7.
+
+**Go live**
+
+14. [ ] App Review for Messenger and Instagram advanced access, with the screencast (§8). WhatsApp needs no
+    App Review for your own number.
+15. [ ] Switch the app to **Live** (§8.3 step 6).
+16. [ ] Calendar reminders: refresh the Instagram token every ~50 days; check the WhatsApp count on the
+    kitchen screen each month (§9, §10).
+
+**What it costs** (details in §9)
+
+| Item | Cost |
+|---|---|
+| Meta business portfolio, verification, developer app, App Review | Free |
+| Messenger and Instagram messages (both directions) | Free |
+| WhatsApp messages customers send you | Free |
+| WhatsApp bot replies inside the 24 h window | First **1,000 per month per business number free** (since 1 Oct 2026), then Meta's per-message rate for Nepal |
+| WhatsApp template / marketing messages | Not used by this bot |
+| Phone SIM for WhatsApp | One-time SIM cost (about NPR 100) plus keeping it recharged so it stays active |
+
+---
+
 ## 0. What you need before you start
 
 | Item | Notes |
@@ -141,8 +198,9 @@ signature does not match the app secret, so a stranger who finds the URL cannot 
   * **migrate** the existing number: back up the chats, then in the app go to *Settings → Account →
     Delete my account*. Wait about 3 minutes and register it in WhatsApp Manager (below). All chat
     history on that phone is lost and the number then works **only** through the API (the bot and the
-    kitchen screen), not in the phone app. Meta also offers a "coexistence" option for WhatsApp
-    Business app numbers, but only through paid Solution Partners, so it is not covered here.
+    kitchen screen), not in the phone app. Meta also has a "coexistence" option that keeps a number on
+    the WhatsApp Business app and the API at the same time; it is set up through Embedded Signup, which
+    this guide does not cover, so use a new number.
 * Once registered with the Cloud API the number cannot be used in the WhatsApp app until you deregister it.
 
 ### 5.2 Try it with Meta's test number (free, 10 minutes)
@@ -343,6 +401,9 @@ How the bot stays inside the free 1,000:
   it stops sending on WhatsApp entirely after the free quota (customers then get no reply – only use this if
   you have no payment method).
 * Put "Order on Messenger or Instagram" in your bios: those channels are always free.
+* Conversations that a customer starts from a **free entry point** – the *WhatsApp* button on your
+  Facebook Page, or a Click-to-WhatsApp ad – open a free 72-hour window that the October 2026 change
+  leaves free (same Twilio notice). Add the WhatsApp button to the Page (Page → *Edit action button*).
 
 If you expect more than ~130 WhatsApp orders a month, add a payment method in **WhatsApp Manager →
 Billing / Payment settings** (international card) so Meta does not pause the number once the free tier is
