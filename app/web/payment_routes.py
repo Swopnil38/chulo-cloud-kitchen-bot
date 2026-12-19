@@ -33,6 +33,18 @@ Tone = Literal["ok", "wait", "error"]
 
 BACK_TO_CHAT = "You can close this page and return to the chat."
 
+# Link-preview fetchers (Meta, WhatsApp and other apps fetch a URL to draw a preview). They must
+# not open a payment attempt. In-app browsers (FBAN/FBAV, "Instagram 3xx") are real customers and
+# do not match these tokens.
+_PREVIEW_AGENTS = ("facebookexternalhit", "facebot", "meta-externalagent", "meta-externalfetcher",
+                   "whatsapp/", "telegrambot", "twitterbot", "slackbot", "discordbot",
+                   "linkedinbot", "skypeuripreview", "googlebot", "bingbot")
+
+
+def is_link_preview(request: Request) -> bool:
+    agent = request.headers.get("user-agent", "").lower()
+    return any(token in agent for token in _PREVIEW_AGENTS)
+
 
 def _page(request: Request, c: Container, *, title: str, message: str, tone: Tone,
           order: OrderView | None = None, status_code: int = 200) -> Response:
@@ -104,6 +116,10 @@ def _check_link(request: Request, c: Container, order_ref: str, token: str | Non
                      status_code=503,
                      message="This payment method is not available right now. Type \"change\" "
                              "in the chat to pick another one.")
+    if is_link_preview(request):
+        # no attempt, no provider call: only a neutral page for the preview card
+        return _page(request, c, title=f"Pay with {text.METHOD_TITLES[method]}", tone="wait",
+                     order=order, message="Open this link on your phone to pay.")
     return order
 
 

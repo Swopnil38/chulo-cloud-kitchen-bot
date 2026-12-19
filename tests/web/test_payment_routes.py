@@ -309,3 +309,25 @@ def test_pages_have_no_external_assets(web, pcont) -> None:
                       params={"t": _tok(order.order_ref)})):
         assert "<link" not in r.text and "<script src" not in r.text
         assert "cdn" not in r.text.lower()
+
+
+@pytest.mark.parametrize("agent", [
+    "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)",
+    "meta-externalagent/1.1",
+    "WhatsApp/2.24.1.6 A",
+])
+def test_link_preview_fetch_opens_no_attempt(web, pcont, mock, agent) -> None:
+    init = _khalti_init(mock)
+    esewa = make_order(pcont)
+    khalti = make_order(pcont, PaymentMethod.KHALTI, user="9779800000002")
+    for order, method in ((esewa, "esewa"), (khalti, "khalti")):
+        r = web.get(f"/pay/{method}/start/{order.order_ref}", params={"t": _tok(order.order_ref)},
+                    headers={"User-Agent": agent})
+        assert r.status_code == 200 and "Open this link on your phone" in r.text
+        assert store.for_order(pcont.session_factory, order.id) == []
+        assert pcont.orders.get(order.id).payment_status is PaymentStatus.UNPAID
+    assert init.call_count == 0
+    # the Instagram / Facebook in-app browser is a real customer
+    r = web.get(f"/pay/esewa/start/{esewa.order_ref}", params={"t": _tok(esewa.order_ref)},
+                headers={"User-Agent": "Mozilla/5.0 (iPhone) Instagram 312.0.0.32.112 FBAN/FBIOS"})
+    assert "Continue to eSewa" in r.text
