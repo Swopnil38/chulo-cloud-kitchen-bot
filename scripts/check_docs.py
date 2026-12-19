@@ -23,11 +23,17 @@ INLINE_CODE_RE = re.compile(r"`[^`]*`")
 EXTERNAL = ("http://", "https://", "mailto:", "tel:")
 
 
+def _skip_dir(name: str) -> bool:
+    """Virtual environments, caches, runtime data and hidden folders (except .github)."""
+    return (name in SKIP_DIRS or name.endswith(".egg-info") or "venv" in name.lower()
+            or name == "site-packages" or (name.startswith(".") and name != ".github"))
+
+
 def markdown_files(root: Path = ROOT) -> list[Path]:
     out = []
     for path in root.rglob("*.md"):
         rel = path.relative_to(root)
-        if any(part in SKIP_DIRS or part.endswith(".egg-info") for part in rel.parts[:-1]):
+        if any(_skip_dir(part) for part in rel.parts[:-1]):
             continue
         out.append(path)
     return sorted(out)

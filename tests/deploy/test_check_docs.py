@@ -41,3 +41,13 @@ def test_repository_docs_are_clean():
     files = check_docs.markdown_files()
     assert check_docs.check_links(files) == []
     assert check_docs.check_readme_index() == []
+
+
+def test_virtualenvs_and_hidden_folders_are_skipped(tmp_path):
+    _write(tmp_path, "README.md", "# R\n")
+    _write(tmp_path, ".venv311/lib/site-packages/x/README.md", "# x\n")
+    _write(tmp_path, "env-venv/notes.md", "# n\n")
+    _write(tmp_path, ".cache/a.md", "# a\n")
+    _write(tmp_path, ".github/PULL_REQUEST_TEMPLATE.md", "# t\n")
+    names = [p.relative_to(tmp_path).as_posix() for p in check_docs.markdown_files(tmp_path)]
+    assert names == [".github/PULL_REQUEST_TEMPLATE.md", "README.md"]
