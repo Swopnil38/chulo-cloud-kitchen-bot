@@ -30,6 +30,7 @@
           font-weight: 600; }
   /* ---------- flash + alerts ---------- */
   .flash { margin: 10px 16px 0; padding: 10px 14px; border-radius: var(--radius-s);
+           position: sticky; top: 8px; z-index: 5; box-shadow: 0 6px 18px -10px rgba(28, 40, 51, .5);
            background: var(--leaf-wash); border-left: 6px solid var(--leaf); font-weight: 600; }
   .flash.err { background: var(--crimson-wash); border-color: var(--crimson); }
   .alerts { margin: 10px 16px 0; display: flex; flex-wrap: wrap; gap: 8px; }
@@ -241,6 +242,23 @@
 </details>
 {% endif %}
 <script>
+  /* keep the scroll position across the auto-refresh and after a button press (both load a
+     new URL, so the browser would jump back to the top); a #o<id> link wins */
+  (function () {
+    var key = "kitchen-board-scroll", lanes = document.querySelector(".lanes");
+    try {
+      var saved = JSON.parse(sessionStorage.getItem(key) || "null");
+      if (saved && !location.hash) {
+        window.scrollTo(0, saved[0]);
+        if (lanes) { lanes.scrollLeft = saved[1]; }
+      }
+    } catch (e) { /* storage blocked: nothing to restore */ }
+    window.addEventListener("pagehide", function () {
+      try {
+        sessionStorage.setItem(key, JSON.stringify([window.scrollY, lanes ? lanes.scrollLeft : 0]));
+      } catch (e) { /* ignore */ }
+    });
+  })();
   document.querySelectorAll("form[data-confirm]").forEach(function (f) {
     f.addEventListener("submit", function (e) {
       if (!window.confirm(f.getAttribute("data-confirm"))) { e.preventDefault(); }

@@ -352,3 +352,10 @@ def test_kitchen_pages_cannot_be_framed(web, kc, path) -> None:
     assert r.headers["x-frame-options"] == "DENY"
     assert "frame-ancestors 'none'" in r.headers["content-security-policy"]
     assert r.headers["x-content-type-options"] == "nosniff"
+
+
+def test_board_keeps_scroll_position_across_refresh_and_actions(web) -> None:
+    # after an action the URL is /kitchen?msg=..., so the auto-refresh to /kitchen is a new
+    # navigation and the browser would jump to the top: the board restores its own scroll
+    html = web.get("/kitchen", params={"msg": "x"}, auth=AUTH).text
+    assert "sessionStorage" in html and "pagehide" in html and "scrollLeft" in html
