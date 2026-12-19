@@ -288,7 +288,7 @@ Option(id, title, description=None)
 | | Messenger | Instagram | WhatsApp |
 |---|---|---|---|
 | Endpoint | `POST https://graph.facebook.com/{v}/me/messages` (Page access token) | `instagram_login` mode: `POST https://graph.instagram.com/{v}/me/messages` (IG user token, Bearer). `facebook_login` mode: same URL as Messenger with Page token. | `POST https://graph.facebook.com/{v}/{PHONE_NUMBER_ID}/messages` (Bearer system-user token) |
-| Text limit | 2000 chars | **1000 bytes** UTF-8 | 4096 (1024 inside interactive body) |
+| Text limit | 2000 chars | **1000 bytes** UTF-8 | 4096 (interactive body: 1024 for buttons/cta_url, 4096 for lists) |
 | ≤3 options | quick replies (title ≤20) | quick replies | `interactive.type=button` (≤3, title ≤20) |
 | 4–10 options | quick replies (max 13) + numbered lines with descriptions in text | quick replies + numbered lines in text | `interactive.type=list` (≤10 rows, row title ≤24, desc ≤72, button ≤20, section title ≤24) |
 | url_button | button template (`web_url`), text ≤640 | plain text with link appended (conservative) | `interactive.type=cta_url` (`display_text` ≤20) |
@@ -297,7 +297,7 @@ Option(id, title, description=None)
 
 `messaging_type: "RESPONSE"` is used for Messenger/IG replies. Outbound outside the 24 h window is **not attempted** in v1 (engine/notifier checks `sessions.last_inbound_at`); we never send paid templates.
 
-Default Graph API version: **`v26.0`** (`META_GRAPH_VERSION`; Meta docs currently show v26–v27 examples; bump in config only).
+Default Graph API version: **`v26.0`** (`META_GRAPH_VERSION`; v26.0 is the newest version, released 29 July 2026; bump in config only).
 
 ### WhatsApp message budget
 

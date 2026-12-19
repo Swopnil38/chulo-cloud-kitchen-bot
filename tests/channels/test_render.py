@@ -105,7 +105,7 @@ def test_wa_list_limits(wa):
     [body] = wa.render(USER, msg)
     inter = body["interactive"]
     assert inter["type"] == "list"
-    assert len(inter["body"]["text"]) == 1024
+    assert len(inter["body"]["text"]) == 2000          # list bodies allow 4096
     assert len(inter["header"]["text"]) == 60 and inter["header"]["type"] == "text"
     assert len(inter["footer"]["text"]) == 60
     assert len(inter["action"]["button"]) <= 20
@@ -140,6 +140,21 @@ def test_wa_url_with_options_is_one_call(wa):
     [body] = wa.render(USER, msg)
     assert body["interactive"]["type"] == "button"
     assert "https://x.np/p" in body["interactive"]["body"]["text"]
+
+
+def test_wa_list_body_limit_is_4096(wa):
+    [body] = wa.render(USER, OutgoingMessage(text="b" * 5000, style="list", options=opts(2)))
+    assert len(body["interactive"]["body"]["text"]) == 4096
+
+
+def test_wa_long_text_keeps_payment_link_with_buttons(wa):
+    url = "https://pay.example/esewa/ORD-123456"
+    msg = OutgoingMessage(text="s" * 1000, url_button=UrlButton("Pay now", url),
+                          options=[Option("PAY:change", "Other method")])
+    [body] = wa.render(USER, msg)
+    text = body["interactive"]["body"]["text"]
+    assert len(text) <= 1024
+    assert text.endswith(f"Pay now: {url}")
 
 
 def test_wa_image_with_caption_single_call(wa):

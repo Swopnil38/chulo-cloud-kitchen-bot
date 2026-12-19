@@ -11,7 +11,8 @@ from app.contracts import Channel, IncomingMessage, Option, OutgoingMessage
 log = logging.getLogger(__name__)
 
 TEXT_LIMIT = 4096
-BODY_LIMIT = 1024          # interactive body and image caption
+BODY_LIMIT = 1024          # reply-button / cta_url body and image caption
+LIST_BODY_LIMIT = 4096     # interactive list body
 HEADER_LIMIT = 60
 FOOTER_LIMIT = 60
 BUTTON_TITLE = 20
@@ -160,7 +161,8 @@ class WhatsAppAdapter(ChannelAdapter):
         return not any(o.description for o in msg.options)
 
     def _options_body(self, user_id: str, body_text: str, msg: OutgoingMessage) -> dict[str, Any]:
-        body = {"text": truncate(body_text or NO_TEXT_PROMPT, BODY_LIMIT)}
+        limit = BODY_LIMIT if self._use_buttons(msg) else LIST_BODY_LIMIT
+        body = {"text": truncate(body_text or NO_TEXT_PROMPT, limit)}
         if self._use_buttons(msg):
             titles = _unique_titles(msg.options, BUTTON_TITLE)
             buttons = [{"type": "reply", "reply": {"id": o.id, "title": t}}
@@ -187,7 +189,9 @@ class WhatsAppAdapter(ChannelAdapter):
         if msg.url_button and msg.options:
             # One billable call instead of two: the link goes in the body (clickable),
             # the options stay as buttons/list.
-            text = f"{text}\n\n{msg.url_button.title}: {msg.url_button.url}".strip()
+            # cut the text, never the link, so the payment URL always survives
+            tail = f"{msg.url_button.title}: {msg.url_button.url}"
+            text = f"{truncate(text, BODY_LIMIT - len(tail) - 2)}\n\n{tail}".strip()
 
         if msg.image_path:
             caption = text if not msg.options else ""
