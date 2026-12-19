@@ -35,6 +35,7 @@ log = logging.getLogger(__name__)
 
 DOUBLE_PAYMENT_ALERT = "DOUBLE PAYMENT - refund"
 PAID_ONLINE_ALERT = "PAID ONLINE - do not collect cash"
+REFUND_ALERT = "CANCELLED AFTER PAYMENT - refund"
 UNPAID_STATES = (PaymentStatus.UNPAID, PaymentStatus.PENDING, PaymentStatus.FAILED)
 FINAL_STATUSES = (OrderStatus.DELIVERED, OrderStatus.CANCELLED)
 ACTIVE_CONFIRMED = (OrderStatus.CONFIRMED, OrderStatus.PREPARING, OrderStatus.READY,
@@ -440,9 +441,13 @@ class OrderService:
             if OrderStatus.CANCELLED not in ALLOWED[current]:
                 raise InvalidTransition(f"{current} orders cannot be cancelled")
             order.status = OrderStatus.CANCELLED.value
+            if order.payment_status == PaymentStatus.PAID.value and order.paid_ref != "cash":
+                order.payment_alert = REFUND_ALERT
             order.updated_at = self.clock()
             view = order.to_view()
             self._move_session_if_pending(db, view, ConvState.IDLE)
+        if view.payment_alert == REFUND_ALERT:
+            log.error("order %s cancelled after online payment - refund due", view.order_ref)
         log.info("order %s cancelled (%s)", view.order_ref, reason or "-")
         if notify:
             await self._notify(view, [OutgoingMessage(text=text.status_update(view))])
