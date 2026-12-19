@@ -8,6 +8,7 @@ from app.contracts import OrderStatus, PaymentMethod, PaymentStatus
 from app.core.orders import DOUBLE_PAYMENT_ALERT
 from app.payments import store
 from app.payments.base import ProviderCheck
+from app.payments.reconcile import UNCLEAR_ALERT
 from app.payments.service import AMOUNT_MISMATCH_ALERT
 from tests.payments.conftest import ESEWA_STATUS, KHALTI_BASE, make_order
 
@@ -118,14 +119,14 @@ async def test_reconcile_pays_closed_browser_and_expires_stale(pc, svc, clock) -
 
     respx.get(ESEWA_STATUS).mock(side_effect=esewa_status)
     respx.post(LOOKUP).mock(return_value=httpx.Response(200, json={
-        "pidx": "pidx1", "status": "Pending", "total_amount": 54000}))
+        "pidx": "pidx1", "status": "Initiated", "total_amount": 54000}))
     clock.advance(minutes=2)
     await svc.reconcile()
     assert pc.orders.get(paid_order.id).payment_status is PaymentStatus.PAID
     assert store.get(pc.session_factory, paid_attempt.id).status == "completed"
     assert pc.orders.get(khalti_order.id).status is OrderStatus.AWAITING_PAYMENT
 
-    # 46 minutes later the Khalti attempt is still pending -> expired quietly
+    # 46 minutes later the Khalti session was never paid -> expired quietly
     clock.advance(minutes=46)
     sent = len(pc.notifier.sent)
     await svc.reconcile()
@@ -192,3 +193,38 @@ async def test_abandoned_attempt_of_another_method_does_not_fail_the_order(pc, s
     view = await svc.apply_check(khalti, ProviderCheck("completed", "K", 5, {}))
     assert view.payment_status is PaymentStatus.PENDING and view.payment_claimed is True
     assert view.payment_alert == AMOUNT_MISMATCH_ALERT
+
+
+@respx.mock
+async def test_reconcile_keeps_polling_a_payment_the_provider_reports_pending(pc, svc,
+                                                                            clock) -> None:
+    # eSewa AMBIGUOUS / PENDING can settle hours later: the attempt must not be closed at
+    # 45 minutes, and if it never settles staff are told to check the provider app
+    order = make_order(pc)
+    attempt = _esewa_attempt(pc, order)
+    answer = {"status": "AMBIGUOUS"}
+
+    def esewa_status(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"transaction_uuid": attempt.provider_ref,
+                                         "total_amount": "540.0", "ref_id": "R", **answer})
+
+    respx.get(ESEWA_STATUS).mock(side_effect=esewa_status)
+    clock.advance(minutes=50)
+    await svc.reconcile()
+    assert store.get(pc.session_factory, attempt.id).status == "pending"
+    clock.advance(minutes=30)  # order timed out meanwhile
+    await svc.reconcile()
+    assert pc.orders.get(order.id).status is OrderStatus.CANCELLED
+    answer["status"] = "COMPLETE"  # settles late: money taken after cancel -> refund alert
+    await svc.reconcile()
+    assert store.get(pc.session_factory, attempt.id).status == "completed"
+    assert pc.orders.get(order.id).payment_alert == DOUBLE_PAYMENT_ALERT
+
+    other = make_order(pc, user="9779800000002")
+    stuck = _esewa_attempt(pc, other)
+    attempt = stuck
+    answer["status"] = "PENDING"
+    clock.advance(hours=3, minutes=1)
+    await svc.reconcile()
+    assert store.get(pc.session_factory, stuck.id).status == "expired"
+    assert pc.orders.get(other.id).payment_alert == UNCLEAR_ALERT
