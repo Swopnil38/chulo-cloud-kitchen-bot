@@ -1,4 +1,4 @@
-# Start the kitchen bot (Windows). Usage: powershell -ExecutionPolicy Bypass -File scripts\run.ps1
+# Start Chulo (Windows). Usage: powershell -ExecutionPolicy Bypass -File scripts\run.ps1
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
 Set-Location $Root

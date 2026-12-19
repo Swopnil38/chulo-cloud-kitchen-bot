@@ -1,4 +1,4 @@
-# Register the kitchen bot (and the Cloudflare tunnel) as Scheduled Tasks that start at logon.
+# Register Chulo (and the Cloudflare tunnel) as Scheduled Tasks that start at logon.
 #
 #   powershell -ExecutionPolicy Bypass -File deploy\windows\install-tasks.ps1
 #   powershell -ExecutionPolicy Bypass -File deploy\windows\install-tasks.ps1 -NoTunnel

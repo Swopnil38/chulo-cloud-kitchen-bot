@@ -1,10 +1,10 @@
-# Kitchen bot: common commands (macOS / Linux). Windows: see scripts/setup.ps1 and scripts/run.ps1.
+# Chulo: common commands (macOS / Linux). Windows: see scripts/setup.ps1 and scripts/run.ps1.
 PY ?= python3
 VENV ?= .venv
 BIN := $(VENV)/bin
 PORT ?= 8000
 TUNNEL_CONFIG ?= deploy/cloudflared/config.yml
-IMAGE ?= kitchen-bot
+IMAGE ?= chulo
 
 .DEFAULT_GOAL := help
 .PHONY: help setup install dev run test lint fmt check-docs seed chat print-test doctor \
