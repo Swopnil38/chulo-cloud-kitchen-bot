@@ -39,6 +39,15 @@ First release.
 ### Fixed
 
 - Messenger and Instagram no longer show WhatsApp-style `*bold*` asterisks literally.
+- An unpaid order is no longer cancelled while its eSewa/Khalti payment is still in progress.
+- Link previews of pay links (Meta, WhatsApp and other apps) no longer open payment attempts.
+- Cancelling a reused Khalti session now fails the order and offers another method.
+- Owner guides use `.venv/bin/python` / `make` commands; test-payment step respects the minimum order.
+
+### Security
+
+- `APP_ENV=prod` requires `KITCHEN_PASSWORD`; a generated dev password is shown only in the terminal,
+  never written to `data/logs/app.log`.
 
 [Unreleased]: https://github.com/Swopnil38/social-media-automations/compare/v0.1.0...HEAD
 [0.1.0]: https://github.com/Swopnil38/social-media-automations/releases/tag/v0.1.0
