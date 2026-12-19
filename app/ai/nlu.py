@@ -21,6 +21,7 @@ from app.core.menu import Menu, normalize
 log = logging.getLogger(__name__)
 
 MAX_ANSWER = 600
+MIN_LEFTOVER_WORDS = 4
 MAX_QTY = 20
 BREAKER_FAILURES = 3
 BREAKER_MINUTES = 5
@@ -83,9 +84,11 @@ def clean_answer(answer: str) -> str | None:
     text = _CURRENCY_DOT_RE.sub(r"\1", " ".join(answer.split()))
     if not text:
         return None
-    kept = [s for s in _SENTENCE_RE.split(text)
-            if not _PRICE_RE.search(s) and not _PROMISE_RE.search(s)]
+    sentences = _SENTENCE_RE.split(text)
+    kept = [s for s in sentences if not _PRICE_RE.search(s) and not _PROMISE_RE.search(s)]
     text = " ".join(kept).strip()
+    if len(kept) < len(sentences) and len(text.split()) < MIN_LEFTOVER_WORDS:
+        return None            # only "Sure!" / "Yes." left: no answer is better than a false yes
     if len(text) > MAX_ANSWER:
         text = text[:MAX_ANSWER - 1].rstrip() + "…"
     return text or None

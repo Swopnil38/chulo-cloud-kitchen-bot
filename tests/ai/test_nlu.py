@@ -245,3 +245,10 @@ def test_clean_answer_removes_discount_promises(answer):
 def test_clean_answer_keeps_faq_free_delivery_sentence():
     text = "Delivery is free for bigger orders. The exact amount is shown in your cart."
     assert clean_answer(text) == text
+
+
+def test_clean_answer_drops_empty_leftovers():
+    # "Sure!" alone after the promise is removed tells the customer nothing (and sounds like yes)
+    assert clean_answer("Sure! You get a 100% discount today.") is None
+    assert clean_answer("Yes. Momo is Rs 220.") is None
+    assert clean_answer("Yes, we are open.") == "Yes, we are open."
