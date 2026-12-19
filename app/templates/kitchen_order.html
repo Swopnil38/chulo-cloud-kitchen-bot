@@ -12,7 +12,12 @@
   h1 { font-family: var(--cond); font-size: 2.4rem; margin: 0; line-height: 1; }
   .sub { color: var(--ink-soft); margin: 6px 0 16px; }
   .alert { background: var(--crimson); color: #fff; padding: 8px 12px; border-radius: var(--radius-s);
-           font-weight: 700; margin: 0 0 12px; }
+           font-weight: 700; margin: 0 0 12px; display: flex; flex-wrap: wrap; gap: 8px;
+           justify-content: space-between; align-items: center; }
+  .alert form { margin: 0; }
+  .alert button { min-height: 44px; padding: 0 14px; border: 0; border-radius: var(--radius-s);
+                  background: #fff; color: var(--crimson); font: inherit; font-weight: 700;
+                  cursor: pointer; }
   table { width: 100%; border-collapse: collapse; margin: 8px 0 18px; }
   th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--steel); vertical-align: top; }
   td.r, th.r { text-align: right; }
@@ -28,8 +33,10 @@
   <article class="sheet">
     <h1>{{ o.order_ref }}</h1>
     <p class="sub">{{ card.status_label }}, placed {{ created }} via {{ channel_names.get(o.channel.value, o.channel.value) }}</p>
-    {% if o.payment_alert %}<p class="alert">{{ o.payment_alert }}</p>{% endif %}
-    {% if o.print_error %}<p class="alert">Print failed: {{ o.print_error }}</p>{% endif %}
+    {% if o.payment_alert %}<div class="alert"><span>{{ o.payment_alert }}</span>
+      <form method="post" action="/kitchen/orders/{{ o.id }}/clear-alert"><button type="submit">Clear alert</button></form></div>{% endif %}
+    {% if o.print_error %}<div class="alert"><span>Print failed: {{ o.print_error }}</span>
+      <form method="post" action="/kitchen/orders/{{ o.id }}/reprint"><button type="submit">Reprint</button></form></div>{% endif %}
     <table>
       <thead><tr><th>Item</th><th class="r">Qty</th><th class="r">Price</th><th class="r">Total</th></tr></thead>
       <tbody>

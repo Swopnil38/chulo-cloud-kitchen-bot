@@ -221,6 +221,21 @@ def test_clear_alert(web, kc) -> None:
     assert kc.orders.get(order.id).payment_alert is None
 
 
+def test_alert_on_a_finished_order_can_be_reached_and_cleared(web, kc) -> None:
+    # finished orders have no card on the board: the alert must lead to a Clear button
+    order = _confirmed(kc)
+    asyncio.run(kc.orders.cancel(order.id, notify=False))
+    asyncio.run(kc.orders.mark_paid(order.id, method=PaymentMethod.ESEWA, payment_ref="late"))
+    board = web.get("/kitchen", auth=AUTH).text
+    assert f'href="#o{order.id}"' not in board
+    assert f'href="/kitchen/orders/{order.id}"' in board
+    detail = web.get(f"/kitchen/orders/{order.id}", auth=AUTH).text
+    assert f'action="/kitchen/orders/{order.id}/clear-alert"' in detail
+    r = _post(web, f"/kitchen/orders/{order.id}/clear-alert")
+    assert r.status_code == 303
+    assert kc.orders.get(order.id).payment_alert is None
+
+
 def test_reprint_success_and_failure(web, kc, settings) -> None:
     order = _confirmed(kc)
     r = _post(web, f"/kitchen/orders/{order.id}/reprint")

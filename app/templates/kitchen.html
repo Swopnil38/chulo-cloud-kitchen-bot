@@ -157,7 +157,8 @@
 {% if alerts %}
 <nav class="alerts" aria-label="Orders that need attention">
   {% for cd in alerts %}
-  <a href="#o{{ cd.order.id }}" class="{{ 'claimed' if not cd.order.payment_alert and not cd.order.print_error else '' }}">{{ cd.order.order_ref }}: {{ cd.order.payment_alert or (('Print failed' if cd.order.print_error else '') or 'Check Fonepay payment') }}</a>
+  {% set finished = cd.order.status.value in ('delivered', 'cancelled') %}
+  <a href="{{ '/kitchen/orders/%d' % cd.order.id if finished else '#o%d' % cd.order.id }}" class="{{ 'claimed' if not cd.order.payment_alert and not cd.order.print_error else '' }}">{{ cd.order.order_ref }}: {{ cd.order.payment_alert or (('Print failed' if cd.order.print_error else '') or 'Check Fonepay payment') }}</a>
   {% endfor %}
 </nav>
 {% endif %}
@@ -232,7 +233,7 @@
     <tbody>
     {% for cd in done %}{% set o = cd.order %}
       <tr><td><a href="/kitchen/orders/{{ o.id }}">{{ o.order_ref }}</a></td><td>{{ o.customer_name }}</td>
-          <td class="num">Rs {{ "{:,}".format(o.total) }}</td><td>{{ cd.badge.text }}{% if o.payment_alert %} <span class="x">{{ o.payment_alert }}</span>{% endif %}</td>
+          <td class="num">Rs {{ "{:,}".format(o.total) }}</td><td>{{ cd.badge.text }}{% if o.payment_alert %} <a class="x" href="/kitchen/orders/{{ o.id }}">{{ o.payment_alert }}</a>{% endif %}</td>
           <td class="{{ 'x' if o.status.value == 'cancelled' else '' }}">{{ cd.status_label }}</td></tr>
     {% endfor %}
     </tbody>
