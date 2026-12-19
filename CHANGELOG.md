@@ -5,6 +5,27 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-19
+
+Renamed to Chulo; open-source community files.
+
+### Changed
+
+- The project is now **Chulo** (Nepali for the traditional kitchen stove). The Python distribution is
+  `chulo` (the `app` import package is unchanged); the repository moves to
+  `Swopnil38/chulo-cloud-kitchen-bot`. The app title, start-up log line, `make doctor` header, Docker
+  image (`chulo`), deploy file comments and guides use the new name. Service identifiers
+  (`kitchen-bot.service`, `np.kitchenbot.*` LaunchAgents) are unchanged, so existing installs keep working.
+- README rewritten: why Chulo, kitchen board screenshot, roadmap, security and acknowledgements.
+
+### Added
+
+- `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1), `SECURITY.md` (private vulnerability reporting,
+  scope) and an expanded `CONTRIBUTING.md` (dev setup, adding a payment provider or channel, PR checklist).
+- GitHub issue forms (bug report, feature request), pull request template and weekly Dependabot updates
+  for pip and GitHub Actions.
+- `.editorconfig` and project metadata (license, URLs, classifiers) in `pyproject.toml`.
+
 ## [0.1.0] - 2026-12-19
 
 First release.
@@ -49,5 +70,6 @@ First release.
 - `APP_ENV=prod` requires `KITCHEN_PASSWORD`; a generated dev password is shown only in the terminal,
   never written to `data/logs/app.log`.
 
-[Unreleased]: https://github.com/Swopnil38/social-media-automations/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/Swopnil38/social-media-automations/releases/tag/v0.1.0
+[Unreleased]: https://github.com/Swopnil38/chulo-cloud-kitchen-bot/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/Swopnil38/chulo-cloud-kitchen-bot/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/Swopnil38/chulo-cloud-kitchen-bot/releases/tag/v0.1.0

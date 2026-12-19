@@ -1,17 +1,39 @@
-# Kitchen Bot: social media ordering for a cloud kitchen in Nepal
+<div align="center">
 
-[![CI](https://github.com/Swopnil38/social-media-automations/actions/workflows/ci.yml/badge.svg)](https://github.com/Swopnil38/social-media-automations/actions/workflows/ci.yml)
+# Chulo
 
-Customers order food by chatting on **Facebook Messenger**, **Instagram DM** or **WhatsApp**. The bot
-shows the menu, builds the cart, collects name/phone/address, takes payment by **Cash on Delivery,
-eSewa, Khalti or Fonepay QR**, then adds the order to a monthly **Excel** file, **prints a kitchen
-ticket** and shows it on a **kitchen board** where staff move it from *New* to *Delivered*.
+**Open-source chat ordering for cloud kitchens: Messenger, Instagram and WhatsApp orders, local AI,
+Nepali payments, kitchen printing.**
 
-It runs on one ordinary computer in the kitchen (a Mac by default) and is designed to cost
-**NPR 0 per month**: Meta's free messaging APIs, a free Cloudflare Tunnel, and a free open-source AI model
-running locally with Ollama.
+[![CI](https://github.com/Swopnil38/chulo-cloud-kitchen-bot/actions/workflows/ci.yml/badge.svg)](https://github.com/Swopnil38/chulo-cloud-kitchen-bot/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
----
+[Quick start](#quick-start-5-minutes-no-meta-account-needed) ·
+[Going live](#going-live) ·
+[Documentation](#documentation) ·
+[Roadmap](#roadmap) ·
+[Contributing](#contributing)
+
+</div>
+
+*Chulo* (चुलो) is the traditional Nepali kitchen stove. This Chulo lets customers order food by
+chatting on **Facebook Messenger**, **Instagram DM** or **WhatsApp**. The bot shows the menu, builds the
+cart, collects name, phone and address, takes payment by **Cash on Delivery, eSewa, Khalti or Fonepay
+QR**, then adds the order to a monthly **Excel** file, **prints a kitchen ticket** and shows it on a
+**kitchen board** where staff move it from *New* to *Delivered*.
+
+## Why Chulo
+
+* **NPR 0 per month to run.** Meta's free messaging APIs, a free Cloudflare Tunnel and a free
+  open-source AI model running locally with Ollama. No SaaS subscription, no per-order fee.
+* **Built for Nepal.** eSewa, Khalti and Fonepay out of the box, romanised Nepali (*"2 chicken momo ra
+  1 coke"*), Kathmandu time, `98XXXXXXXX` phone numbers, `.com.np` domains.
+* **Runs on the computer you already have.** One ordinary Mac, Linux or Windows PC in the kitchen;
+  your customers' data never leaves it.
+* **Made for busy kitchen staff.** A big, glanceable board, thermal tickets and an Excel file the
+  accountant already knows how to open.
 
 ## Features
 
@@ -36,6 +58,13 @@ running locally with Ollama.
   `/healthz` exposed through the tunnel, phone numbers masked in logs, PII purge script.
 * **Easy to run**: one-command setup, a doctor that checks everything, auto-start on macOS/Linux/Windows,
   daily backups, optional Docker.
+
+## Screenshot
+
+![Chulo kitchen board with orders in the Awaiting payment, New, Preparing, Ready and Out for delivery lanes](docs/images/kitchen-board.png)
+
+*The kitchen board (`/kitchen`) with demo orders from `make seed`. Staff tap one big button to move a
+ticket to the next lane; payment state, notes and the customer's phone are on every ticket.*
 
 ## Architecture
 
@@ -64,8 +93,8 @@ Full design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 Needs Python 3.11+ and Git. On a Mac: `brew install python@3.13 git`.
 
 ```bash
-git clone https://github.com/Swopnil38/social-media-automations.git kitchen-bot
-cd kitchen-bot
+git clone https://github.com/Swopnil38/chulo-cloud-kitchen-bot.git chulo
+cd chulo
 make setup        # venv, packages, .env with random secrets, demo orders, doctor
 make chat         # chat with the bot in the terminal: type "hi", tap numbers, check out with COD
 make dev          # web app on http://127.0.0.1:8000
@@ -89,7 +118,7 @@ Start with the one-page **[owner checklist](docs/OWNER_CHECKLIST.md)**: everythi
 in order, with costs. In short:
 
 1. Real menu in `data/menu.yaml` and answers in `data/faq.md`.
-2. Domain + free Cloudflare Tunnel, auto-start on the kitchen Mac: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+2. Domain + free Cloudflare Tunnel, auto-start on the kitchen computer: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 3. Meta business portfolio, app, tokens and App Review: [docs/META_SETUP.md](docs/META_SETUP.md).
 4. eSewa / Khalti merchant keys, Fonepay QR, thermal printer: [docs/PAYMENTS_PRINTING_SETUP.md](docs/PAYMENTS_PRINTING_SETUP.md).
 5. Optional local AI model: [docs/AI_SETUP.md](docs/AI_SETUP.md).
@@ -167,7 +196,7 @@ The full list with explanations is in [.env.example](.env.example) and
 ## Testing
 
 ```bash
-make test         # pytest (about 700 tests, a few seconds per folder)
+make test         # pytest (about 730 tests, under a minute)
 make lint         # ruff
 make check-docs   # every relative link and #anchor in the docs exists
 make doctor       # this computer's setup
@@ -177,12 +206,6 @@ Try the real webhook path without Meta: run `make dev`, then
 `.venv/bin/python -m scripts.simulate_webhook --help` sends signed fake Messenger/Instagram/WhatsApp
 webhooks. CI runs lint, tests, the docs check and the doctor on Python 3.11 and 3.13
 ([.github/workflows/ci.yml](.github/workflows/ci.yml)).
-
-## Contributing and branching
-
-Feature branches from `develop`, Conventional Commits, PRs into `develop`, releases through
-`release/*` into `main`. See [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/BRANCHING.md](docs/BRANCHING.md).
-Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Documentation
 
@@ -198,10 +221,48 @@ Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 | [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) | Developers | Module contracts and workstreams |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Developers | Decisions log |
 | [docs/BRANCHING.md](docs/BRANCHING.md) | Developers | Branches, commits, pull requests, releases |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | Developers | Short contribution rules |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Contributors | Dev setup, tests, commits, adding a payment provider or channel |
+| [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | Everyone | Community standards |
+| [SECURITY.md](SECURITY.md) | Everyone | Supported versions, reporting a vulnerability |
 | [CHANGELOG.md](CHANGELOG.md) | Everyone | Release notes |
+
+## Roadmap
+
+Ideas we would like help with. Open an issue before starting a big one so we can agree on the design.
+
+- [ ] **Devanagari ordering**: understand orders typed in Nepali script, not only romanised Nepali.
+- [ ] **More payment providers**: ConnectIPS, IME Pay and dynamic Fonepay QR with automatic confirmation.
+- [ ] **Multi-branch kitchens**: several kitchens behind one Page or number, routing by delivery area.
+- [ ] **Menu editor UI**: edit dishes, prices and availability from the kitchen board instead of YAML.
+- [ ] **Analytics**: best sellers, busy hours, repeat customers and channel mix on the board.
+- [ ] Delivery rider hand-off and live order tracking for customers.
+
+## Contributing
+
+Contributions of every size are welcome: bug reports, docs fixes, translations, new payment providers.
+Start with [CONTRIBUTING.md](CONTRIBUTING.md) for the dev setup, tests and the pull request checklist.
+In short: feature branches from `develop`, [Conventional Commits](https://www.conventionalcommits.org/),
+pull requests into `develop`, releases through `release/*` into `main`
+([docs/BRANCHING.md](docs/BRANCHING.md)). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+
+Please follow the [Code of Conduct](CODE_OF_CONDUCT.md) in issues, pull requests and discussions.
+
+## Security
+
+Please do not open public issues for security problems. Report them privately through GitHub's
+[private vulnerability reporting](https://github.com/Swopnil38/chulo-cloud-kitchen-bot/security/advisories/new);
+see [SECURITY.md](SECURITY.md) for what is in scope and what to expect.
 
 ## License
 
 [MIT](LICENSE) © Swopnil. Open-source models used with Ollama have their own licences; see
 [docs/AI_SETUP.md](docs/AI_SETUP.md#licences-matter-the-kitchen-is-a-business).
+
+## Acknowledgements
+
+Chulo stands on the shoulders of excellent open-source projects, including
+[FastAPI](https://fastapi.tiangolo.com/), [Uvicorn](https://www.uvicorn.org/),
+[SQLAlchemy](https://www.sqlalchemy.org/), [Jinja](https://jinja.palletsprojects.com/),
+[HTTPX](https://www.python-httpx.org/), [Ollama](https://ollama.com/),
+[Qwen](https://github.com/QwenLM/Qwen2.5), [python-escpos](https://github.com/python-escpos/python-escpos)
+and [openpyxl](https://openpyxl.readthedocs.io/). Thank you to their maintainers.

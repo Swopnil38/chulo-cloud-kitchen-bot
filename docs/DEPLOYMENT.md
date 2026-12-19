@@ -10,7 +10,7 @@ What runs on the computer:
 
 | Program | What it does | Starts automatically by |
 |---|---|---|
-| Kitchen bot (`python -m scripts.serve`) | Web app: webhooks, payment pages, kitchen board on port 8000. Always **one** worker. | launchd (Mac), systemd (Linux), Task Scheduler (Windows) |
+| Chulo (`python -m scripts.serve`) | Web app: webhooks, payment pages, kitchen board on port 8000. Always **one** worker. | launchd (Mac), systemd (Linux), Task Scheduler (Windows) |
 | `cloudflared` | Cloudflare Tunnel: gives the bot a public `https://` address without opening router ports | same |
 | Ollama (optional) | Local AI model that reads typed orders | Ollama app at login (Mac/Windows), its own systemd service (Linux) |
 | Daily backup (Mac) | Copies the database and Excel files to `backups/` at 23:50 | launchd |
@@ -67,8 +67,8 @@ orders. RAM per model is in [AI_SETUP.md](AI_SETUP.md#1-which-option-should-i-ch
 
    ```bash
    cd ~
-   git clone https://github.com/<your-account>/social-media-automations.git kitchen-bot
-   cd ~/kitchen-bot
+   git clone https://github.com/<your-account>/chulo-cloud-kitchen-bot.git chulo
+   cd ~/chulo
    ```
 
 4. Run the one-command setup:
@@ -92,8 +92,8 @@ orders. RAM per model is in [AI_SETUP.md](AI_SETUP.md#1-which-option-should-i-ch
 
 ```bash
 sudo apt update && sudo apt install -y python3 python3-venv git make cups-client
-cd ~ && git clone https://github.com/<your-account>/social-media-automations.git kitchen-bot
-cd ~/kitchen-bot && make setup
+cd ~ && git clone https://github.com/<your-account>/chulo-cloud-kitchen-bot.git chulo
+cd ~/chulo && make setup
 ```
 
 Install cloudflared from Cloudflare's package repository (see Cloudflare's *Downloads* page for
@@ -112,8 +112,8 @@ queue do not work from inside the container.
 
    ```powershell
    cd $HOME
-   git clone https://github.com/<your-account>/social-media-automations.git kitchen-bot
-   cd kitchen-bot
+   git clone https://github.com/<your-account>/chulo-cloud-kitchen-bot.git chulo
+   cd chulo
    powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
    ```
 
@@ -207,8 +207,8 @@ Use a sub-domain for the bot, e.g. `bot.mykitchen.com.np`. Your main domain can 
 
    ```bash
    cloudflared tunnel login                         # opens the browser; pick your domain
-   cloudflared tunnel create kitchen-bot            # prints the tunnel ID and writes ~/.cloudflared/<ID>.json
-   cloudflared tunnel route dns kitchen-bot bot.mykitchen.com.np
+   cloudflared tunnel create chulo                  # prints the tunnel ID and writes ~/.cloudflared/<ID>.json
+   cloudflared tunnel route dns chulo bot.mykitchen.com.np
    cp deploy/cloudflared/config.example.yml deploy/cloudflared/config.yml
    ```
 
@@ -312,7 +312,7 @@ Logs: `data/logs/app.log` and `data/logs/systemd-app.log`. Ollama installs its o
 Daily backup with cron (`crontab -e`):
 
 ```cron
-50 23 * * * cd $HOME/kitchen-bot && .venv/bin/python -m scripts.backup >> data/logs/backup.log 2>&1
+50 23 * * * cd $HOME/chulo && .venv/bin/python -m scripts.backup >> data/logs/backup.log 2>&1
 ```
 
 ### Windows (Task Scheduler)
@@ -331,7 +331,7 @@ Remove with `-Uninstall`. Logs: `data\logs\windows-app.log`, `data\logs\windows-
 ## 7. Updating
 
 ```bash
-cd ~/kitchen-bot
+cd ~/chulo
 make backup
 git pull
 scripts/setup.sh --no-seed       # installs any new packages; keeps .env and the database
@@ -381,7 +381,7 @@ make backup        # backups/<YYYYMMDD-HHMMSS>/kitchen.db + orders/*.xlsx
 | Board says *Assistant: not reachable* | Ollama is not running: open the Ollama app or `brew services start ollama`. Orders still work with keywords. |
 | Board says *Printer: ... not reachable* | Printer off, cable/Wi-Fi, or its IP changed: [printer guide](PAYMENTS_PRINTING_SETUP.md#7-ticket-printer). Then **Reprint** missed tickets. |
 | Port 8000 already in use | Another copy is running (e.g. `make dev` in a terminal and the LaunchAgent). Stop one, or change `APP_PORT` and the tunnel `service:` port together. |
-| Background service cannot read files (macOS "Operation not permitted") | The project is inside Desktop/Documents/Downloads. Move it to `~/kitchen-bot` and run `make autostart-install` again. |
+| Background service cannot read files (macOS "Operation not permitted") | The project is inside Desktop/Documents/Downloads. Move it to `~/chulo` and run `make autostart-install` again. |
 | Kitchen password forgotten | It is `KITCHEN_PASSWORD` in `.env`. |
 | Excel rows missing | Someone opened the live `orders-YYYY-MM.xlsx`; close it and rows are written within a minute. Use **Download Excel** instead ([USER_GUIDE.md](USER_GUIDE.md#excel-files)). |
 | Computer was off for hours | Messages sent meanwhile may be answered late or not at all. Customers can message again; keep the kitchen phone number in the Page/Instagram bios. |

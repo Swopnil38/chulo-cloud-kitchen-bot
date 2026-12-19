@@ -42,7 +42,7 @@ def _prepare(container: Container) -> None:
               file=sys.stderr)
         log.warning("Kitchen password not set; a random one was generated for this run")
     log.info(
-        "kitchen-bot %s env=%s menu=%s channels: messenger=%s instagram=%s whatsapp=%s "
+        "chulo %s env=%s menu=%s channels: messenger=%s instagram=%s whatsapp=%s "
         "llm=%s printer=%s payments=%s",
         __version__, s.app_env, container.menu.version, s.messenger_enabled,
         s.instagram_enabled, s.whatsapp_enabled, s.llm_provider, s.printer_backend,
@@ -102,7 +102,7 @@ def create_app(container: Container | None = None) -> FastAPI:
             if provided is None:
                 await c.http.aclose()
 
-    app = FastAPI(title="Kitchen Bot", version=__version__, lifespan=lifespan,
+    app = FastAPI(title="Chulo", version=__version__, lifespan=lifespan,
                   docs_url=None, redoc_url=None, openapi_url=None)
     if container is not None:
         app.state.container = container

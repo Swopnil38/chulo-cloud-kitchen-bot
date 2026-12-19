@@ -1,4 +1,4 @@
-"""Check that this computer is ready to run the kitchen bot and print a PASS/WARN/FAIL table.
+"""Check that this computer is ready to run Chulo and print a PASS/WARN/FAIL table.
 
     python -m scripts.doctor [--offline] [--env .env]
 
@@ -368,7 +368,7 @@ def main(argv: Sequence[str] | None = None, *, out: TextIO = sys.stdout,
         if own_http and client is not None:
             client.close()
     color = out is sys.stdout and sys.stdout.isatty() and os.name != "nt"
-    out.write(f"Kitchen bot doctor (APP_ENV={settings.app_env})\n\n")
+    out.write(f"Chulo doctor (APP_ENV={settings.app_env})\n\n")
     out.write(format_table(rows, color=color))
     return 1 if any(r.status == FAIL for r in rows) else 0
 

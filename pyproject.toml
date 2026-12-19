@@ -3,11 +3,23 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "kitchen-bot"
-version = "0.1.0"
-description = "Messenger / Instagram / WhatsApp ordering bot for a cloud kitchen in Nepal"
+name = "chulo"
+version = "0.2.0"
+description = "Open-source chat ordering for cloud kitchens: Messenger, Instagram and WhatsApp orders, local AI, Nepali payments, kitchen printing."
 readme = "README.md"
 requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Swopnil" }]
+keywords = ["chatbot", "messenger", "instagram", "whatsapp", "cloud-kitchen", "nepal", "esewa", "khalti", "fastapi", "ollama"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Framework :: FastAPI",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Communications :: Chat",
+]
 dependencies = [
   "fastapi>=0.115",
   "uvicorn[standard]>=0.30",
@@ -21,6 +33,12 @@ dependencies = [
   "python-multipart>=0.0.9",
   "tzdata>=2024.1",
 ]
+
+[project.urls]
+Homepage = "https://github.com/Swopnil38/chulo-cloud-kitchen-bot"
+Documentation = "https://github.com/Swopnil38/chulo-cloud-kitchen-bot#documentation"
+Issues = "https://github.com/Swopnil38/chulo-cloud-kitchen-bot/issues"
+Changelog = "https://github.com/Swopnil38/chulo-cloud-kitchen-bot/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 usb = ["pyusb>=1.2"]

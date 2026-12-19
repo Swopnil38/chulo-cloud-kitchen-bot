@@ -1,7 +1,7 @@
-# Cloudflare named tunnel for the kitchen bot (Linux).
+# Cloudflare named tunnel for Chulo (Linux).
 # `make autostart-install` fills in the placeholder values; see docs/DEPLOYMENT.md.
 [Unit]
-Description=Cloudflare Tunnel for the kitchen bot
+Description=Cloudflare Tunnel for Chulo
 After=network-online.target kitchen-bot.service
 Wants=network-online.target
 
