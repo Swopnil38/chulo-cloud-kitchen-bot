@@ -17,7 +17,10 @@ _QTY_WORDS = {w: n for w, n in NUMBER_WORDS.items()
               if w not in {"a", "an", "chha", "sat", "single", "double"}}
 _QTY_TOKEN = re.compile(r"^(?:x(\d{1,2})|(\d{1,2})x?)$")
 
-SEPARATORS = {"and", "ra", "with", "plus", "n", "also", "pani", "then"}
+SEPARATORS = {"and", "ra", "with", "plus", "n", "also", "then"}
+# "pani" is Nepali for "also" after an item ("coke pani") but is also the word for water
+ALSO_OR_WATER = "pani"
+_PIECE_SPLIT = re.compile(r"[,;\n]+")
 FILLER = {
     "plate", "plates", "pcs", "pc", "piece", "pieces", "ota", "wota", "ta", "wata", "nos",
     "glass", "glasses", "bottle", "bottles", "set", "sets", "cup", "cups", "packet", "pkt",
@@ -46,6 +49,9 @@ HANDOFF = {"staff", "human", "person", "manager", "call me", "talk to", "agent",
            "phone garnus", "phone garnu", "manche"}
 CANCEL = {"cancel", "start over", "reset", "restart", "chahiyena", "chaidaina", "chahidaina",
           "na chahiyo"}
+# with a dish named these mean "take it out", never "add it"
+NEGATE = CANCEL | {"remove", "delete", "hatau", "hataunus", "hatai dinus", "dont want",
+                   "don t want", "do not want", "no more", "not needed"}
 
 
 def _has(padded: str, phrases: set[str]) -> bool:
@@ -139,7 +145,7 @@ class KeywordNLU:
             cur = _Segment(None, [])
 
         for tok in norm.split():
-            if tok in SEPARATORS:
+            if tok in SEPARATORS or (tok == ALSO_OR_WATER and cur.words):
                 close()
                 continue
             q = _qty(tok)
@@ -192,10 +198,12 @@ class KeywordNLU:
 
     def extract_items(self, text: str) -> tuple[list[NLUItem], bool]:
         """Items with quantities, and whether any quantity was given explicitly."""
-        norm = normalize(text.translate(_DEVANAGARI_DIGITS))
         totals: dict[str, int] = {}
         explicit = False
-        for seg in self._segments(norm):
+        # commas/new lines end an item, so "chicken momo 2, coke 3" keeps each quantity
+        segments = [seg for piece in _PIECE_SPLIT.split(text.translate(_DEVANAGARI_DIGITS))
+                    for seg in self._segments(normalize(piece))]
+        for seg in segments:
             items = self._match_segment(seg.words)
             for n, item in enumerate(items):
                 qty = seg.qty if (n == 0 and seg.qty) else 1
@@ -231,6 +239,9 @@ class KeywordNLU:
         question = self.is_question(text, words)
 
         items, explicit = self.extract_items(text)
+        if items and _has(padded, NEGATE):
+            # "cancel chicken momo", "chiya chahiyena": show the cart so they can edit it
+            return NLUResult(intent=Intent.VIEW_CART, source="keyword")
         if items and (not question or explicit):
             return NLUResult(intent=Intent.ADD_ITEMS, items=tuple(items), source="keyword")
 
@@ -244,10 +255,11 @@ class KeywordNLU:
             if question and faq:
                 return result(Intent.FAQ, faq)
             return result(Intent.CANCEL)
-        if _has(padded, STATUS):
-            return result(Intent.ORDER_STATUS)
+        # checkout first: "place my order" contains the status phrase "my order"
         if _has(padded, CHECKOUT):
             return result(Intent.CHECKOUT)
+        if _has(padded, STATUS):
+            return result(Intent.ORDER_STATUS)
         if _has(padded, CART):
             return result(Intent.VIEW_CART)
         if faq:

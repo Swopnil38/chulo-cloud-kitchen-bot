@@ -90,3 +90,33 @@ async def test_reload_menu_and_unavailable_items(keyword):
     keyword.reload_menu(menu)
     assert (await keyword.understand("2 juice", CTX)).items == (NLUItem("DRK-JUICE", 2),)
     assert (await keyword.understand("2 coke", CTX)).intent is not Intent.ADD_ITEMS
+
+
+@pytest.mark.parametrize("text", [
+    "cancel chicken momo", "chiya chahiyena", "remove the coke", "coke chaidaina",
+])
+async def test_negated_items_are_not_added(keyword, text):
+    result = await keyword.understand(text, CTX)
+    assert result.intent is Intent.VIEW_CART      # show the cart so they can edit it
+    assert result.items == ()
+
+
+async def test_place_my_order_is_checkout(keyword):
+    assert (await keyword.understand("place my order", CTX)).intent is Intent.CHECKOUT
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("2 pani", {"DRK-WATER": 2}),
+    ("pani", {"DRK-WATER": 1}),
+    ("chicken momo ra pani", {"MOMO-CHK-STEAM": 1, "DRK-WATER": 1}),
+    ("chicken momo pani 2 coke", {"MOMO-CHK-STEAM": 1, "DRK-COKE": 2}),  # pani = also
+])
+async def test_pani_is_water_unless_it_means_also(keyword, text, expected):
+    result = await keyword.understand(text, CTX)
+    assert result.intent is Intent.ADD_ITEMS
+    assert items(result) == expected
+
+
+async def test_postfix_quantities_split_by_commas(keyword):
+    result = await keyword.understand("chicken momo 2, coke 3", CTX)
+    assert items(result) == {"MOMO-CHK-STEAM": 2, "DRK-COKE": 3}
