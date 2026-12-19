@@ -71,6 +71,7 @@ def test_handshake_ok(meta_client, channel):
 @pytest.mark.parametrize("params", [
     {"hub.mode": "subscribe", "hub.verify_token": "wrong", "hub.challenge": "1"},
     {"hub.mode": "unsubscribe", "hub.verify_token": "verify-me", "hub.challenge": "1"},
+    {"hub.mode": "subscribe", "hub.verify_token": "\u00e9", "hub.challenge": "1"},
     {},
 ])
 def test_handshake_refused(meta_client, params):

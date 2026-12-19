@@ -69,7 +69,7 @@ async def verify_webhook(channel: str, request: Request) -> Response:
     token = params.get("hub.verify_token", "")
     challenge = params.get("hub.challenge", "")
     expected = container.settings.meta_verify_token
-    if mode == "subscribe" and expected and hmac.compare_digest(token, expected):
+    if mode == "subscribe" and expected and hmac.compare_digest(token.encode(), expected.encode()):
         log.info("%s webhook verified", channel)
         return PlainTextResponse(challenge)
     log.warning("%s webhook verification refused", channel)

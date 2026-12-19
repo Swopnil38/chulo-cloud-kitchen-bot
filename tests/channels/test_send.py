@@ -39,7 +39,7 @@ def test_signature_accepts_upper_case_hex():
 
 
 @pytest.mark.parametrize("header", [None, "", "sha256=", "sha1=abc", "sha256=deadbeef",
-                                    "garbage"])
+                                    "garbage", "sha256=\u00e9\u00e9"])
 def test_signature_invalid_or_missing(header):
     assert not verify_meta_signature("s3cret", b"{}", header)
 

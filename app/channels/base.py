@@ -30,7 +30,7 @@ def verify_meta_signature(app_secret: str, raw_body: bytes, header: str | None) 
     if prefix.lower() != "sha256" or not received:
         return False
     expected = hmac.new(app_secret.encode("utf-8"), raw_body, hashlib.sha256).hexdigest()
-    return hmac.compare_digest(expected, received.strip().lower())
+    return hmac.compare_digest(expected.encode(), received.strip().lower().encode())
 
 
 def sign_body(app_secret: str, raw_body: bytes) -> str:
