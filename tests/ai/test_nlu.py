@@ -218,3 +218,14 @@ async def test_container_wires_real_nlu(make_container):
         {"code": "DRK-JUICE", "name": "Mango Juice", "price": 150}]}]})
     c.reload_menu(menu)
     assert c.nlu.menu is menu
+
+
+@pytest.mark.parametrize("answer", [
+    "Delivery costs Rs. 150 inside ring road.",
+    "Delivery is NRs 150.",
+    "Delivery is 150/-.",
+    "Delivery is रु. 150.",
+])
+def test_clean_answer_removes_prices_with_abbreviations(answer):
+    assert clean_answer(answer) is None
+    assert clean_answer(f"{answer} We deliver in 30 minutes.") == "We deliver in 30 minutes."

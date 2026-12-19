@@ -26,8 +26,11 @@ BREAKER_FAILURES = 3
 BREAKER_MINUTES = 5
 SHORT_TEXT_WORDS = 2
 # sentences that mention money: the model must not quote prices (menu.yaml is the source)
-_PRICE_RE = re.compile(r"(?:\b(?:rs|npr|inr)\.?\s*\d|रु\.?\s*\d|\d+\s*(?:rs|rupees?|rupaiya)\b)",
+_PRICE_RE = re.compile(r"(?:\b(?:rs|nrs|npr|inr)\.?\s*\d|रु\.?\s*\d"
+                       r"|\d+\s*(?:rs|nrs|npr|rupees?|rupaiya)\b|\d+\s*/-)",
                        re.IGNORECASE)
+# "Rs." is an abbreviation, not a sentence end: drop its dot before splitting sentences
+_CURRENCY_DOT_RE = re.compile(r"(\b(?:rs|nrs|npr|inr)|रु)\.", re.IGNORECASE)
 _SENTENCE_RE = re.compile(r"(?<=[.!?])\s+")
 
 
@@ -73,7 +76,7 @@ def validate_llm_output(data: dict[str, Any], menu: Menu) -> NLUResult:
 
 def clean_answer(answer: str) -> str | None:
     """Drop sentences that quote prices, collapse whitespace, cap at 600 chars."""
-    text = " ".join(answer.split())
+    text = _CURRENCY_DOT_RE.sub(r"\1", " ".join(answer.split()))
     if not text:
         return None
     kept = [s for s in _SENTENCE_RE.split(text) if not _PRICE_RE.search(s)]
