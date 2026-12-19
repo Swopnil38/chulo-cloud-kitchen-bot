@@ -266,7 +266,8 @@ async def test_mark_payment_failed_moves_to_choose_payment(container) -> None:
     assert state is ConvState.CHOOSE_PAYMENT and ctx["pending_order_id"] == view.id
     msg = container.notifier.sent[-1][2][0]
     assert "not completed" in msg.text
-    assert [o.id for o in msg.options] == ["PAY:cod"]   # stub payment service: COD only
+    assert [o.id for o in msg.options] == [
+        f"PAY:{m.value}" for m in container.payments.available_methods()]
 
 
 async def test_mark_payment_failed_noop_when_paid(container) -> None:

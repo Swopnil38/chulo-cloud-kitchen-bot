@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Pay with eSewa - {{ kitchen_name }}{% endblock %}
+{% block css %}
+  body.pay { min-height: 100vh; display: grid; place-items: center; padding: 20px; }
+  .slip { width: 100%; max-width: 420px; background: var(--paper); border-radius: var(--radius-m);
+          padding: 28px 24px; border-top: 8px solid var(--leaf);
+          box-shadow: 0 18px 40px -24px rgba(28, 40, 51, .45); }
+  .from { margin: 0 0 18px; color: var(--ink-soft); }
+  h1 { font-family: var(--cond); font-size: 2rem; margin: 0 0 6px; line-height: 1.1; }
+  .amount { font-family: var(--cond); font-size: 2.6rem; margin: 0 0 4px; }
+  .ref { margin: 0 0 22px; color: var(--ink-soft); }
+  button { width: 100%; min-height: 56px; border: 0; border-radius: var(--radius-s);
+           background: var(--leaf); color: #fff; font-size: 1.15rem; font-weight: 700;
+           cursor: pointer; }
+  .note { font-size: .9rem; color: var(--ink-soft); margin: 14px 0 0; }
+{% endblock %}
+{% block body_class %}pay{% endblock %}
+{% block body %}
+<main class="slip">
+  <p class="from">{{ kitchen_name }}</p>
+  <h1>Opening eSewa</h1>
+  <p class="amount num">{{ amount }}</p>
+  <p class="ref">Order {{ order_ref }}</p>
+  <form id="esewa" method="post" action="{{ action }}">
+    {% for name, value in fields.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">
+    {% endfor %}
+    <button type="submit">Continue to eSewa</button>
+  </form>
+  <p class="note">If eSewa does not open in a few seconds, tap the button.</p>
+</main>
+<script>document.getElementById("esewa").submit();</script>
+{% endblock %}

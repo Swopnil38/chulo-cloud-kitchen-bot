@@ -25,6 +25,8 @@ _BUILD_KWARGS = {
 
 @pytest.fixture
 def settings(tmp_path: Path) -> Settings:
+    # Fonepay is only offered once its QR image exists (FonepayProvider.configured)
+    (tmp_path / "fonepay_qr.png").write_bytes(b"\x89PNG\r\n\x1a\n")
     return Settings(
         _env_file=None,
         app_env="dev",
