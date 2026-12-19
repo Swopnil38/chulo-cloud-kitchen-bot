@@ -51,7 +51,7 @@ Short records of choices made where the docs were silent or ambiguous. Newest at
 - **Default model is `qwen2.5:1.5b`, not `qwen2.5:3b`.** The 3B Qwen 2.5 weights use the Qwen Research
   Licence (non-commercial); 1.5B and 7B are Apache-2.0. Changed the default in `app/config.py` and
   `.env.example` (core files, one line each); `docs/AI_SETUP.md` lists commercially usable options.
-  ARCHITECTURE §3/§7/§10 still say `qwen2.5:3b` and should be updated by the architect.
+  ARCHITECTURE §3/§7/§10 now state `qwen2.5:1.5b` as well.
 - **WhatsApp `url_button` + options = one call.** A `cta_url` message cannot carry reply buttons, so when a
   message has both, the link goes into the body text (clickable on WhatsApp) and the options are sent as
   buttons/list: 1 billable message instead of 2. A `url_button` alone still uses `cta_url`.

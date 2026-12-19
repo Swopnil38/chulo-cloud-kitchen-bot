@@ -95,7 +95,7 @@ Single process (**uvicorn `--workers 1`**, always: per-user locks, the printer l
 | Printing | python-escpos (imported lazily), CUPS `lp` / Windows `os.startfile(..., "print")`, or file |
 | Config | pydantic-settings, `.env` |
 | Menu | YAML (`data/menu.yaml`) loaded at startup, hot-reload on kitchen screen button |
-| AI | Ollama `/api/chat` (default `qwen2.5:3b`), or any OpenAI-compatible endpoint |
+| AI | Ollama `/api/chat` (default `qwen2.5:1.5b`, Apache-2.0; `qwen2.5:3b` is not used because its licence forbids commercial use), or any OpenAI-compatible endpoint |
 | Tests | pytest, pytest-asyncio (`asyncio_mode = auto`), respx (httpx mocking) |
 | Timezone data | `tzdata` package (required on Windows for `zoneinfo`) |
 
@@ -324,7 +324,7 @@ Target metric: a full WhatsApp order ≤ **8 outbound messages** with buttons (F
 * Prompt = system prompt + compact menu (code, name, price, aliases) + `data/faq.md` + the customer's text. The model must return JSON `{"intent": ..., "items": [{"code": ..., "qty": ...}], "answer": ...}`.
 * **Validation**: unknown item codes dropped, qty clamped 1–20, `answer` truncated to 600 chars; FAQ answers must not invent prices — prices in the reply text are always rendered from the menu by the engine, not by the model.
 * **Fallback**: `KeywordNLU` (aliases from `menu.yaml`, Nepali/English keywords, number words "ek/dui/tin", FAQ keyword sections in `faq.md`). Used when provider is `none`, on timeout (`LLM_TIMEOUT_SECONDS`, default 8), on HTTP error or invalid JSON. Circuit breaker: after 3 consecutive failures skip the LLM for 5 minutes.
-* Cost: Ollama on the kitchen PC = 0. A 3B model needs ~3 GB RAM; on weak PCs use `qwen2.5:1.5b` or `LLM_PROVIDER=none`.
+* Cost: Ollama on the kitchen PC = 0. The default `qwen2.5:1.5b` (Apache-2.0) needs ~2 GB RAM; stronger PCs can use `qwen2.5:7b` (Apache-2.0); very weak PCs use `LLM_PROVIDER=none`. Do not use `qwen2.5:3b` (Qwen Research Licence, non-commercial). See docs/AI_SETUP.md.
 
 ---
 
@@ -462,7 +462,7 @@ The sink runs only if `rowcount == 1`; a concurrent second confirm sees `rowcoun
 | `NOTIFY_STATUSES_MESSENGER` / `_INSTAGRAM` / `_WHATSAPP` | `confirmed,ready,out_for_delivery` / same / `out_for_delivery` | |
 | `LLM_PROVIDER` | `ollama` | `ollama` \| `openai_compat` \| `none` |
 | `OLLAMA_BASE_URL` | `http://127.0.0.1:11434` | |
-| `LLM_MODEL` | `qwen2.5:3b` | |
+| `LLM_MODEL` | `qwen2.5:1.5b` | Apache-2.0 licence (see AI_SETUP.md) |
 | `LLM_BASE_URL` / `LLM_API_KEY` | — | openai_compat only |
 | `LLM_TIMEOUT_SECONDS` | `8` | |
 | `PAYMENT_METHODS` | `cod,esewa,khalti,fonepay` | order shown to customer |
