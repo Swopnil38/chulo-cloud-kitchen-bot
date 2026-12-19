@@ -778,3 +778,12 @@ async def test_change_on_confirm_screen_picks_payment_not_note(chat: Chat, typed
     await chat.text(typed)
     assert chat.state is ConvState.CHOOSE_PAYMENT
     assert "note" not in chat.ctx
+
+
+@pytest.mark.parametrize("typed", ["checkout", "Hello", "yes", "ok"])
+async def test_command_words_are_not_accepted_as_names(chat: Chat, typed: str) -> None:
+    await _fill_cart(chat)
+    await chat.tap("CART:checkout")
+    await chat.text(typed)
+    assert chat.state is ConvState.ASK_NAME
+    assert "draft_name" not in chat.ctx

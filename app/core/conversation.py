@@ -77,6 +77,9 @@ YES_WORDS = {"yes", "y", "ok", "okay", "confirm", "confirm order", "ho", "hajur"
 CHANGE_WORDS = {"change", "change method", "other method", "change payment", "another method"}
 PAID_WORDS = {"paid", "i have paid", "i paid", "payment done", "done", "tirisake", "tiriyo"}
 CHECKOUT_WORDS = {"checkout", "check out", "place order", "order now"}
+# replies that are clearly not a name when the bot asks for one
+NOT_NAMES = CHECKOUT_WORDS | GREETING_WORDS | CHANGE_WORDS | PAID_WORDS | {
+    "yes", "y", "ok", "okay", "no", "sure", "confirm", "next", "back", "skip"}
 
 
 class EngineRuleError(AssertionError):
@@ -387,7 +390,7 @@ class ConversationEngine:
                 return self._ask_name(w)
             return None
         if s is ConvState.ASK_NAME:
-            name = clean_name(body)
+            name = None if norm in NOT_NAMES else clean_name(body)
             if name is None:
                 return None
             w.ctx["draft_name"] = name
