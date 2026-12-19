@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{# same-origin: under no-referrer browsers send `Origin: null` and the CSRF check fails #}
+{% block referrer %}same-origin{% endblock %}
 {% block title %}{{ card.order.order_ref }} - {{ kitchen_name }}{% endblock %}
 {% block css %}
   .wrap { max-width: 760px; margin: 0 auto; padding: 16px; }

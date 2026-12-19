@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{# same-origin: under no-referrer browsers send `Origin: null` and the CSRF check fails #}
+{% block referrer %}same-origin{% endblock %}
 {% block head %}<meta http-equiv="refresh" content="{{ refresh }};url=/kitchen">{% endblock %}
 {% block title %}Kitchen board - {{ kitchen_name }}{% endblock %}
 {% block body_class %}board{% endblock %}

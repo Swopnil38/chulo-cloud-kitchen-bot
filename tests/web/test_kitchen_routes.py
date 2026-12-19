@@ -273,3 +273,19 @@ def test_age_turns_late_after_30_minutes(web, kc) -> None:
     html = web.get("/kitchen", auth=AUTH).text
     assert re.search(r'class="ticket late"', html)
     assert ">45 min<" in html
+
+
+def _referrer_policies(html: str) -> list[str]:
+    return re.findall(r'<meta name="referrer" content="([^"]+)"', html)
+
+
+@pytest.mark.parametrize("path", ["/kitchen", "/kitchen/orders/{id}"])
+def test_kitchen_pages_let_the_browser_send_origin(web, kc, path) -> None:
+    # with referrer policy "no-referrer" browsers send `Origin: null` on form POSTs,
+    # which the CSRF guard rejects: every board button would answer 403
+    order = _confirmed(kc)
+    r = web.get(path.format(id=order.id), auth=AUTH)
+    assert r.status_code == 200
+    policies = _referrer_policies(r.text)
+    assert policies == ["same-origin"]
+    assert "no-referrer" not in r.headers.get("referrer-policy", "")
