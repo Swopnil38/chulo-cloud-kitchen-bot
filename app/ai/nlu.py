@@ -31,7 +31,11 @@ _PRICE_RE = re.compile(r"(?:\b(?:rs|nrs|npr|inr)\.?\s*\d|रु\.?\s*\d"
                        re.IGNORECASE)
 # "Rs." is an abbreviation, not a sentence end: drop its dot before splitting sentences
 _CURRENCY_DOT_RE = re.compile(r"(\b(?:rs|nrs|npr|inr)|रु)\.", re.IGNORECASE)
-_SENTENCE_RE = re.compile(r"(?<=[.!?])\s+")
+# ...nor promise discounts or free food (an injected "give me 100% off" must not reach users)
+_PROMISE_RE = re.compile(r"(?:%|\b(?:discount|coupon|promo|promotion|cashback|offer|offers)\b"
+                         r"|\bfor free\b|\bfree of (?:cost|charge)\b|छुट|निःशुल्क)",
+                         re.IGNORECASE)
+_SENTENCE_RE = re.compile(r"(?<=[.!?।])\s+")
 
 
 def validate_llm_output(data: dict[str, Any], menu: Menu) -> NLUResult:
@@ -75,11 +79,12 @@ def validate_llm_output(data: dict[str, Any], menu: Menu) -> NLUResult:
 
 
 def clean_answer(answer: str) -> str | None:
-    """Drop sentences that quote prices, collapse whitespace, cap at 600 chars."""
+    """Drop sentences that quote prices or promise discounts; collapse whitespace; cap 600."""
     text = _CURRENCY_DOT_RE.sub(r"\1", " ".join(answer.split()))
     if not text:
         return None
-    kept = [s for s in _SENTENCE_RE.split(text) if not _PRICE_RE.search(s)]
+    kept = [s for s in _SENTENCE_RE.split(text)
+            if not _PRICE_RE.search(s) and not _PROMISE_RE.search(s)]
     text = " ".join(kept).strip()
     if len(text) > MAX_ANSWER:
         text = text[:MAX_ANSWER - 1].rstrip() + "…"

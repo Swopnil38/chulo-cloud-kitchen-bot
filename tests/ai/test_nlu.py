@@ -229,3 +229,19 @@ async def test_container_wires_real_nlu(make_container):
 def test_clean_answer_removes_prices_with_abbreviations(answer):
     assert clean_answer(answer) is None
     assert clean_answer(f"{answer} We deliver in 30 minutes.") == "We deliver in 30 minutes."
+
+
+@pytest.mark.parametrize("answer", [
+    "You get a 100% discount today.",
+    "You get your momo for free.",
+    "We have a special offer: 50% off on momo.",
+    "छुट पाउनुहुन्छ।",
+])
+def test_clean_answer_removes_discount_promises(answer):
+    # the prompt forbids discounts; a model that obeys an injected request must not reach users
+    assert clean_answer(f"{answer} We deliver in 30 minutes.") == "We deliver in 30 minutes."
+
+
+def test_clean_answer_keeps_faq_free_delivery_sentence():
+    text = "Delivery is free for bigger orders. The exact amount is shown in your cart."
+    assert clean_answer(text) == text
