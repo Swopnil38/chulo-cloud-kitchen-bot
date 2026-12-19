@@ -44,7 +44,7 @@
   .lane[data-s=preparing] { --lane: var(--marigold); }
   .lane[data-s=ready] { --lane: var(--leaf); }
   .lane[data-s=out_for_delivery] { --lane: var(--dusk); }
-  .rail { display: flex; justify-content: space-between; align-items: baseline;
+  .rail { display: flex; justify-content: space-between; align-items: baseline; gap: 6px;
           padding: 8px 12px 10px; border-radius: var(--radius-s) var(--radius-s) 0 0;
           background: linear-gradient(#f5f7f8, #b9c1c8); border-bottom: 5px solid var(--lane); }
   .rail h2 { margin: 0; font-family: var(--cond); font-size: 1.2rem; }
@@ -107,6 +107,21 @@
   .done table { width: 100%; border-collapse: collapse; font-size: .95rem; }
   .done td, .done th { text-align: left; padding: 8px 14px; border-top: 1px solid var(--steel); }
   .done .x { color: var(--crimson); font-weight: 600; }
+  /* 10" tablets (1024 px landscape): all five lanes on screen without sideways scrolling */
+  @media (max-width: 1180px) and (min-width: 701px) {
+    .lanes { grid-auto-columns: minmax(176px, 1fr); gap: 10px; padding: 12px 10px 20px; }
+    .ticket { padding: 14px 10px 12px; }
+    .rail { padding: 8px 8px 10px; }
+    .rail h2 { font-size: 1.05rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .lanes { scroll-snap-type: x proximity; }
+    .lane { scroll-snap-align: start; }
+    .ref { font-size: 1.9rem; }
+    .ref small { font-size: .8rem; }
+    .items { font-size: 1rem; }
+    .go { font-size: 1rem; }
+    .minor { flex-wrap: wrap; }
+    .minor > * { flex: 1 1 70px; }
+  }
   @media (max-width: 700px) {
     .lanes { grid-auto-flow: row; grid-auto-columns: auto; }
     .tools { margin-left: 0; }

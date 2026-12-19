@@ -289,3 +289,15 @@ def test_kitchen_pages_let_the_browser_send_origin(web, kc, path) -> None:
     policies = _referrer_policies(r.text)
     assert policies == ["same-origin"]
     assert "no-referrer" not in r.headers.get("referrer-policy", "")
+
+
+def test_board_fits_five_lanes_on_a_1024px_tablet(web) -> None:
+    # a 10" kitchen tablet is 1024 px wide: the fifth lane must not hide off-screen
+    html = web.get("/kitchen", auth=AUTH).text
+    m = re.search(r"@media \(max-width: (\d+)px\) and \(min-width: (\d+)px\) \{\s*"
+                  r"\.lanes \{ grid-auto-columns: minmax\((\d+)px, 1fr\); gap: (\d+)px; "
+                  r"padding: \d+px (\d+)px", html)
+    assert m, "tablet breakpoint for the lanes is missing"
+    hi, lo, col, gap, pad = map(int, m.groups())
+    assert lo <= 1024 <= hi
+    assert 5 * col + 4 * gap + 2 * pad <= 1024
