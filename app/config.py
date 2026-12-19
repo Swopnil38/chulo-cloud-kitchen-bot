@@ -1,0 +1,196 @@
+"""Application settings loaded from environment variables and `.env`."""
+from __future__ import annotations
+
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from app.contracts import Channel, OrderStatus, PaymentMethod
+
+ESEWA_TEST_SECRET = "8gBm/:&EnhH.1/q("
+
+_ESEWA_FORM = {
+    "test": "https://rc-epay.esewa.com.np/api/epay/main/v2/form",
+    "live": "https://epay.esewa.com.np/api/epay/main/v2/form",
+}
+_ESEWA_STATUS = {
+    "test": "https://uat.esewa.com.np/api/epay/transaction/status/",
+    "live": "https://epay.esewa.com.np/api/epay/transaction/status/",
+}
+_KHALTI_BASE = {
+    "test": "https://dev.khalti.com/api/v2/",
+    "live": "https://khalti.com/api/v2/",
+}
+
+
+def _csv(value: str) -> list[str]:
+    return [part.strip().lower() for part in value.split(",") if part.strip()]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    # ---- app ----
+    app_env: Literal["dev", "prod"] = "dev"
+    app_host: str = "127.0.0.1"
+    app_port: int = 8000
+    app_secret_key: str = ""
+    public_base_url: str = "http://localhost:8000"
+    database_url: str = "sqlite:///data/kitchen.db"
+    log_level: str = "INFO"
+    log_dir: str = "data/logs"
+    tickets_dir: str = "data/tickets"
+
+    # ---- kitchen / business ----
+    kitchen_name: str = "Himalayan Cloud Kitchen"
+    kitchen_phone: str = ""
+    timezone: str = "Asia/Kathmandu"
+    open_hours: str = "10:00-21:30"
+    order_prefix: str = "CK"
+    min_order_npr: int = 300
+    delivery_fee_npr: int = 100
+    free_delivery_above_npr: int = 2000
+    session_timeout_minutes: int = 60
+    order_payment_timeout_minutes: int = 60
+    handoff_minutes: int = 30
+    menu_file: str = "data/menu.yaml"
+    faq_file: str = "data/faq.md"
+
+    # ---- Meta ----
+    meta_graph_version: str = "v26.0"
+    meta_verify_token: str = ""
+    meta_app_secret: str = ""
+
+    messenger_enabled: bool = False
+    messenger_page_access_token: str = ""
+
+    instagram_enabled: bool = False
+    instagram_api_mode: Literal["instagram_login", "facebook_login"] = "instagram_login"
+    instagram_access_token: str = ""
+    instagram_app_secret: str = ""
+
+    whatsapp_enabled: bool = False
+    whatsapp_access_token: str = ""
+    whatsapp_phone_number_id: str = ""
+    whatsapp_mark_read: bool = True
+    whatsapp_monthly_free: int = 1000
+    whatsapp_budget_warn_at: int = 800
+    whatsapp_hard_stop: bool = False
+
+    notify_statuses_messenger: str = "confirmed,ready,out_for_delivery"
+    notify_statuses_instagram: str = "confirmed,ready,out_for_delivery"
+    notify_statuses_whatsapp: str = "out_for_delivery"
+
+    # ---- AI ----
+    llm_provider: Literal["ollama", "openai_compat", "none"] = "ollama"
+    ollama_base_url: str = "http://127.0.0.1:11434"
+    llm_model: str = "qwen2.5:3b"
+    llm_base_url: str = ""
+    llm_api_key: str = ""
+    llm_timeout_seconds: float = 8
+
+    # ---- payments ----
+    payment_methods: str = "cod,esewa,khalti,fonepay"
+    esewa_env: Literal["test", "live"] = "test"
+    esewa_product_code: str = "EPAYTEST"
+    esewa_secret_key: str = ESEWA_TEST_SECRET
+    esewa_form_url: str = ""
+    esewa_status_url: str = ""
+    khalti_env: Literal["test", "live"] = "test"
+    khalti_secret_key: str = ""
+    khalti_base_url: str = ""
+    fonepay_qr_image: str = "data/fonepay_qr.png"
+
+    # ---- kitchen output ----
+    excel_dir: str = "data/orders"
+    printer_backend: Literal["escpos_network", "escpos_usb", "system", "file", "none"] = "file"
+    printer_host: str = ""
+    printer_port: int = 9100
+    printer_usb_vendor_id: str = ""
+    printer_usb_product_id: str = ""
+    printer_name: str = ""
+    printer_columns: int = 48
+    print_copies: int = 1
+
+    # ---- kitchen screen ----
+    kitchen_username: str = "kitchen"
+    kitchen_password: str = ""
+    kitchen_refresh_seconds: int = 10
+
+    # ------------------------------------------------------------------ helpers
+
+    @property
+    def data_dir(self) -> Path:
+        return Path("data")
+
+    def enabled_payment_methods(self) -> list[PaymentMethod]:
+        out: list[PaymentMethod] = []
+        for name in _csv(self.payment_methods):
+            try:
+                method = PaymentMethod(name)
+            except ValueError:
+                continue
+            if method not in out:
+                out.append(method)
+        return out
+
+    def notify_statuses(self, channel: Channel) -> set[OrderStatus]:
+        raw = {
+            Channel.MESSENGER: self.notify_statuses_messenger,
+            Channel.INSTAGRAM: self.notify_statuses_instagram,
+            Channel.WHATSAPP: self.notify_statuses_whatsapp,
+        }.get(channel, self.notify_statuses_messenger)
+        out: set[OrderStatus] = set()
+        for name in _csv(raw):
+            try:
+                out.add(OrderStatus(name))
+            except ValueError:
+                continue
+        return out
+
+    def esewa_form_url_resolved(self) -> str:
+        return self.esewa_form_url or _ESEWA_FORM[self.esewa_env]
+
+    def esewa_status_url_resolved(self) -> str:
+        return self.esewa_status_url or _ESEWA_STATUS[self.esewa_env]
+
+    def khalti_base_url_resolved(self) -> str:
+        url = self.khalti_base_url or _KHALTI_BASE[self.khalti_env]
+        return url if url.endswith("/") else url + "/"
+
+    def instagram_app_secret_resolved(self) -> str:
+        return self.instagram_app_secret or self.meta_app_secret
+
+    def validate_for_prod(self) -> list[str]:
+        problems: list[str] = []
+        if not self.app_secret_key:
+            problems.append("APP_SECRET_KEY is required")
+        if not self.meta_verify_token:
+            problems.append("META_VERIFY_TOKEN is required")
+        if self.messenger_enabled:
+            if not self.messenger_page_access_token:
+                problems.append("MESSENGER_PAGE_ACCESS_TOKEN is required (Messenger enabled)")
+            if not self.meta_app_secret:
+                problems.append("META_APP_SECRET is required (Messenger enabled)")
+        if self.instagram_enabled:
+            if not self.instagram_access_token:
+                problems.append("INSTAGRAM_ACCESS_TOKEN is required (Instagram enabled)")
+            if not self.instagram_app_secret_resolved():
+                problems.append("INSTAGRAM_APP_SECRET or META_APP_SECRET is required")
+        if self.whatsapp_enabled:
+            if not self.whatsapp_access_token:
+                problems.append("WHATSAPP_ACCESS_TOKEN is required (WhatsApp enabled)")
+            if not self.whatsapp_phone_number_id:
+                problems.append("WHATSAPP_PHONE_NUMBER_ID is required (WhatsApp enabled)")
+            if not self.meta_app_secret:
+                problems.append("META_APP_SECRET is required (WhatsApp enabled)")
+        if self.esewa_env == "live" and self.esewa_secret_key == ESEWA_TEST_SECRET:
+            problems.append("ESEWA_SECRET_KEY is still the public test key while ESEWA_ENV=live")
+        return problems
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
