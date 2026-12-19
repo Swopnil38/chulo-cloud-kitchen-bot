@@ -86,7 +86,7 @@ class Settings(BaseSettings):
     # ---- AI ----
     llm_provider: Literal["ollama", "openai_compat", "none"] = "ollama"
     ollama_base_url: str = "http://127.0.0.1:11434"
-    llm_model: str = "qwen2.5:3b"
+    llm_model: str = "qwen2.5:1.5b"
     llm_base_url: str = ""
     llm_api_key: str = ""
     llm_timeout_seconds: float = 8

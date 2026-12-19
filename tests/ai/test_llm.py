@@ -125,7 +125,7 @@ async def test_openai_compat_bad_shape(http):
 def test_build_llm(settings, http):
     assert build_llm(settings, http) is None                      # llm_provider=none
     ollama = build_llm(settings.model_copy(update={"llm_provider": "ollama"}), http)
-    assert isinstance(ollama, OllamaClient) and ollama.model == "qwen2.5:3b"
+    assert isinstance(ollama, OllamaClient) and ollama.model == "qwen2.5:1.5b"
     compat = settings.model_copy(update={"llm_provider": "openai_compat",
                                          "llm_base_url": "https://x/v1"})
     assert isinstance(build_llm(compat, http), OpenAICompatClient)
