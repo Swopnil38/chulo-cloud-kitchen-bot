@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 
@@ -108,3 +109,13 @@ async def test_fonepay_staff_confirm_and_reject(pc) -> None:
     assert rejected.payment_status is PaymentStatus.FAILED
     assert rejected.payment_claimed is False
     assert store.get_by_ref(pc.session_factory, "fonepay", other.order_ref).status == "failed"
+
+
+def test_fonepay_hidden_until_the_qr_image_exists(make_container, settings) -> None:
+    # a fresh install has no data/fonepay_qr.png: offering Fonepay would send a broken image
+    qr = Path(settings.fonepay_qr_image)
+    qr.unlink(missing_ok=True)
+    c = make_container()
+    assert PaymentMethod.FONEPAY not in c.payments.available_methods()
+    qr.write_bytes(b"\x89PNG\r\n\x1a\n")
+    assert PaymentMethod.FONEPAY in c.payments.available_methods()

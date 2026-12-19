@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import datetime
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from sqlalchemy.orm import sessionmaker
@@ -32,6 +33,10 @@ class FonepayProvider(PaymentProvider):
         self.orders = orders
         self.session_factory = session_factory
         self.clock = clock
+
+    def configured(self) -> bool:
+        """Offered only once the kitchen's QR image is in place (FONEPAY_QR_IMAGE)."""
+        return Path(self.settings.fonepay_qr_image).is_file()
 
     async def start(self, order: OrderView) -> PaymentStart:
         # get-or-create: the customer may come back to Fonepay after switching method

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from pathlib import Path
 
 import httpx
 import pytest
@@ -282,6 +283,7 @@ def test_khalti_return_wrong_amount_and_unknown_pidx(web, pcont, mock) -> None:
 # ---------------------------------------------------------------- Fonepay QR + tunnel
 
 def test_fonepay_qr(web, pcont, settings) -> None:
+    Path(settings.fonepay_qr_image).unlink()
     assert web.get("/pay/fonepay/qr.png").status_code == 404
     png = b"\x89PNG\r\n\x1a\n" + b"0" * 20
     with open(settings.fonepay_qr_image, "wb") as fh:
