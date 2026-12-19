@@ -131,8 +131,8 @@ def seed(settings: Settings, n_orders: int = 12, *, with_excel: bool = False,
             picks = rng.sample(items, k=rng.randint(1, 3))
             lines = [(item, rng.randint(1, 3)) for item in picks]
             subtotal = sum(item.price * qty for item, qty in lines)
-            if subtotal < settings.min_order_npr:
-                lines[0] = (lines[0][0], lines[0][1] + 2)
+            while subtotal < settings.min_order_npr and lines[0][1] < 20:
+                lines[0] = (lines[0][0], lines[0][1] + 1)
                 subtotal = sum(item.price * qty for item, qty in lines)
             fee = (0 if settings.free_delivery_above_npr
                    and subtotal >= settings.free_delivery_above_npr else settings.delivery_fee_npr)
