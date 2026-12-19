@@ -194,7 +194,10 @@ async def esewa_failure(c: ContainerDep, request: Request,
     if check.status == "completed":
         view = await svc.apply_check(payment, check)
         return _result_for(request, c, view, payment.provider_ref)
-    if check.status == "pending":
+    # NOT_FOUND = eSewa never saw a payment (the customer backed out): a definite answer.
+    # Any other "unknown" (timeout, HTTP error) is not: leave the attempt open for reconcile.
+    not_found = str(check.raw.get("status", "")).upper() == "NOT_FOUND"
+    if check.status == "pending" or (check.status == "unknown" and not not_found):
         await svc.apply_check(payment, check)
         return _page(request, c, order=order, **not_yet)  # type: ignore[arg-type]
     view = await svc.apply_check(

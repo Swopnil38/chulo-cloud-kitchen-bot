@@ -199,6 +199,24 @@ def test_esewa_failure_but_actually_paid(web, pcont, mock) -> None:
     assert pcont.orders.get(order.id).payment_status is PaymentStatus.PAID
 
 
+@pytest.mark.parametrize("reply", ["timeout", "http500"])
+def test_esewa_failure_keeps_attempt_open_when_status_is_unreachable(web, pcont, mock,
+                                                                     reply) -> None:
+    # eSewa may redirect to failure_url after a gateway timeout although the debit went
+    # through: without a definite answer the attempt must stay open for reconcile
+    order = make_order(pcont)
+    uuid = _start_esewa(web, pcont, order)
+    if reply == "timeout":
+        mock.get(ESEWA_STATUS).mock(side_effect=httpx.ConnectTimeout("slow"))
+    else:
+        mock.get(ESEWA_STATUS).mock(return_value=httpx.Response(500, text="oops"))
+    r = web.get("/pay/esewa/failure", params={"u": uuid, "t": _tok(order.order_ref)})
+    assert r.status_code == 200 and "could not confirm your payment yet" in r.text
+    assert pcont.orders.get(order.id).payment_status is PaymentStatus.PENDING
+    assert store.get_by_ref(pcont.session_factory, "esewa", uuid).status in ("initiated",
+                                                                            "pending")
+
+
 # ---------------------------------------------------------------- Khalti
 
 def _khalti_init(mock, pidx="pidx1"):
