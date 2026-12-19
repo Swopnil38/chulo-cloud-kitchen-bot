@@ -1,0 +1,42 @@
+name: Feature request
+description: Suggest an idea or improvement for Chulo.
+title: "feat: "
+labels: ["enhancement", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea! Check the [roadmap](https://github.com/Swopnil38/chulo-cloud-kitchen-bot#roadmap)
+        and open issues first. For big changes (a new channel or payment provider, schema changes) please
+        agree on the design here before opening a pull request.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What is hard or impossible today? Who runs into it (customer, kitchen staff, owner, developer)?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: What would you like Chulo to do?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: checkboxes
+    id: cost
+    attributes:
+      label: Running cost
+      description: Chulo aims to cost NPR 0 per month to run.
+      options:
+        - label: This works without paid services, or the paid part is optional.
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contribution
+      options:
+        - label: I would like to work on this myself.
