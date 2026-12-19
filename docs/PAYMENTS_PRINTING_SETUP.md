@@ -165,7 +165,7 @@ Customer flow: the bot sends the QR image and asks the customer to write the ord
 (e.g. `CK-261219-007`) in the remarks, then tap **I have paid** (or send a screenshot).
 On WhatsApp this step costs 2 messages (image + buttons).
 
-**Staff routine** (also in `docs/KITCHEN_GUIDE.md`):
+**Staff routine** (also in [USER_GUIDE.md](USER_GUIDE.md#confirming-a-fonepay-payment)):
 
 1. A yellow **FONEPAY CLAIMED - verify** badge appears on the order in *Awaiting payment*.
 2. Open the Fonepay merchant app / bank statement and find a payment of exactly that amount with
