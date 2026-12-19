@@ -306,9 +306,21 @@ async def cancel_order(c: ContainerDep, order_id: int) -> Response:
     return _redirect(msg=msg)
 
 
+def _awaiting_fonepay(o: OrderView, *, allow_failed: bool = False) -> bool:
+    """Fonepay buttons act only on orders still waiting for a Fonepay payment (the card on a
+    board that has not refreshed yet may be stale: the customer can switch method).
+    Confirm also works after a reject, so a wrong "not found" can be undone."""
+    ok = (PaymentStatus.UNPAID, PaymentStatus.PENDING) + ((PaymentStatus.FAILED,)
+                                                          if allow_failed else ())
+    return (o.status is OrderStatus.AWAITING_PAYMENT
+            and o.payment_method is PaymentMethod.FONEPAY and o.payment_status in ok)
+
+
 @router.post("/orders/{order_id}/confirm-payment", dependencies=csrf)
 async def confirm_payment(c: ContainerDep, order_id: int) -> Response:
     o = _require_order(c, order_id)
+    if not _awaiting_fonepay(o, allow_failed=True):
+        return _redirect(err=f"{o.order_ref}: not waiting for a Fonepay payment any more")
     staff_confirm = getattr(c.payments, "staff_confirm", None)
     try:
         if staff_confirm is not None:
@@ -326,6 +338,8 @@ async def confirm_payment(c: ContainerDep, order_id: int) -> Response:
 @router.post("/orders/{order_id}/reject-payment", dependencies=csrf)
 async def reject_payment(c: ContainerDep, order_id: int) -> Response:
     o = _require_order(c, order_id)
+    if not _awaiting_fonepay(o):
+        return _redirect(err=f"{o.order_ref}: not waiting for a Fonepay payment any more")
     staff_reject = getattr(c.payments, "staff_reject", None)
     if staff_reject is not None:
         view = await staff_reject(order_id)

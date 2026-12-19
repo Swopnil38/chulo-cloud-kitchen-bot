@@ -185,6 +185,32 @@ def test_fonepay_reject_payment(web, kc) -> None:
     assert "not completed" in kc.notifier.sent[-1][2][0].text
 
 
+def test_fonepay_actions_refuse_orders_that_moved_to_another_method(web, kc) -> None:
+    # a stale board card: the customer switched to eSewa and is paying right now
+    order = make_order(kc, PaymentMethod.FONEPAY)
+    asyncio.run(kc.payments.start(order))
+    kc.orders.change_method(order.id, PaymentMethod.ESEWA)
+    kc.orders.set_payment_pending(order.id)
+    sent = len(kc.notifier.sent)
+    for action in ("confirm-payment", "reject-payment"):
+        r = _post(web, f"/kitchen/orders/{order.id}/{action}")
+        assert "err=" in r.headers["location"]
+    view = kc.orders.get(order.id)
+    assert view.payment_status is PaymentStatus.PENDING
+    assert view.status is OrderStatus.AWAITING_PAYMENT
+    assert len(kc.notifier.sent) == sent
+
+
+def test_fonepay_reject_twice_tells_the_customer_once(web, kc) -> None:
+    order = make_order(kc, PaymentMethod.FONEPAY)
+    asyncio.run(kc.payments.start(order))
+    _post(web, f"/kitchen/orders/{order.id}/reject-payment")
+    sent = len(kc.notifier.sent)
+    r = _post(web, f"/kitchen/orders/{order.id}/reject-payment")
+    assert "err=" in r.headers["location"]
+    assert len(kc.notifier.sent) == sent
+
+
 def test_clear_alert(web, kc) -> None:
     order = _confirmed(kc)
     asyncio.run(kc.orders.cancel(order.id, notify=False))
