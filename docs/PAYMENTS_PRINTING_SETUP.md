@@ -99,7 +99,7 @@ If eSewa changes their hosts, override `ESEWA_FORM_URL` / `ESEWA_STATUS_URL` wit
 * If the customer closes the browser before coming back, a background job re-checks open attempts
   every minute for 45 minutes, so the order is still confirmed.
 * If eSewa itself still answers `PENDING` / `AMBIGUOUS` (money may be on the way), the job keeps
-  checking for up to 3 hours. If it is still unclear then, the order shows the red alert
+  checking for up to 3 hours and the order is not cancelled meanwhile. If it is still unclear then, the order shows the red alert
   **PAYMENT UNCLEAR - check provider app**: look the transaction up in the eSewa merchant portal.
 * If eSewa's server cannot be reached when the customer comes back, nothing is cancelled: the
   background job decides once eSewa answers.
@@ -199,7 +199,9 @@ Alerts on orders that are already delivered or cancelled appear in the red bar a
 board; tap one to open the order page, which has the **Clear alert** button.
 
 Unpaid online orders are cancelled automatically after `ORDER_PAYMENT_TIMEOUT_MINUTES`
-(default 60) and the customer is told once.
+(default 60) and the customer is told once. An order whose eSewa/Khalti payment is still in
+progress at that moment waits until the attempt is finished or closed (at most 45 minutes, or
+3 hours when the provider says *pending*).
 
 ---
 

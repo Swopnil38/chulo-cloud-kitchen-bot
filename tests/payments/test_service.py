@@ -212,13 +212,15 @@ async def test_reconcile_keeps_polling_a_payment_the_provider_reports_pending(pc
     clock.advance(minutes=50)
     await svc.reconcile()
     assert store.get(pc.session_factory, attempt.id).status == "pending"
-    clock.advance(minutes=30)  # order timed out meanwhile
+    clock.advance(minutes=30)  # past the order timeout, but the money may still arrive
     await svc.reconcile()
-    assert pc.orders.get(order.id).status is OrderStatus.CANCELLED
-    answer["status"] = "COMPLETE"  # settles late: money taken after cancel -> refund alert
+    assert pc.orders.get(order.id).status is OrderStatus.AWAITING_PAYMENT
+    answer["status"] = "COMPLETE"  # settles late: the order is confirmed, nothing to refund
     await svc.reconcile()
     assert store.get(pc.session_factory, attempt.id).status == "completed"
-    assert pc.orders.get(order.id).payment_alert == DOUBLE_PAYMENT_ALERT
+    view = pc.orders.get(order.id)
+    assert (view.status, view.payment_status) == (OrderStatus.CONFIRMED, PaymentStatus.PAID)
+    assert view.payment_alert is None
 
     other = make_order(pc, user="9779800000002")
     stuck = _esewa_attempt(pc, other)
@@ -228,3 +230,23 @@ async def test_reconcile_keeps_polling_a_payment_the_provider_reports_pending(pc
     await svc.reconcile()
     assert store.get(pc.session_factory, stuck.id).status == "expired"
     assert pc.orders.get(other.id).payment_alert == UNCLEAR_ALERT
+    await svc.reconcile()  # attempt closed: now the unpaid order times out
+    assert pc.orders.get(other.id).status is OrderStatus.CANCELLED
+
+
+@respx.mock
+async def test_reconcile_does_not_cancel_an_order_while_the_wallet_page_is_open(pc, svc,
+                                                                               clock) -> None:
+    order = make_order(pc)
+    clock.advance(minutes=55)  # customer opens the pay link just before the order timeout
+    attempt = _esewa_attempt(pc, pc.orders.get(order.id))
+    respx.get(ESEWA_STATUS).mock(return_value=httpx.Response(200, json={
+        "transaction_uuid": attempt.provider_ref, "status": "NOT_FOUND"}))
+    clock.advance(minutes=10)
+    await svc.reconcile()
+    assert pc.orders.get(order.id).status is OrderStatus.AWAITING_PAYMENT
+    clock.advance(minutes=46)  # attempt abandoned: closed quietly, then the order expires
+    await svc.reconcile()
+    await svc.reconcile()
+    assert store.get(pc.session_factory, attempt.id).status == "expired"
+    assert pc.orders.get(order.id).status is OrderStatus.CANCELLED

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from datetime import date, datetime, timedelta
 
 from sqlalchemy import func, select, update
@@ -373,8 +373,15 @@ class OrderService:
             order.updated_at = self.clock()
             return order.to_view()
 
-    async def expire_unpaid(self, *, older_than_minutes: int) -> int:
+    async def expire_unpaid(self, *, older_than_minutes: int,
+                            keep_order_ids: Collection[int] = ()) -> int:
+        """Cancel unpaid, unclaimed orders older than the timeout.
+
+        `keep_order_ids`: orders with a payment attempt still in progress (the customer is on
+        the wallet page, or the provider still says pending); they are left alone.
+        """
         cutoff = self.clock() - timedelta(minutes=older_than_minutes)
+        keep = set(keep_order_ids)
         unpaid = [s.value for s in UNPAID_STATES]
 
         def _match(stmt):  # same filter for the scan and the per-order re-check
@@ -388,6 +395,8 @@ class OrderService:
                                                   Order.channel_user_id))).all()
         count = 0
         for order_id, channel, user_id in candidates:
+            if order_id in keep:
+                continue
             async with user_lock(Channel(channel), user_id):
                 with self.session_factory() as db, db.begin():
                     order = db.scalar(_match(select(Order)).where(Order.id == order_id))

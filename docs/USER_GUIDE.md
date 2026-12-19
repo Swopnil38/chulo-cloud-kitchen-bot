@@ -53,7 +53,7 @@ the customer's name, phone and address, and a payment badge:
 | **PAID eSewa / PAID Khalti / PAID Fonepay** | Money received. Rider collects nothing. |
 | **COD Rs 970** | Cash on Delivery: rider collects this amount. |
 | **FONEPAY CLAIMED - verify** | Customer says they paid by Fonepay QR. Check it (below). |
-| **UNPAID / PENDING / FAILED** | Not paid. Do not cook. Unpaid orders cancel themselves after 60 minutes and the customer is told. |
+| **UNPAID / PENDING / FAILED** | Not paid. Do not cook. Unpaid orders cancel themselves after 60 minutes (a little later if the customer is still on the eSewa/Khalti page) and the customer is told. |
 
 The customer gets a message automatically when you press some buttons (for example *Send out*), so press
 them at the right time.

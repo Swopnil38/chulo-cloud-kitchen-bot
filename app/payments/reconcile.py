@@ -38,6 +38,7 @@ async def run(service: PaymentServiceImpl, now: datetime) -> int:
     """
     cutoff = now - timedelta(minutes=RECHECK_WINDOW_MINUTES)
     updated = 0
+    in_progress: set[int] = set()   # orders whose payment may still complete: never expire
 
     # 1. attempts younger than the window: ask the provider
     for payment in store.open_since(service.session_factory, cutoff):
@@ -49,6 +50,7 @@ async def run(service: PaymentServiceImpl, now: datetime) -> int:
             log.exception("reconcile check failed for %s", payment.provider_ref)
             continue
         if check is None or check.status in ("pending", "unknown"):
+            in_progress.add(payment.order_id)
             continue
         try:
             await service.apply_check(payment, check)
@@ -68,6 +70,7 @@ async def run(service: PaymentServiceImpl, now: datetime) -> int:
         unsettled = (check is not None and check.status == "pending"
                      and str(check.raw.get("status", "")).strip().upper() in _UNSETTLED)
         if unsettled and _created(payment) >= now - timedelta(minutes=PENDING_GRACE_MINUTES):
+            in_progress.add(payment.order_id)
             try:
                 await service.apply_check(payment, check)  # keep polling; row stays pending
             except Exception:
@@ -94,10 +97,12 @@ async def run(service: PaymentServiceImpl, now: datetime) -> int:
         except Exception:
             log.exception("reconcile expiry failed for %s", payment.provider_ref)
 
-    # 3. unpaid, unclaimed orders past the payment timeout are cancelled
+    # 3. unpaid, unclaimed orders past the payment timeout are cancelled, except those with
+    #    an attempt still in progress (they are cancelled once that attempt is closed)
     try:
         expired = await service.orders.expire_unpaid(
-            older_than_minutes=service.settings.order_payment_timeout_minutes)
+            older_than_minutes=service.settings.order_payment_timeout_minutes,
+            keep_order_ids=in_progress)
         if expired:
             log.info("reconcile: %d unpaid order(s) cancelled", expired)
     except Exception:

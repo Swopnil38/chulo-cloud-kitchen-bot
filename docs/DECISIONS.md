@@ -210,3 +210,7 @@ Short records of choices made where the docs were silent or ambiguous. Newest at
   hug non-space text on one line are removed, so `2 * 3` and lone asterisks survive. WhatsApp keeps them.
 - **Docs check**: `scripts/check_docs.py` verifies relative links and `#anchors` (GitHub slug rules) and
   that README links to every Markdown file; it runs in CI and in the test suite.
+- **No order timeout while a payment is in progress** (release QA): `expire_unpaid` skips orders with
+  an open eSewa/Khalti attempt younger than 45 minutes, or one the provider still reports
+  `PENDING`/`AMBIGUOUS` within the 3-hour grace. They expire on the first reconcile run after the
+  attempt is closed, so a slow wallet payment is confirmed instead of raising a refund alert.
