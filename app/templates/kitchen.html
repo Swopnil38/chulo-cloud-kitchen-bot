@@ -1,0 +1,232 @@
+{% extends "base.html" %}
+{% block head %}<meta http-equiv="refresh" content="{{ refresh }};url=/kitchen">{% endblock %}
+{% block title %}Kitchen board - {{ kitchen_name }}{% endblock %}
+{% block body_class %}board{% endblock %}
+{% block css %}
+  body.board { min-height: 100vh; }
+  /* ---------- top bar ---------- */
+  .top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; padding: 10px 16px;
+         background: var(--flagblue); color: #fff; }
+  .top h1 { margin: 0; font-family: var(--cond); font-size: 1.45rem; font-weight: 700; }
+  .top .clock { font-family: var(--cond); font-size: 1.45rem; opacity: .8; margin-left: 6px; }
+  .stats { display: flex; gap: 22px; }
+  .stat b { display: block; font-family: var(--cond); font-size: 1.6rem; line-height: 1; }
+  .stat small { opacity: .8; font-size: .8rem; }
+  .health { display: flex; flex-wrap: wrap; gap: 6px; font-size: .85rem; }
+  .pill { background: rgba(255,255,255,.14); border-radius: 999px; padding: 4px 10px; }
+  .pill.bad { background: var(--crimson); }
+  .pill.warn { background: var(--marigold); color: var(--ink); }
+  .meter { display: inline-block; width: 70px; height: 7px; border-radius: 4px; margin-left: 6px;
+           background: rgba(255,255,255,.25); vertical-align: middle; overflow: hidden; }
+  .meter i { display: block; height: 100%; background: #fff; }
+  .tools { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .tools form { margin: 0; display: flex; gap: 6px; }
+  .tools input[type=month] { min-height: 44px; border-radius: var(--radius-s); border: 0;
+                             padding: 0 8px; font: inherit; }
+  .tbtn { min-height: 44px; padding: 0 14px; border-radius: var(--radius-s); cursor: pointer;
+          border: 2px solid rgba(255,255,255,.6); background: transparent; color: #fff;
+          font-weight: 600; }
+  /* ---------- flash + alerts ---------- */
+  .flash { margin: 10px 16px 0; padding: 10px 14px; border-radius: var(--radius-s);
+           background: var(--leaf-wash); border-left: 6px solid var(--leaf); font-weight: 600; }
+  .flash.err { background: var(--crimson-wash); border-color: var(--crimson); }
+  .alerts { margin: 10px 16px 0; display: flex; flex-wrap: wrap; gap: 8px; }
+  .alerts a { background: var(--crimson); color: #fff; text-decoration: none; font-weight: 700;
+              padding: 8px 12px; border-radius: var(--radius-s); }
+  .alerts a.claimed { background: var(--marigold); color: var(--ink); }
+  /* ---------- lanes: tickets hanging from a rail ---------- */
+  .lanes { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(236px, 1fr);
+           gap: 14px; padding: 14px 16px 24px; overflow-x: auto; align-items: start; }
+  .lane { --lane: var(--clay); min-width: 0; }
+  .lane[data-s=confirmed] { --lane: var(--flagblue); }
+  .lane[data-s=preparing] { --lane: var(--marigold); }
+  .lane[data-s=ready] { --lane: var(--leaf); }
+  .lane[data-s=out_for_delivery] { --lane: var(--dusk); }
+  .rail { display: flex; justify-content: space-between; align-items: baseline;
+          padding: 8px 12px 10px; border-radius: var(--radius-s) var(--radius-s) 0 0;
+          background: linear-gradient(#f5f7f8, #b9c1c8); border-bottom: 5px solid var(--lane); }
+  .rail h2 { margin: 0; font-family: var(--cond); font-size: 1.2rem; }
+  .rail .n { font-family: var(--cond); font-size: 1.5rem; color: var(--lane);
+             filter: brightness(.85); }
+  .empty { padding: 18px 12px; color: var(--ink-soft); font-size: .95rem; }
+  /* ---------- ticket card ---------- */
+  .ticket { position: relative; background: var(--paper); margin-top: 12px; padding: 16px 14px 14px;
+            border-radius: 0 0 var(--radius-s) var(--radius-s);
+            box-shadow: 0 1px 0 var(--steel-deep), 0 10px 22px -18px rgba(28, 40, 51, .6); }
+  .ticket::before { /* perforated top edge, like a torn thermal ticket */
+    content: ""; position: absolute; left: 0; right: 0; top: -6px; height: 6px;
+    background: radial-gradient(circle at 5px -1px, transparent 5px, var(--paper) 5.5px) 0 0 / 10px 6px repeat-x; }
+  .ticket.late .ref { color: var(--crimson); }
+  .ticket.late { box-shadow: inset 6px 0 0 var(--crimson), 0 10px 22px -18px rgba(28, 40, 51, .6); }
+  .ref { font-family: var(--cond); font-weight: 700; font-size: 2.3rem; line-height: 1;
+         color: var(--ink); text-decoration: none; white-space: nowrap; display: block; }
+  .ref small { font-size: .95rem; font-weight: 600; color: var(--ink-soft); margin-right: 1px; }
+  .age { font-family: var(--cond); font-size: 1rem; flex: none; color: var(--ink); padding: 3px 9px; border-radius: 999px;
+         background: var(--steel); white-space: nowrap; }
+  .late .age { background: var(--crimson); color: #fff; }
+  .meta { color: var(--ink-soft); font-size: .85rem; margin: 6px 0 10px; display: flex;
+          justify-content: space-between; align-items: center; gap: 8px; }
+  .banner { background: var(--crimson); color: #fff; border-radius: var(--radius-s);
+            padding: 8px 10px; margin: 0 0 10px; font-weight: 700;
+            display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .banner form { margin: 0; }
+  .banner button { min-height: 40px; padding: 0 12px; border-radius: var(--radius-s); border: 0;
+                   background: #fff; color: var(--crimson); font-weight: 700; cursor: pointer; }
+  .items { list-style: none; margin: 0 0 10px; padding: 0; font-size: 1.08rem; }
+  .items li { display: flex; gap: 8px; padding: 3px 0; border-bottom: 1px dashed var(--steel-deep); }
+  .items .q { font-family: var(--cond); font-weight: 700; min-width: 2.2em; }
+  .note { background: #fff4d6; border-left: 5px solid var(--marigold); padding: 6px 8px;
+          margin: 0 0 10px; font-weight: 600; }
+  .badge { display: inline-block; font-weight: 700; font-size: .85rem; padding: 4px 8px;
+           border-radius: var(--radius-s); margin-bottom: 8px; }
+  .b-paid { background: var(--leaf-wash); color: var(--leaf); }
+  .b-due { background: #fff4d6; color: #7a5300; }
+  .b-claimed { background: var(--marigold); color: var(--ink); }
+  .b-unpaid { background: var(--steel); color: var(--ink-soft); }
+  .b-failed { background: var(--crimson-wash); color: var(--crimson); }
+  .who { font-size: .95rem; margin: 0 0 12px; }
+  .who a { font-weight: 600; }
+  .who .addr { color: var(--ink-soft); }
+  .actions { display: grid; gap: 8px; }
+  .actions form { margin: 0; }
+  .go { width: 100%; min-height: 54px; border: 0; border-radius: var(--radius-s); cursor: pointer;
+        background: var(--lane); color: #fff; font-size: 1.1rem; font-weight: 700; }
+  .lane[data-s=preparing] .go { color: var(--ink); }
+  .go.pay { background: var(--leaf); color: #fff; }
+  .minor { display: flex; gap: 8px; }
+  .minor > * { flex: 1; }
+  .ghost { width: 100%; min-height: 44px; border-radius: var(--radius-s); cursor: pointer;
+           border: 2px solid var(--steel-deep); background: var(--paper); color: var(--ink);
+           font-weight: 600; display: grid; place-items: center; text-decoration: none; }
+  .ghost.danger { color: var(--crimson); border-color: #e7b9bc; }
+  /* ---------- finished today ---------- */
+  .done { margin: 0 16px 24px; background: var(--paper); border-radius: var(--radius-s); }
+  .done summary { padding: 12px 14px; cursor: pointer; font-weight: 700; min-height: 44px; }
+  .done table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+  .done td, .done th { text-align: left; padding: 8px 14px; border-top: 1px solid var(--steel); }
+  .done .x { color: var(--crimson); font-weight: 600; }
+  @media (max-width: 700px) {
+    .lanes { grid-auto-flow: row; grid-auto-columns: auto; }
+    .tools { margin-left: 0; }
+  }
+{% endblock %}
+{% block body %}
+<header class="top">
+  <h1>{{ kitchen_name }}<span class="clock num">{{ clock }}</span></h1>
+  <div class="stats">
+    <div class="stat"><b class="num">{{ count }}</b><small>orders today</small></div>
+    <div class="stat"><b class="num">Rs {{ "{:,}".format(revenue) }}</b><small>confirmed revenue</small></div>
+  </div>
+  <div class="health">
+    <span class="pill {{ '' if printer.startswith('ok') else 'bad' }}" title="Printer ({{ printer_backend }})">Printer: {{ printer }}</span>
+    <span class="pill {{ 'warn' if 'not reachable' in llm or llm.startswith('error') else '' }}">Assistant: {{ llm }}</span>
+    {% if budget and whatsapp_enabled %}
+    <span class="pill {{ 'bad' if budget.lean else ('warn' if budget.warn else '') }}"
+          title="Free WhatsApp replies used this month">WhatsApp {{ budget.used }}{% if budget.free_quota %} of {{ budget.free_quota }}<span class="meter"><i style="width: {{ [100, (budget.used * 100 // budget.free_quota)]|min }}%"></i></span>{% endif %}{% if budget.lean %} lean mode{% endif %}</span>
+    {% endif %}
+  </div>
+  <div class="tools">
+    <form method="post" action="/kitchen/menu/reload"><button class="tbtn" type="submit" title="Menu version {{ menu_version }}">Reload menu</button></form>
+    <form method="get" action="/kitchen/export">
+      <input type="month" name="month" value="{{ month }}" aria-label="Month to export">
+      <button class="tbtn" type="submit">Download Excel</button>
+    </form>
+  </div>
+</header>
+
+{% if msg %}<p class="flash" role="status">{{ msg }}</p>{% endif %}
+{% if err %}<p class="flash err" role="alert">{{ err }}</p>{% endif %}
+
+{% if alerts %}
+<nav class="alerts" aria-label="Orders that need attention">
+  {% for cd in alerts %}
+  <a href="#o{{ cd.order.id }}" class="{{ 'claimed' if not cd.order.payment_alert and not cd.order.print_error else '' }}">{{ cd.order.order_ref }}: {{ cd.order.payment_alert or (('Print failed' if cd.order.print_error else '') or 'Check Fonepay payment') }}</a>
+  {% endfor %}
+</nav>
+{% endif %}
+
+<main class="lanes">
+{% for status, label, cards in columns %}
+  <section class="lane" data-s="{{ status }}" aria-label="{{ label }}">
+    <div class="rail"><h2>{{ label }}</h2><span class="n">{{ cards|length }}</span></div>
+    {% if not cards %}<p class="empty">No orders here.</p>{% endif %}
+    {% for cd in cards %}{% set o = cd.order %}
+    <article class="ticket {{ 'late' if cd.late else '' }}" id="o{{ o.id }}">
+      {% set cut = o.order_ref.rfind('-') + 1 %}
+      <a class="ref" href="/kitchen/orders/{{ o.id }}" aria-label="Order {{ o.order_ref }}"><small>{{ o.order_ref[:cut] }}</small>{{ o.order_ref[cut:] }}</a>
+      <div class="meta"><span>{{ cd.time_text }}, {{ channel_names.get(o.channel.value, o.channel.value) }}{% if o.print_count %}, printed {{ o.print_count }}x{% endif %}</span>
+        <span class="age" title="Minutes since {{ 'confirmed' if o.confirmed_at else 'placed' }}">{{ cd.age_minutes }} min</span></div>
+
+      {% if o.payment_alert %}
+      <div class="banner"><span>{{ o.payment_alert }}</span>
+        <form method="post" action="/kitchen/orders/{{ o.id }}/clear-alert"><button type="submit">Clear alert</button></form>
+      </div>
+      {% endif %}
+      {% if o.print_error %}
+      <div class="banner"><span>Print failed: {{ o.print_error[:80] }}</span>
+        <form method="post" action="/kitchen/orders/{{ o.id }}/reprint"><button type="submit">Reprint</button></form>
+      </div>
+      {% endif %}
+
+      <ul class="items">
+        {% for ln in o.lines %}<li><span class="q">{{ ln.qty }}x</span><span>{{ ln.name }}</span></li>{% endfor %}
+      </ul>
+      {% if o.note %}<p class="note">{{ o.note }}</p>{% endif %}
+      <span class="badge b-{{ cd.badge.tone }}">{{ cd.badge.text }}</span>
+      <p class="who">{{ o.customer_name }}, <a href="tel:{{ o.phone }}">{{ o.phone }}</a><br><span class="addr">{{ o.address }}</span></p>
+
+      <div class="actions">
+        {% if cd.can_confirm_payment %}
+        <form method="post" action="/kitchen/orders/{{ o.id }}/confirm-payment" data-confirm="Rs {{ '{:,}'.format(o.total) }} for {{ o.order_ref }} is in the Fonepay app?">
+          <button class="go pay" type="submit">Confirm payment Rs {{ "{:,}".format(o.total) }}</button>
+        </form>
+        <form method="post" action="/kitchen/orders/{{ o.id }}/reject-payment" data-confirm="Tell the customer the payment was not found?">
+          <button class="ghost danger" type="submit">Payment not found</button>
+        </form>
+        {% endif %}
+        {% for value, text in cd.actions %}
+        <form method="post" action="/kitchen/orders/{{ o.id }}/status">
+          <input type="hidden" name="status" value="{{ value }}">
+          <button class="go" type="submit">{{ text }}</button>
+        </form>
+        {% endfor %}
+        <div class="minor">
+          {% if o.confirmed_at and not o.print_error %}
+          <form method="post" action="/kitchen/orders/{{ o.id }}/reprint"><button class="ghost" type="submit">Reprint</button></form>
+          {% endif %}
+          {% if cd.can_cancel %}
+          <form method="post" action="/kitchen/orders/{{ o.id }}/cancel" data-confirm="Cancel {{ o.order_ref }}? The customer will be told.">
+            <button class="ghost danger" type="submit">Cancel</button>
+          </form>
+          {% endif %}
+        </div>
+      </div>
+    </article>
+    {% endfor %}
+  </section>
+{% endfor %}
+</main>
+
+{% if done %}
+<details class="done">
+  <summary>Finished today ({{ done|length }})</summary>
+  <table>
+    <thead><tr><th>Order</th><th>Customer</th><th>Total</th><th>Payment</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for cd in done %}{% set o = cd.order %}
+      <tr><td><a href="/kitchen/orders/{{ o.id }}">{{ o.order_ref }}</a></td><td>{{ o.customer_name }}</td>
+          <td class="num">Rs {{ "{:,}".format(o.total) }}</td><td>{{ cd.badge.text }}{% if o.payment_alert %} <span class="x">{{ o.payment_alert }}</span>{% endif %}</td>
+          <td class="{{ 'x' if o.status.value == 'cancelled' else '' }}">{{ cd.status_label }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</details>
+{% endif %}
+<script>
+  document.querySelectorAll("form[data-confirm]").forEach(function (f) {
+    f.addEventListener("submit", function (e) {
+      if (!window.confirm(f.getAttribute("data-confirm"))) { e.preventDefault(); }
+    });
+  });
+</script>
+{% endblock %}

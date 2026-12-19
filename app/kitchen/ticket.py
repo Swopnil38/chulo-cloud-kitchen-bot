@@ -17,6 +17,9 @@ METHOD_LABEL = {
     PaymentMethod.FONEPAY: "Fonepay QR",
 }
 
+CHANNEL_LABEL = {"whatsapp": "WhatsApp", "messenger": "Messenger", "instagram": "Instagram",
+                 "cli": "Test chat"}
+
 
 @dataclass(frozen=True, slots=True)
 class TicketLine:
@@ -79,7 +82,7 @@ def render_ticket(order: OrderView, *, kitchen_name: str, columns: int, tz: str,
     add(order.order_ref[:half], bold=True, double=True, align="center")
     when = to_local(order.confirmed_at or order.created_at, tz)
     add(when.strftime("%Y-%m-%d %H:%M"), align="center")
-    add(f"via {order.channel.value.capitalize()}", align="center")
+    add(f"via {CHANNEL_LABEL.get(order.channel.value, order.channel.value)}", align="center")
     add(rule)
     for line in order.lines:
         for t in _two_col(f"{line.qty} x {line.name}", f"{line.line_total:,}", w):
