@@ -86,7 +86,7 @@ with these headings:
 
 ```
 META_VERIFY_TOKEN=          (you invent it, §3)
-META_APP_SECRET=            (§2.3)
+META_APP_SECRET=            (§2 step 3)
 MESSENGER_PAGE_ACCESS_TOKEN=(§4)
 INSTAGRAM_ACCESS_TOKEN=     (§6)
 INSTAGRAM_APP_SECRET=       (§6)
@@ -152,7 +152,8 @@ The bot exposes one webhook URL per channel:
 | WhatsApp | `https://<your-host>/webhooks/whatsapp` | `messages` |
 
 1. Invent a **verify token**: any long random text, e.g. run
-   `python -c "import secrets; print(secrets.token_urlsafe(24))"`. Put it in `.env` as `META_VERIFY_TOKEN`.
+   `python3 -c "import secrets; print(secrets.token_urlsafe(24))"` (`make setup` already
+   put a random one in `.env`; you can keep it). Put it in `.env` as `META_VERIFY_TOKEN`.
 2. Put `META_APP_SECRET` in `.env`, enable the channel (`MESSENGER_ENABLED=true` etc.) and **restart the bot**
    so it is running and reachable through the tunnel *before* you click *Verify* in Meta.
    A disabled channel answers 404 and Meta's verification will fail.
@@ -306,7 +307,7 @@ quick-reply buttons ≤ 13, payment links are sent as plain clickable links.
 PUBLIC_BASE_URL=https://bot.mykitchen.com.np
 META_GRAPH_VERSION=v26.0
 META_VERIFY_TOKEN=<from §3>
-META_APP_SECRET=<from §2.3>
+META_APP_SECRET=<from §2 step 3>
 
 MESSENGER_ENABLED=true
 MESSENGER_PAGE_ACCESS_TOKEN=<from §4>
@@ -324,9 +325,9 @@ WHATSAPP_MARK_READ=true
 
 Checks, in order:
 
-1. **Without Meta**: `python -m scripts.chat_cli --channel whatsapp` – walk through a full order.
+1. **Without Meta**: `.venv/bin/python -m scripts.chat_cli --channel whatsapp` – walk through a full order.
 2. **HTTP path without Meta**: start the bot, then
-   `python -m scripts.simulate_webhook --channel whatsapp --text "2 chicken momo"`. It signs the request
+   `.venv/bin/python -m scripts.simulate_webhook --channel whatsapp --text "2 chicken momo"`. It signs the request
    with your `META_APP_SECRET`; expect `200 EVENT_RECEIVED`. (The reply send fails without real tokens;
    that is expected.) Use `--print` to see the signed request without sending it.
 3. **Handshake through the tunnel**: open
@@ -355,7 +356,7 @@ Until Advanced Access is approved, Messenger and Instagram only reply to people 
   messages), why (to deliver orders), how long you keep it, that you do not sell it, and how a customer
   can ask for deletion (e.g. "message *staff* or call 98XXXXXXXX and we delete your data within 7 days").
   The same page can serve as the **data deletion instructions URL**.
-* App icon, category and contact email filled in (§2.3).
+* App icon, category and contact email filled in (§2 step 3).
 
 ### 8.3 Submit
 

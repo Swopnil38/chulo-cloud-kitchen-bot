@@ -24,10 +24,11 @@ only pay real money after you switch `ESEWA_ENV` / `KHALTI_ENV` to `live` with y
 | Business documents: firm or company registration certificate, PAN (or VAT) certificate, citizenship certificate of the owner/director, and a bank account in the business name (a cheque or bank letter showing the account) | merchant onboarding with eSewa, Khalti and the bank (Fonepay). Have clear scans or photos ready; both wallets ask for them during KYC |
 | A website address to give eSewa and Khalti (the `PUBLIC_BASE_URL` domain, or your Facebook page) | both ask for the business website during sign-up |
 
-Generate the secret once and keep it in `.env` (never commit `.env`):
+`make setup` already put a random `APP_SECRET_KEY` in `.env`. To make a new one yourself (never
+commit `.env`):
 
 ```bash
-python -c "import secrets; print(secrets.token_urlsafe(32))"
+python3 -c "import secrets; print(secrets.token_urlsafe(32))"
 ```
 
 The payment methods offered to customers, in this order, come from
@@ -236,7 +237,8 @@ PRINTER_USB_VENDOR_ID=0x0416
 PRINTER_USB_PRODUCT_ID=0x5011
 ```
 
-* Install the extra: `pip install -e ".[usb]"` (needs `libusb`).
+* Install the extra: `.venv/bin/pip install -e ".[usb]"` (needs `libusb`: `brew install libusb` on
+  a Mac, `sudo apt install libusb-1.0-0` on Ubuntu).
 * Find the IDs: Linux `lsusb`, macOS *System Information > USB*, Windows *Device Manager >
   Details > Hardware Ids* (`VID_0416&PID_5011`).
 * Linux: allow the app user to use the printer with a udev rule, e.g.
@@ -267,8 +269,8 @@ PRINTER_NAME=Kitchen_80mm   # optional; empty = default printer
 ### 7.6 Test it
 
 ```bash
-python -m scripts.test_print                     # uses PRINTER_BACKEND from .env
-python -m scripts.test_print --backend escpos_network
+make print-test                                          # uses PRINTER_BACKEND from .env
+.venv/bin/python -m scripts.test_print --backend escpos_network   # try another backend
 ```
 
 It prints a sample ticket and says `OK` or why it failed. The kitchen board header also shows the
@@ -283,7 +285,8 @@ If a print fails during service, the order card shows a red **Print failed** ban
 ## 8. Excel order log
 
 * Every confirmed order is appended to `data/orders/orders-YYYY-MM.xlsx` (Kathmandu month),
-  sheets **Orders** and **Items**.
+  sheets **Orders** and **Items**. Rows are written once, at confirmation; later status changes
+  (preparing, delivered, COD collected) are only in the database and in **Download Excel**.
 * **Never open the live monthly file** while the bot runs. Use **Download Excel** on the kitchen
   board: it creates `orders-YYYY-MM-export.xlsx` from the database for you to open.
 * If someone opens the live file anyway, new rows wait and are written automatically within a
@@ -311,6 +314,6 @@ If a print fails during service, the order card shows a red **Print failed** ban
 - [ ] `data/fonepay_qr.png` in place, opens at `/pay/fonepay/qr.png`, a Rs 1 test payment
       reached the kitchen account, staff can open the Fonepay merchant app
 - [ ] Start-up log `payments=...` lists exactly the methods you want customers to see
-- [ ] Printer configured, `python -m scripts.test_print` prints
+- [ ] Printer configured, `make print-test` prints
 - [ ] Staff know the Fonepay routine and what the red alerts mean
 - [ ] `KITCHEN_PASSWORD` set and shared only with staff

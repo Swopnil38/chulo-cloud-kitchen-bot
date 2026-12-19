@@ -100,12 +100,13 @@ LLM_TIMEOUT_SECONDS=8
 Restart the bot, then test without Meta:
 
 ```bash
-python -m scripts.chat_cli --channel whatsapp
+.venv/bin/python -m scripts.chat_cli --channel whatsapp
 > 2 chicken momo ra ek coke
 > delivery kati time lagcha?
 ```
 
-Compare with keywords only: `python -m scripts.chat_cli --no-llm`.
+Compare with keywords only: `.venv/bin/python -m scripts.chat_cli --no-llm`
+(`make chat` is the same). On Windows use `.venv\Scripts\python` instead of `.venv/bin/python`.
 
 What the model is allowed to do (enforced in code, `app/ai/nlu.py`):
 

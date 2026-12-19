@@ -28,7 +28,7 @@ The board only works inside the kitchen. It cannot be opened from the internet, 
 | Orders / revenue | Today's confirmed orders and money (cancelled and unpaid orders are not counted) |
 | *Printer: ok* | The ticket printer is ready. Red = there is a problem (see below) |
 | *Assistant: ...* | The AI helper that reads typed messages. If it says *not reachable*, ordering still works with buttons |
-| *WhatsApp 120 of 1000* | Free WhatsApp replies used this month. Near 1,000 the bot sends fewer messages (*lean mode*) |
+| *WhatsApp 120 of 1000* | Free WhatsApp replies used this month. From 800 it shows a warning; at 1,000 the bot sends fewer messages (*lean mode*) |
 | **Reload menu** | Press after the owner changes the menu file |
 | **Download Excel** | Pick a month, then press it: makes a copy of that month's orders for you to open (see [Excel files](#excel-files)) |
 
@@ -118,6 +118,10 @@ Every confirmed order is added to a monthly Excel file on the computer:
 until it is closed. Instead press **Download Excel** on the board: it creates
 `orders-YYYY-MM-export.xlsx` from the database, which you can open, sort and print freely. (If someone
 opens the live file by mistake, just close it: the waiting rows are written within a minute.)
+
+The live file gets one row when an order is confirmed and is not changed afterwards, so its *Status*
+column shows the status at that moment (usually *confirmed*). **Download Excel** always shows the
+current status and payment of every order.
 
 The database is the real record; Excel is a copy for accounts. Backups of both are made every night.
 

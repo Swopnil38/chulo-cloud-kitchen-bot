@@ -300,7 +300,7 @@ LaunchAgents run while the kitchen user is logged in, so set up the Mac to stay 
 ### Linux (systemd)
 
 ```bash
-make autostart-install     # renders deploy/out/linux/*.service and prints the sudo commands
+make autostart-install     # renders deploy/out/linux/*.service and prints the sudo commands (runs them itself as root)
 sudo install -m 644 deploy/out/linux/*.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now kitchen-bot.service kitchen-bot-tunnel.service

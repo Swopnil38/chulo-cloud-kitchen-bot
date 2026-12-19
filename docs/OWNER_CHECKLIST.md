@@ -85,8 +85,11 @@ Cash on Delivery needs nothing.
 21. [ ] Remove the demo orders: `make reset-db`. Then `make doctor` must show **no FAIL**.
 22. [ ] Make everything start by itself: `make autostart-install`, set the Mac to log in automatically and
     never sleep. [Auto-start](DEPLOYMENT.md#6-start-automatically).
-23. [ ] Test from your own phone: order on Messenger, Instagram and WhatsApp; pay Rs 1-10 with eSewa,
-    Khalti and Fonepay once each; check the ticket prints and the order is in Excel.
+23. [ ] Test from your own phone: order on Messenger, Instagram and WhatsApp, and pay one real order each
+    with eSewa, Khalti and Fonepay. The bot only accepts orders of at least `MIN_ORDER_NPR` (Rs 300), so
+    either order a real meal or lower `MIN_ORDER_NPR` and `DELIVERY_FEE_NPR` in `.env` for the test
+    (restart the bot, and put them back afterwards). Check the ticket prints, the order is in Excel and
+    the money reached your merchant account.
 24. [ ] Train staff with the [kitchen staff guide](USER_GUIDE.md). Put the kitchen phone number in the
     Page and Instagram bios (for when the internet is down).
 25. [ ] Calendar reminders: refresh the **Instagram token every 50 days**
