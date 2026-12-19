@@ -28,7 +28,7 @@ from app.contracts import (
 )
 from app.core import text
 from app.core.budget import MessageBudget
-from app.core.cart import MAX_LINES, Cart, CartFullError
+from app.core.cart import MAX_LINES, MAX_QTY, Cart, CartFullError
 from app.core.clock import is_open, utcnow
 from app.core.menu import Menu, MenuItem, normalize
 from app.core.orders import ACTIVE_CONFIRMED, OrderService, is_unpaid_awaiting
@@ -77,6 +77,9 @@ YES_WORDS = {"yes", "y", "ok", "okay", "confirm", "confirm order", "ho", "hajur"
 CHANGE_WORDS = {"change", "change method", "other method", "change payment", "another method"}
 PAID_WORDS = {"paid", "i have paid", "i paid", "payment done", "done", "tirisake", "tiriyo"}
 CHECKOUT_WORDS = {"checkout", "check out", "place order", "order now"}
+# replies that are clearly not a name when the bot asks for one
+NOT_NAMES = CHECKOUT_WORDS | GREETING_WORDS | CHANGE_WORDS | PAID_WORDS | {
+    "yes", "y", "ok", "okay", "no", "sure", "confirm", "next", "back", "skip"}
 
 
 class EngineRuleError(AssertionError):
@@ -369,11 +372,14 @@ class ConversationEngine:
         if s is ConvState.IDLE and norm in GREETING_WORDS:
             return [self._greeting_msg(w)]
         if s is ConvState.CHOOSE_QTY:
-            qty = 0 if norm == "0" else parse_quantity(body)
+            raw = body.strip()
+            qty = 0 if raw == "0" else parse_quantity(body)
             if qty is not None:
                 return self._apply_qty(w, qty)
-            if norm.isdigit():
-                return self._apply_qty(w, int(norm))
+            if raw.isdigit():
+                return self._apply_qty(w, int(raw))
+            if norm.isdigit():  # "-3", "+3", "#3": never guess a quantity
+                return self._apply_qty(w, None)
             return None
         if s is ConvState.CART_REVIEW and norm in CHECKOUT_WORDS:
             return await self._checkout(w)
@@ -384,7 +390,7 @@ class ConversationEngine:
                 return self._ask_name(w)
             return None
         if s is ConvState.ASK_NAME:
-            name = clean_name(body)
+            name = None if norm in NOT_NAMES else clean_name(body)
             if name is None:
                 return None
             w.ctx["draft_name"] = name
@@ -406,6 +412,8 @@ class ConversationEngine:
                 return await self._confirm_yes(w)
             if norm in {"edit", "edit cart", "change order"}:
                 return self._to_cart(w)
+            if norm in CHANGE_WORDS:
+                return await self._pay(w, "change")
             note = clean_note(body)
             if note is None:
                 return None
@@ -635,11 +643,19 @@ class ConversationEngine:
                 return self._to_cart(w, f"Removed {item.name}.")
             w.cart.set_qty(code, qty)
             return self._to_cart(w, f"Updated: {qty} x {item.name}.")
+        before = w.cart.qty_of(code)
         try:
             w.cart.add(code, qty)
         except CartFullError:
             return self._to_cart(w, f"Your cart already has {MAX_LINES} different items.")
-        return self._to_cart(w, f"Added {qty} x {item.name}.")
+        return self._to_cart(w, self._added_text(w, code, item.name, qty, before))
+
+    @staticmethod
+    def _added_text(w: _Work, code: str, name: str, qty: int, before: int) -> str:
+        now = w.cart.qty_of(code)
+        if now - before < qty:
+            return f"You now have {now} x {name} (max {MAX_QTY} per item)."
+        return f"Added {qty} x {name}."
 
     async def _back(self, w: _Work) -> list[OutgoingMessage]:
         s = w.state
@@ -920,6 +936,9 @@ class ConversationEngine:
         menu_opt = [_opt("MENU", "View Menu")]
         pending = self._pending_order(w)
         if pending is not None:
+            if is_unpaid_awaiting(pending) and pending.payment_claimed:
+                # the customer says they paid: only staff may cancel (refund) it
+                return [OutgoingMessage(text=text.handoff_cancel_claimed(pending, phone))]
             if is_unpaid_awaiting(pending):
                 await self.orders.cancel(pending.id, reason="customer", notify=False)
                 self._reset(w)
@@ -959,13 +978,16 @@ class ConversationEngine:
             item = self.menu.get_item(nlu_item.code)
             if item is None or not item.available:
                 continue
-            qty = max(1, min(int(nlu_item.qty), 20))
+            qty = max(1, min(int(nlu_item.qty), MAX_QTY))
+            before = w.cart.qty_of(item.code)
             try:
                 w.cart.add(item.code, qty)
             except CartFullError:
                 note = f"Your cart already has {MAX_LINES} different items."
                 break
-            added.append(f"{qty} x {item.name}")
+            now = w.cart.qty_of(item.code)
+            added.append(f"{qty} x {item.name}" if now - before == qty
+                         else f"{item.name} (now {now}, max {MAX_QTY})")
         if not added:
             return None
         w.clear_flow()

@@ -709,3 +709,81 @@ def test_check_messages_detects_violations() -> None:
     assert any("title" in p for p in problems)
     assert any("description" in p for p in problems)
     assert check_messages([OutgoingMessage(text="x", options=[Option("ä", "a")])])
+
+
+# ======================================================================== QA regressions
+
+@pytest.mark.parametrize("typed", ["-3", "+3", "3-", "#3"])
+async def test_signed_or_decorated_numbers_are_not_quantities(chat: Chat, typed: str) -> None:
+    await chat.tap("ITEM:MOMO-CHK-STEAM")
+    await chat.text(typed)
+    assert chat.state is ConvState.CHOOSE_QTY
+    assert chat.cart.is_empty()
+    assert "from 1 to 20" in chat.text_out
+
+
+async def test_negative_number_in_edit_mode_does_not_change_line(chat: Chat) -> None:
+    await _fill_cart(chat, qty=5)
+    await chat.tap("CART:edit")
+    await chat.tap("LINE:MOMO-CHK-STEAM")
+    await chat.text("-1")
+    assert chat.state is ConvState.CHOOSE_QTY
+    assert chat.cart.qty_of("MOMO-CHK-STEAM") == 5
+
+
+async def test_add_reports_real_quantity_when_capped(chat: Chat) -> None:
+    await _fill_cart(chat, qty=15)
+    await _fill_cart(chat, qty=10)
+    assert chat.cart.qty_of("MOMO-CHK-STEAM") == 20
+    assert "Added 10 x" not in chat.text_out
+    assert "20" in chat.text_out.split("\n")[0]
+
+
+async def test_typed_add_reports_real_quantity_when_capped(core) -> None:
+    nlu = StaticNLU(scripted={"15 chicken momo": NLUResult(
+        intent=Intent.ADD_ITEMS, items=(NLUItem("MOMO-CHK-STEAM", 15),), source="llm")})
+    chat = Chat(core(nlu=nlu))
+    await chat.text("15 chicken momo")
+    await chat.text("15 chicken momo")
+    assert chat.cart.qty_of("MOMO-CHK-STEAM") == 20
+    assert chat.last[0].text.startswith("Added Chicken Steam Momo (now 20, max 20).")
+
+
+async def test_cancel_after_fonepay_claim_keeps_order_for_staff(pchat: Chat,
+                                                                pay_container) -> None:
+    await _fill_cart(pchat)
+    await _to_payment(pchat)
+    await pchat.tap("PAY:fonepay")
+    await pchat.tap("CONFIRM:yes")
+    order_id = pchat.ctx["pending_order_id"]
+    await pchat.tap("PAID:fonepay")
+    await pchat.text("cancel")
+    order = pay_container.orders.get(order_id)
+    assert order.status is OrderStatus.AWAITING_PAYMENT
+    assert order.payment_claimed
+    assert "9800000000" in pchat.text_out
+    # staff can still confirm the payment and the session follows the order
+    assert pchat.ctx["pending_order_id"] == order_id
+    await pay_container.orders.mark_paid(order_id, method=PaymentMethod.FONEPAY,
+                                         payment_ref="staff")
+    assert pchat.state is ConvState.ORDER_PLACED
+
+
+@pytest.mark.parametrize("typed", ["change", "change payment"])
+async def test_change_on_confirm_screen_picks_payment_not_note(chat: Chat, typed: str) -> None:
+    await _fill_cart(chat)
+    await _to_payment(chat)
+    await chat.tap("PAY:cod")
+    assert chat.state is ConvState.CONFIRM_ORDER
+    await chat.text(typed)
+    assert chat.state is ConvState.CHOOSE_PAYMENT
+    assert "note" not in chat.ctx
+
+
+@pytest.mark.parametrize("typed", ["checkout", "Hello", "yes", "ok"])
+async def test_command_words_are_not_accepted_as_names(chat: Chat, typed: str) -> None:
+    await _fill_cart(chat)
+    await chat.tap("CART:checkout")
+    await chat.text(typed)
+    assert chat.state is ConvState.ASK_NAME
+    assert "draft_name" not in chat.ctx

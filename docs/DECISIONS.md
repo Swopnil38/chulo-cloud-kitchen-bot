@@ -88,3 +88,18 @@ Short records of choices made where the docs were silent or ambiguous. Newest at
   `LLM_TIMEOUT_SECONDS + 1` protects against servers that ignore the HTTP timeout.
 - **`docs/AI_SETUP.md`** added (not in the plan's layout) for the owner's Ollama / free-provider setup;
   `docs/DEPLOYMENT.md` can link to it.
+
+## Core QA pass
+
+- **Quantities must be plain numbers.** `-3`, `+3`, `3-`, `#3` at the quantity prompt re-ask for a number
+  instead of being read as `3` (so `-1` in cart-edit mode no longer sets the line to 1).
+- **Capped adds say so.** When an add would pass `MAX_QTY` (20) the reply states the line total
+  ("You now have 20 x ... (max 20 per item)") instead of "Added N x ...".
+- **`cancel` after a Fonepay "I have paid"** does not cancel the order: the money may have been sent, so
+  staff verify it (as expiry already does) and the customer is told to call the kitchen to cancel.
+- **Staff cancel of an order paid online** sets `payment_alert = "CANCELLED AFTER PAYMENT - refund"` and logs
+  at ERROR. Cash orders (`paid_ref = "cash"`) are unaffected.
+- **`change` / `change payment` on the Confirm Order screen** goes back to the payment choice instead of
+  being saved as the order note. Other free text there is still the note (IMPLEMENTATION_PLAN §core).
+- **Command words are not names.** At the name prompt, replies such as *checkout*, *hello*, *yes*, *ok*
+  get the invalid-name hint.

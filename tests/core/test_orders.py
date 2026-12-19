@@ -20,6 +20,7 @@ from app.core.cart import Cart
 from app.core.orders import (
     DOUBLE_PAYMENT_ALERT,
     PAID_ONLINE_ALERT,
+    REFUND_ALERT,
     InvalidTransition,
     OrderNotFound,
 )
@@ -447,3 +448,18 @@ async def test_board_and_stats(container, clock) -> None:
     assert o.today_stats() == (1, a.total)
     clock.advance(days=1)
     assert {v.id for v in o.list_board((clock.now + timedelta(hours=6)).date())} == {a.id, b.id}
+
+
+async def test_cancel_after_online_payment_flags_refund(container) -> None:
+    view = _create(container)
+    await container.orders.mark_paid(view.id, method=PaymentMethod.ESEWA, payment_ref="e-1")
+    cancelled = await container.orders.cancel(view.id, reason="staff", notify=False)
+    assert cancelled.status is OrderStatus.CANCELLED
+    assert cancelled.payment_alert == REFUND_ALERT
+
+
+async def test_cancel_cod_order_sets_no_refund_alert(container) -> None:
+    view = _create(container, method=PaymentMethod.COD)
+    await container.orders.confirm_cod(view.id)
+    cancelled = await container.orders.cancel(view.id, notify=False)
+    assert cancelled.payment_alert is None

@@ -146,6 +146,12 @@ def handoff_cancel(order: OrderView, kitchen_phone: str | None) -> str:
     return f"Your order *{order.order_ref}* is already confirmed. To change or cancel it {call}."
 
 
+def handoff_cancel_claimed(order: OrderView, kitchen_phone: str | None) -> str:
+    call = f"please call {kitchen_phone}" if kitchen_phone else "please contact our staff"
+    return (f"You told us you paid for order *{order.order_ref}*, so our staff are checking "
+            f"it. To cancel it {call}.")
+
+
 def order_expired(order: OrderView) -> str:
     return (f"Order *{order.order_ref}* was cancelled because payment was not received. "
             "Type *menu* to order again.")
