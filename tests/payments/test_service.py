@@ -1,0 +1,170 @@
+"""Verified payment events (apply_check) and periodic reconciliation."""
+from __future__ import annotations
+
+import httpx
+import respx
+
+from app.contracts import OrderStatus, PaymentMethod, PaymentStatus
+from app.core.orders import DOUBLE_PAYMENT_ALERT
+from app.payments import store
+from app.payments.base import ProviderCheck
+from app.payments.service import AMOUNT_MISMATCH_ALERT
+from tests.payments.conftest import ESEWA_STATUS, KHALTI_BASE, make_order
+
+LOOKUP = KHALTI_BASE + "epayment/lookup/"
+
+
+def _esewa_attempt(pc, order):
+    payment = pc.payments.provider(PaymentMethod.ESEWA).new_attempt(order)
+    pc.orders.set_payment_pending(order.id)
+    return payment
+
+
+async def test_completed_with_matching_amount_marks_paid_once(pc, svc) -> None:
+    order = make_order(pc)
+    payment = _esewa_attempt(pc, order)
+    check = ProviderCheck("completed", "REF1", 540, {"status": "COMPLETE"})
+    view = await svc.apply_check(payment, check)
+    assert view.payment_status is PaymentStatus.PAID
+    assert view.paid_ref == payment.provider_ref
+    assert view.status is OrderStatus.CONFIRMED
+    row = store.get(pc.session_factory, payment.id)
+    assert (row.status, row.provider_txn_id) == ("completed", "REF1")
+    assert row.verified_at is not None
+    # a second callback / poller run changes nothing
+    again = await svc.apply_check(payment, check)
+    assert again.payment_alert is None
+    assert len(pc.sink.confirmed) == 1
+    assert len([s for s in pc.notifier.sent if "received" in s[2][0].text]) == 1
+
+
+async def test_completed_with_wrong_amount_fails_and_alerts(pc, svc) -> None:
+    order = make_order(pc)
+    payment = _esewa_attempt(pc, order)
+    view = await svc.apply_check(payment, ProviderCheck("completed", "R", 54, {}))
+    assert view.payment_status is PaymentStatus.FAILED
+    assert view.status is OrderStatus.AWAITING_PAYMENT
+    assert pc.orders.get(order.id).payment_alert == AMOUNT_MISMATCH_ALERT
+    assert store.get(pc.session_factory, payment.id).status == "failed"
+    assert pc.sink.confirmed == []
+    # missing / fractional amount is also not paid
+    order2 = make_order(pc, user="9779800000002")
+    p2 = _esewa_attempt(pc, order2)
+    v2 = await svc.apply_check(p2, ProviderCheck("completed", "R", None, {}))
+    assert v2.payment_status is PaymentStatus.FAILED
+
+
+async def test_failed_check_marks_failed_once_and_never_downgrades(pc, svc) -> None:
+    order = make_order(pc)
+    payment = _esewa_attempt(pc, order)
+    view = await svc.apply_check(payment, ProviderCheck("cancelled", None, None, {}))
+    assert view.payment_status is PaymentStatus.FAILED
+    sent = len(pc.notifier.sent)
+    await svc.apply_check(payment, ProviderCheck("cancelled", None, None, {}))
+    assert len(pc.notifier.sent) == sent  # only once per payment
+
+    order2 = make_order(pc, user="9779800000002")
+    p2 = _esewa_attempt(pc, order2)
+    await svc.apply_check(p2, ProviderCheck("completed", "R", 540, {}))
+    after = await svc.apply_check(p2, ProviderCheck("expired", None, None, {}))
+    assert after.payment_status is PaymentStatus.PAID
+    assert store.get(pc.session_factory, p2.id).status == "completed"
+
+
+async def test_failure_of_older_attempt_is_ignored(pc, svc) -> None:
+    order = make_order(pc)
+    old = _esewa_attempt(pc, order)
+    _esewa_attempt(pc, order)  # newer attempt
+    view = await svc.apply_check(old, ProviderCheck("cancelled", None, None, {}))
+    assert view.payment_status is PaymentStatus.PENDING
+
+
+async def test_pending_keeps_row_open(pc, svc) -> None:
+    order = make_order(pc)
+    payment = _esewa_attempt(pc, order)
+    await svc.apply_check(payment, ProviderCheck("pending", None, None, {"status": "PENDING"}))
+    assert store.get(pc.session_factory, payment.id).status == "pending"
+    await svc.apply_check(payment, ProviderCheck("unknown", None, None, {}))
+    assert store.get(pc.session_factory, payment.id).status == "pending"
+
+
+async def test_pay_with_two_methods_raises_double_payment_alert(pc, svc) -> None:
+    order = make_order(pc)
+    esewa = _esewa_attempt(pc, order)
+    await svc.apply_check(esewa, ProviderCheck("completed", "E1", 540, {}))
+    khalti = store.create(pc.session_factory, order=order, provider="khalti",
+                          provider_ref="pidx9", status="initiated", now=svc.clock())
+    view = await svc.apply_check(khalti, ProviderCheck("completed", "K1", 540, {}))
+    assert view.payment_alert == DOUBLE_PAYMENT_ALERT
+    assert view.paid_ref == esewa.provider_ref
+    assert len(pc.sink.confirmed) == 1
+
+
+# ---------------------------------------------------------------- reconcile
+
+
+@respx.mock
+async def test_reconcile_pays_closed_browser_and_expires_stale(pc, svc, clock) -> None:
+    paid_order = make_order(pc)
+    paid_attempt = _esewa_attempt(pc, paid_order)
+    khalti_order = make_order(pc, PaymentMethod.KHALTI, user="9779800000002")
+    store.create(pc.session_factory, order=khalti_order, provider="khalti",
+                 provider_ref="pidx1", status="initiated", now=clock())
+
+    def esewa_status(request: httpx.Request) -> httpx.Response:
+        uuid = request.url.params["transaction_uuid"]
+        return httpx.Response(200, json={"transaction_uuid": uuid, "status": "COMPLETE",
+                                         "total_amount": "540.0", "ref_id": "R"})
+
+    respx.get(ESEWA_STATUS).mock(side_effect=esewa_status)
+    respx.post(LOOKUP).mock(return_value=httpx.Response(200, json={
+        "pidx": "pidx1", "status": "Pending", "total_amount": 54000}))
+    clock.advance(minutes=2)
+    await svc.reconcile()
+    assert pc.orders.get(paid_order.id).payment_status is PaymentStatus.PAID
+    assert store.get(pc.session_factory, paid_attempt.id).status == "completed"
+    assert pc.orders.get(khalti_order.id).status is OrderStatus.AWAITING_PAYMENT
+
+    # 46 minutes later the Khalti attempt is still pending -> expired quietly
+    clock.advance(minutes=46)
+    sent = len(pc.notifier.sent)
+    await svc.reconcile()
+    row = store.get_by_ref(pc.session_factory, "khalti", "pidx1")
+    assert row.status == "expired"
+    assert pc.orders.get(khalti_order.id).payment_status is PaymentStatus.FAILED
+    assert len(pc.notifier.sent) == sent  # no extra (billable) message
+
+    # after ORDER_PAYMENT_TIMEOUT_MINUTES the unpaid order is cancelled and the customer told
+    clock.advance(minutes=15)
+    await svc.reconcile()
+    assert pc.orders.get(khalti_order.id).status is OrderStatus.CANCELLED
+    assert "cancelled" in pc.notifier.sent[-1][2][0].text.lower()
+
+
+@respx.mock
+async def test_reconcile_late_payment_after_cancel_alerts(pc, svc, clock) -> None:
+    order = make_order(pc)
+    attempt = _esewa_attempt(pc, order)
+    await pc.orders.cancel(order.id, reason="customer", notify=False)
+    respx.get(ESEWA_STATUS).mock(return_value=httpx.Response(200, json={
+        "transaction_uuid": attempt.provider_ref, "status": "COMPLETE", "total_amount": 540}))
+    await svc.reconcile()
+    view = pc.orders.get(order.id)
+    assert view.status is OrderStatus.CANCELLED
+    assert view.payment_alert == DOUBLE_PAYMENT_ALERT
+
+
+@respx.mock
+async def test_reconcile_skips_manual_and_survives_errors(pc, svc, clock) -> None:
+    fone = make_order(pc, PaymentMethod.FONEPAY)
+    await pc.payments.start(fone)
+    pc.orders.set_payment_claimed(fone.id)
+    order = make_order(pc, user="9779800000002")
+    _esewa_attempt(pc, order)
+    respx.get(ESEWA_STATUS).mock(side_effect=httpx.ConnectError("offline"))
+    clock.advance(minutes=120)
+    await svc.reconcile()  # must not raise
+    assert store.get_by_ref(pc.session_factory, "fonepay", fone.order_ref).status == "pending"
+    # claimed Fonepay orders are left for staff
+    assert pc.orders.get(fone.id).status is OrderStatus.AWAITING_PAYMENT
+    assert pc.orders.get(order.id).status is OrderStatus.CANCELLED
