@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} - {{ kitchen_name }}{% endblock %}
+{% block css %}
+  body.pay { min-height: 100vh; display: grid; place-items: center; padding: 20px;
+             background: var(--steel); }
+  .slip { width: 100%; max-width: 420px; background: var(--paper); border-radius: var(--radius-m);
+          padding: 28px 24px 22px; position: relative; overflow: hidden;
+          box-shadow: 0 1px 0 var(--steel-deep), 0 18px 40px -24px rgba(28, 40, 51, .45); }
+  .slip::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 8px;
+                  background: var(--tone); }
+  .from { margin: 0 0 18px; color: var(--ink-soft); font-size: .95rem; }
+  .mark { width: 56px; height: 56px; border-radius: 50%; border: 5px solid var(--tone);
+          display: grid; place-items: center; margin-bottom: 14px; }
+  .mark span { width: 16px; height: 16px; border-radius: 50%; background: var(--tone); }
+  .wait .mark span { animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 50% { transform: scale(.55); opacity: .5; } }
+  h1 { font-family: var(--cond); font-size: 2rem; line-height: 1.1; margin: 0 0 10px;
+       font-weight: 700; }
+  .msg { margin: 0 0 18px; font-size: 1.05rem; }
+  .ref { display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+         border-top: 2px dashed var(--steel-deep); padding-top: 14px; margin-bottom: 14px; }
+  .ref b { font-family: var(--cond); font-size: 1.5rem; letter-spacing: .02em; }
+  .ref span { font-family: var(--cond); font-size: 1.25rem; color: var(--ink-soft); }
+  .foot { color: var(--ink-soft); font-size: .9rem; margin: 0; }
+  .ok { --tone: var(--leaf); }
+  .wait { --tone: var(--marigold); }
+  .error { --tone: var(--crimson); }
+{% endblock %}
+{% block body_class %}pay{% endblock %}
+{% block body %}
+<main class="slip {{ tone }}" role="main">
+  <p class="from">{{ kitchen_name }}</p>
+  <div class="mark" aria-hidden="true"><span></span></div>
+  <h1>{{ title }}</h1>
+  <p class="msg">{{ message }}</p>
+  {% if order_ref %}
+  <div class="ref"><b>{{ order_ref }}</b>{% if amount %}<span>{{ amount }}</span>{% endif %}</div>
+  {% endif %}
+  <p class="foot">{{ footer }}</p>
+</main>
+{% endblock %}

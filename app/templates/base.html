@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="{% block referrer %}no-referrer{% endblock %}">
+{% block head %}{% endblock %}
+<title>{% block title %}{{ kitchen_name }}{% endblock %}</title>
+<style>
+  /* Palette from the Nepali flag (crimson + blue) on a stainless-steel kitchen counter. */
+  :root {
+    --steel: #e3e7ea;
+    --steel-deep: #c9d0d6;
+    --paper: #ffffff;
+    --ink: #1c2833;
+    --ink-soft: #55626e;
+    --crimson: #b8202a;
+    --crimson-wash: #fbe9ea;
+    --flagblue: #1f3f8a;
+    --marigold: #e9a100;
+    --leaf: #2d7a4c;
+    --leaf-wash: #e5f3ea;
+    --dusk: #66489a;
+    --clay: #8a7d66;
+    --radius-s: 6px;
+    --radius-m: 12px;
+    --cond: "Bahnschrift SemiCondensed", "Bahnschrift", "Roboto Condensed", "Arial Narrow",
+            "Helvetica Neue", sans-serif;
+    --body: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Devanagari",
+            sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; font-family: var(--body); color: var(--ink); background: var(--steel);
+         line-height: 1.4; }
+  a { color: var(--flagblue); }
+  button, .btn { font: inherit; }
+  :focus-visible { outline: 3px solid var(--flagblue); outline-offset: 2px; }
+  .num { font-family: var(--cond); font-variant-numeric: tabular-nums; font-stretch: condensed; }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+  {% block css %}{% endblock %}
+</style>
+</head>
+<body class="{% block body_class %}{% endblock %}">
+{% block body %}{% endblock %}
+</body>
+</html>
