@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{# same-origin: under no-referrer browsers send `Origin: null` and the CSRF check fails #}
+{% block referrer %}same-origin{% endblock %}
+{% block title %}{{ card.order.order_ref }} - {{ kitchen_name }}{% endblock %}
+{% block css %}
+  .wrap { max-width: 760px; margin: 0 auto; padding: 16px; }
+  .back { display: inline-grid; place-items: center; min-height: 44px; padding: 0 14px;
+          border-radius: var(--radius-s); background: var(--paper); text-decoration: none;
+          font-weight: 600; color: var(--ink); }
+  .sheet { background: var(--paper); border-radius: var(--radius-m); padding: 20px; margin-top: 14px;
+           border-top: 8px solid var(--flagblue); }
+  h1 { font-family: var(--cond); font-size: 2.4rem; margin: 0; line-height: 1; }
+  .sub { color: var(--ink-soft); margin: 6px 0 16px; }
+  .alert { background: var(--crimson); color: #fff; padding: 8px 12px; border-radius: var(--radius-s);
+           font-weight: 700; margin: 0 0 12px; display: flex; flex-wrap: wrap; gap: 8px;
+           justify-content: space-between; align-items: center; }
+  .alert form { margin: 0; }
+  .alert button { min-height: 44px; padding: 0 14px; border: 0; border-radius: var(--radius-s);
+                  background: #fff; color: var(--crimson); font: inherit; font-weight: 700;
+                  cursor: pointer; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0 18px; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--steel); vertical-align: top; }
+  td.r, th.r { text-align: right; }
+  h2 { font-family: var(--cond); font-size: 1.3rem; margin: 18px 0 4px; }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
+  dt { color: var(--ink-soft); }
+  dd { margin: 0; }
+  .scroll { overflow-x: auto; }
+{% endblock %}
+{% block body %}{% set o = card.order %}
+<div class="wrap">
+  <a class="back" href="/kitchen#o{{ o.id }}">Back to board</a>
+  <article class="sheet">
+    <h1>{{ o.order_ref }}</h1>
+    <p class="sub">{{ card.status_label }}, placed {{ created }} via {{ channel_names.get(o.channel.value, o.channel.value) }}</p>
+    {% if o.payment_alert %}<div class="alert"><span>{{ o.payment_alert }}</span>
+      <form method="post" action="/kitchen/orders/{{ o.id }}/clear-alert"><button type="submit">Clear alert</button></form></div>{% endif %}
+    {% if o.print_error %}<div class="alert"><span>Print failed: {{ o.print_error }}</span>
+      <form method="post" action="/kitchen/orders/{{ o.id }}/reprint"><button type="submit">Reprint</button></form></div>{% endif %}
+    <table>
+      <thead><tr><th>Item</th><th class="r">Qty</th><th class="r">Price</th><th class="r">Total</th></tr></thead>
+      <tbody>
+      {% for ln in o.lines %}<tr><td>{{ ln.name }}</td><td class="r num">{{ ln.qty }}</td><td class="r num">{{ "{:,}".format(ln.unit_price) }}</td><td class="r num">{{ "{:,}".format(ln.line_total) }}</td></tr>{% endfor %}
+      <tr><td colspan="3">Delivery</td><td class="r num">{{ "{:,}".format(o.delivery_fee) }}</td></tr>
+      <tr><th colspan="3">Total (Rs)</th><th class="r num">{{ "{:,}".format(o.total) }}</th></tr>
+      </tbody>
+    </table>
+    <dl>
+      <dt>Customer</dt><dd>{{ o.customer_name }}</dd>
+      <dt>Phone</dt><dd><a href="tel:{{ o.phone }}">{{ o.phone }}</a></dd>
+      <dt>Address</dt><dd>{{ o.address }}</dd>
+      {% if o.note %}<dt>Note</dt><dd>{{ o.note }}</dd>{% endif %}
+      <dt>Payment</dt><dd>{{ card.badge.text }}{% if o.paid_ref %} (ref {{ o.paid_ref }}){% endif %}</dd>
+      <dt>Excel</dt><dd>{{ "written" if o.excel_written else "waiting (retried every minute)" }}</dd>
+      <dt>Tickets printed</dt><dd>{{ o.print_count }}</dd>
+    </dl>
+    <h2>Payment attempts</h2>
+    {% if payments %}
+    <div class="scroll"><table>
+      <thead><tr><th>Provider</th><th>Reference</th><th>Provider txn</th><th class="r">Rs</th><th>Status</th><th>Started</th><th>Verified</th></tr></thead>
+      <tbody>
+      {% for p in payments %}<tr><td>{{ p.provider }}</td><td>{{ p.ref }}</td><td>{{ p.txn }}</td><td class="r num">{{ "{:,}".format(p.amount) }}</td><td>{{ p.status }}</td><td>{{ p.created }}</td><td>{{ p.verified }}</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}<p>No online payment attempts.</p>{% endif %}
+  </article>
+</div>
+{% endblock %}

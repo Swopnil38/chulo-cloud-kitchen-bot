@@ -1,0 +1,17 @@
+# Cloudflare named tunnel for the kitchen bot (Linux).
+# `make autostart-install` fills in the placeholder values; see docs/DEPLOYMENT.md.
+[Unit]
+Description=Cloudflare Tunnel for the kitchen bot
+After=network-online.target kitchen-bot.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{USER}}
+WorkingDirectory={{REPO}}
+ExecStart="{{CLOUDFLARED}}" tunnel --no-autoupdate --config "{{TUNNEL_CONFIG}}" run
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
