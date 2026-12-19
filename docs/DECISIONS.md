@@ -103,3 +103,12 @@ Short records of choices made where the docs were silent or ambiguous. Newest at
   being saved as the order note. Other free text there is still the note (IMPLEMENTATION_PLAN §core).
 - **Command words are not names.** At the name prompt, replies such as *checkout*, *hello*, *yes*, *ok*
   get the invalid-name hint.
+
+## meta-channels QA pass
+
+- **Phone numbers starting 96 are valid.** Nepali mobiles match `9[678]\d{8}` (Smart Cell uses 961/962
+  and some operators issue 97x); `+977`/`977`/`00977`/`0` prefixes are still stripped. Log masking covers
+  96x numbers too.
+- **Engine failure opens the reply window.** When the engine crashes, the inbound time is still recorded,
+  so a brand-new customer (or one returning after 24 h) receives the apology instead of being blocked by
+  the 24 h window check.

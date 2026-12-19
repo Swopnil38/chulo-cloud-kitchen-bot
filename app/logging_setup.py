@@ -6,7 +6,7 @@ import re
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-_PHONE_RE = re.compile(r"(?<!\d)(?:\+?977[- ]?)?(9[78])(\d{6})(\d{2})(?!\d)")
+_PHONE_RE = re.compile(r"(?<!\d)(?:\+?977[- ]?)?(9[678])(\d{6})(\d{2})(?!\d)")
 
 
 class PhoneMaskFilter(logging.Filter):

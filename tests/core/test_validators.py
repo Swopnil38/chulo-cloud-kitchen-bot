@@ -26,7 +26,11 @@ from app.core.validators import (
     ("09800000001", "9800000001"),
     ("9700000001", "9700000001"),
     ("९८००००००० १", "9800000001"),
-    ("9600000001", None),
+    ("9600000001", "9600000001"),
+    ("+9779612345678", "9612345678"),
+    ("9779612345678", "9612345678"),
+    ("9500000001", None),
+    ("9900000001", None),
     ("980000000", None),
     ("98000000011", None),
     ("01-4412345", None),
@@ -39,6 +43,7 @@ def test_normalize_np_phone(raw: str, expected: str | None) -> None:
 
 def test_phone_from_wa_id() -> None:
     assert phone_from_wa_id("9779800000001") == "9800000001"
+    assert phone_from_wa_id("9779612345678") == "9612345678"
     assert phone_from_wa_id("919800000001") is None
     assert phone_from_wa_id("") is None
 

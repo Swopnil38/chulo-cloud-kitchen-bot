@@ -765,7 +765,7 @@ def delivery_fee(subtotal: int, settings: Settings) -> int: ...
 #### `app/core/validators.py`
 
 ```python
-def normalize_np_phone(text: str) -> str | None: ...   # accepts +977/977/0 prefixes, spaces, dashes; returns "98XXXXXXXX"/"97XXXXXXXX" or None
+def normalize_np_phone(text: str) -> str | None: ...   # accepts +977/977/0 prefixes, spaces, dashes; returns 10 digits matching 9[678]XXXXXXXX or None
 def phone_from_wa_id(wa_id: str) -> str | None: ...
 def clean_name(text: str) -> str | None: ...           # 2..60 chars, letters/spaces/.'-, title-case
 def clean_address(text: str) -> str | None: ...        # 8..300 chars, control chars stripped
