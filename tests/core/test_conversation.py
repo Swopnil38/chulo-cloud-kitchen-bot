@@ -729,3 +729,21 @@ async def test_negative_number_in_edit_mode_does_not_change_line(chat: Chat) -> 
     await chat.text("-1")
     assert chat.state is ConvState.CHOOSE_QTY
     assert chat.cart.qty_of("MOMO-CHK-STEAM") == 5
+
+
+async def test_add_reports_real_quantity_when_capped(chat: Chat) -> None:
+    await _fill_cart(chat, qty=15)
+    await _fill_cart(chat, qty=10)
+    assert chat.cart.qty_of("MOMO-CHK-STEAM") == 20
+    assert "Added 10 x" not in chat.text_out
+    assert "20" in chat.text_out.split("\n")[0]
+
+
+async def test_typed_add_reports_real_quantity_when_capped(core) -> None:
+    nlu = StaticNLU(scripted={"15 chicken momo": NLUResult(
+        intent=Intent.ADD_ITEMS, items=(NLUItem("MOMO-CHK-STEAM", 15),), source="llm")})
+    chat = Chat(core(nlu=nlu))
+    await chat.text("15 chicken momo")
+    await chat.text("15 chicken momo")
+    assert chat.cart.qty_of("MOMO-CHK-STEAM") == 20
+    assert chat.last[0].text.startswith("Added Chicken Steam Momo (now 20, max 20).")

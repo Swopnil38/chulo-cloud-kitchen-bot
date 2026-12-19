@@ -28,7 +28,7 @@ from app.contracts import (
 )
 from app.core import text
 from app.core.budget import MessageBudget
-from app.core.cart import MAX_LINES, Cart, CartFullError
+from app.core.cart import MAX_LINES, MAX_QTY, Cart, CartFullError
 from app.core.clock import is_open, utcnow
 from app.core.menu import Menu, MenuItem, normalize
 from app.core.orders import ACTIVE_CONFIRMED, OrderService, is_unpaid_awaiting
@@ -638,11 +638,19 @@ class ConversationEngine:
                 return self._to_cart(w, f"Removed {item.name}.")
             w.cart.set_qty(code, qty)
             return self._to_cart(w, f"Updated: {qty} x {item.name}.")
+        before = w.cart.qty_of(code)
         try:
             w.cart.add(code, qty)
         except CartFullError:
             return self._to_cart(w, f"Your cart already has {MAX_LINES} different items.")
-        return self._to_cart(w, f"Added {qty} x {item.name}.")
+        return self._to_cart(w, self._added_text(w, code, item.name, qty, before))
+
+    @staticmethod
+    def _added_text(w: _Work, code: str, name: str, qty: int, before: int) -> str:
+        now = w.cart.qty_of(code)
+        if now - before < qty:
+            return f"You now have {now} x {name} (max {MAX_QTY} per item)."
+        return f"Added {qty} x {name}."
 
     async def _back(self, w: _Work) -> list[OutgoingMessage]:
         s = w.state
@@ -962,13 +970,16 @@ class ConversationEngine:
             item = self.menu.get_item(nlu_item.code)
             if item is None or not item.available:
                 continue
-            qty = max(1, min(int(nlu_item.qty), 20))
+            qty = max(1, min(int(nlu_item.qty), MAX_QTY))
+            before = w.cart.qty_of(item.code)
             try:
                 w.cart.add(item.code, qty)
             except CartFullError:
                 note = f"Your cart already has {MAX_LINES} different items."
                 break
-            added.append(f"{qty} x {item.name}")
+            now = w.cart.qty_of(item.code)
+            added.append(f"{qty} x {item.name}" if now - before == qty
+                         else f"{item.name} (now {now}, max {MAX_QTY})")
         if not added:
             return None
         w.clear_flow()
