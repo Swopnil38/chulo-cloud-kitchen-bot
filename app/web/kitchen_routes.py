@@ -36,6 +36,11 @@ log = logging.getLogger(__name__)
 
 _basic = HTTPBasic(auto_error=False, realm="Kitchen")
 
+# board pages: never cached, never framed (a framed board would post with its own Origin)
+PAGE_HEADERS = {"Cache-Control": "no-store", "X-Frame-Options": "DENY",
+                "Content-Security-Policy": "frame-ancestors 'none'",
+                "X-Content-Type-Options": "nosniff"}
+
 
 # ------------------------------------------------------------------ security
 
@@ -248,7 +253,7 @@ async def board(c: ContainerDep, request: Request,
         "clock": to_local(now, s.timezone).strftime("%H:%M"),
         "msg": (msg or "")[:200],
         "err": (err or "")[:200],
-    }, headers={"Cache-Control": "no-store"})
+    }, headers=PAGE_HEADERS)
 
 
 @router.get("/orders/{order_id}")
@@ -268,7 +273,7 @@ async def order_detail(c: ContainerDep, request: Request, order_id: int) -> Resp
         "channel_names": CHANNEL_NAMES,
         "payments": payments,
         "created": to_local(o.created_at, s.timezone).strftime("%Y-%m-%d %H:%M"),
-    }, headers={"Cache-Control": "no-store"})
+    }, headers=PAGE_HEADERS)
 
 
 # ------------------------------------------------------------------ actions

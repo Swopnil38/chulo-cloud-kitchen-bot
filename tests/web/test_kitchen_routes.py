@@ -301,3 +301,13 @@ def test_board_fits_five_lanes_on_a_1024px_tablet(web) -> None:
     hi, lo, col, gap, pad = map(int, m.groups())
     assert lo <= 1024 <= hi
     assert 5 * col + 4 * gap + 2 * pad <= 1024
+
+
+@pytest.mark.parametrize("path", ["/kitchen", "/kitchen/orders/{id}"])
+def test_kitchen_pages_cannot_be_framed(web, kc, path) -> None:
+    # a framed board posts with its own Origin, so only frame blocking stops clickjacking
+    order = _confirmed(kc)
+    r = web.get(path.format(id=order.id), auth=AUTH)
+    assert r.headers["x-frame-options"] == "DENY"
+    assert "frame-ancestors 'none'" in r.headers["content-security-policy"]
+    assert r.headers["x-content-type-options"] == "nosniff"
