@@ -1,1 +1,207 @@
-# social-media-automations
+# Kitchen Bot: social media ordering for a cloud kitchen in Nepal
+
+[![CI](https://github.com/Swopnil38/social-media-automations/actions/workflows/ci.yml/badge.svg)](https://github.com/Swopnil38/social-media-automations/actions/workflows/ci.yml)
+
+Customers order food by chatting on **Facebook Messenger**, **Instagram DM** or **WhatsApp**. The bot
+shows the menu, builds the cart, collects name/phone/address, takes payment by **Cash on Delivery,
+eSewa, Khalti or Fonepay QR**, then adds the order to a monthly **Excel** file, **prints a kitchen
+ticket** and shows it on a **kitchen board** where staff move it from *New* to *Delivered*.
+
+It runs on one ordinary computer in the kitchen (a Mac by default) and is designed to cost
+**NPR 0 per month**: Meta's free messaging APIs, a free Cloudflare Tunnel, and a free open-source AI model
+running locally with Ollama.
+
+---
+
+## Features
+
+* **Three channels, one bot**: Messenger, Instagram and WhatsApp Cloud API, each rendered natively
+  (quick replies, buttons, lists, payment links, QR images) within each channel's limits.
+* **Guided ordering**: categories, dishes, quantities, cart editing, saved customer details, order notes,
+  minimum order, delivery fee and free-delivery threshold, opening hours.
+* **Understands typed orders** in English and romanised Nepali (*"2 chicken momo ra 1 coke"*,
+  *"delivery kati time lagcha?"*) with a local open-source model (Ollama, `qwen2.5:1.5b`) and an always-on
+  keyword fallback. Works with no AI at all.
+* **Payments**: Cash on Delivery; eSewa ePay v2 and Khalti verified server-to-server automatically;
+  Fonepay static QR confirmed by staff. Double payments, amount mismatches and late payments raise
+  alerts. Unpaid orders expire automatically.
+* **Kitchen output**: monthly `orders-YYYY-MM.xlsx` (formula-injection safe, never blocks on a locked
+  file), 80 mm / 58 mm ESC/POS thermal tickets over LAN or USB, or the computer's normal printer.
+* **Kitchen board**: password-protected web page for the kitchen PC or a tablet, auto-refresh, status
+  buttons, Fonepay confirmation, reprint, alerts, today's revenue, printer/AI status, WhatsApp free-tier
+  meter, Excel export, menu reload without restart.
+* **Keeps WhatsApp free**: counts every billable reply, goes lean near the free 1,000 per month, never
+  sends paid templates or messages outside the 24-hour window.
+* **Safe by default**: webhook signatures checked, signed pay links, only `/webhooks`, `/pay` and
+  `/healthz` exposed through the tunnel, phone numbers masked in logs, PII purge script.
+* **Easy to run**: one-command setup, a doctor that checks everything, auto-start on macOS/Linux/Windows,
+  daily backups, optional Docker.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    C[Customers<br/>Messenger / Instagram / WhatsApp] --> M[Meta Graph API<br/>free]
+    M -- webhooks --> T[Cloudflare Tunnel<br/>free, /webhooks /pay /healthz only]
+    P[eSewa / Khalti] -- payment return --> T
+    subgraph PC[Kitchen computer]
+        T --> A[FastAPI app<br/>one uvicorn worker]
+        A --> E[Conversation engine<br/>menu, cart, checkout]
+        E --> N[NLU: Ollama model<br/>+ keyword fallback]
+        E --> O[Order service] --> DB[(SQLite)]
+        O --> X[[Excel<br/>orders-YYYY-MM.xlsx]]
+        O --> PR[Thermal printer<br/>ESC/POS]
+        S[Staff browser] --> K[Kitchen board<br/>LAN only] --> O
+    end
+    A -- replies --> M
+    A -- verify payment --> P
+```
+
+Full design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Quick start (5 minutes, no Meta account needed)
+
+Needs Python 3.11+ and Git. On a Mac: `brew install python@3.13 git`.
+
+```bash
+git clone https://github.com/Swopnil38/social-media-automations.git kitchen-bot
+cd kitchen-bot
+make setup        # venv, packages, .env with random secrets, demo orders, doctor
+make chat         # chat with the bot in the terminal: type "hi", tap numbers, check out with COD
+make dev          # web app on http://127.0.0.1:8000
+```
+
+* Kitchen board: <http://127.0.0.1:8000/kitchen>, user `kitchen`, password = `KITCHEN_PASSWORD` in `.env`
+  (printed by `make setup`).
+* Your test order from `make chat` is in `data/orders/orders-YYYY-MM.xlsx`, and its ticket in
+  `data/tickets/`.
+* `make doctor` shows what is ready and what is missing. `make help` lists every command.
+
+Windows: `powershell -ExecutionPolicy Bypass -File scripts\setup.ps1`, then
+`.venv\Scripts\python -m scripts.chat_cli --no-llm` and `scripts\run.ps1`.
+
+`make chat` uses the keyword matcher only. To try the AI model, install Ollama and run
+`ollama pull qwen2.5:1.5b` ([docs/AI_SETUP.md](docs/AI_SETUP.md)), then `.venv/bin/python -m scripts.chat_cli`.
+
+## Going live
+
+Start with the one-page **[owner checklist](docs/OWNER_CHECKLIST.md)**: everything you must do yourself,
+in order, with costs. In short:
+
+1. Real menu in `data/menu.yaml` and answers in `data/faq.md`.
+2. Domain + free Cloudflare Tunnel, auto-start on the kitchen Mac: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+3. Meta business portfolio, app, tokens and App Review: [docs/META_SETUP.md](docs/META_SETUP.md).
+4. eSewa / Khalti merchant keys, Fonepay QR, thermal printer: [docs/PAYMENTS_PRINTING_SETUP.md](docs/PAYMENTS_PRINTING_SETUP.md).
+5. Optional local AI model: [docs/AI_SETUP.md](docs/AI_SETUP.md).
+6. `APP_ENV=prod` in `.env`, `make reset-db`, `make doctor`, `make autostart-install`.
+7. Train staff with the [kitchen staff guide](docs/USER_GUIDE.md).
+
+## Running costs
+
+| Item | Cost |
+|---|---|
+| Messenger, Instagram messages | Free |
+| WhatsApp | Customer messages free; bot replies: first 1,000 per month free (the bot stays under it) |
+| Cloudflare Tunnel, Ollama + open-source model, hosting on the kitchen PC | Free |
+| eSewa / Khalti | Per-transaction commission from your merchant agreement, no monthly fee |
+| Domain | `.com.np` free, or about USD 10-15 per year; not needed for testing |
+| Printer, SIM, UPS | One-time purchases |
+
+## Project structure
+
+```
+app/
+  main.py            FastAPI app, start-up checks, background jobs
+  config.py          settings from .env
+  core/              conversation engine, menu, cart, orders, texts, WhatsApp budget
+  channels/          Messenger, Instagram, WhatsApp adapters (parse webhooks, render replies)
+  ai/                Ollama / OpenAI-compatible client, prompts, keyword NLU
+  payments/          COD, eSewa, Khalti, Fonepay, reconciliation
+  kitchen/           Excel log, ticket layout, printers
+  web/               webhooks, payment pages, kitchen board, health check
+  templates/         kitchen board and payment pages (server-rendered HTML)
+data/
+  menu.yaml, faq.md  your menu and FAQ (the only tracked files in data/)
+scripts/
+  setup.sh/.ps1      one-command setup        doctor.py     readiness checks
+  run.sh/.ps1        start the app            serve.py      uvicorn entry point (1 worker)
+  chat_cli.py        terminal chat            seed.py       demo data, menu check
+  test_print.py      printer test             simulate_webhook.py  signed fake Meta webhooks
+  backup.py          DB + Excel backup        reset_db.py   empty DB before going live
+  purge_old.py       anonymise old orders     autostart.py  launchd/systemd installer
+  check_docs.py      docs link checker
+deploy/
+  cloudflared/       tunnel config template (ingress rules)
+  launchd/           macOS LaunchAgents (app, tunnel, daily backup)
+  systemd/           Linux units
+  windows/           Task Scheduler installer
+docs/                guides (see the index below)
+tests/               pytest suite, one folder per area
+```
+
+## Configuration
+
+All settings live in `.env` (created from [.env.example](.env.example) by `make setup`; never commit it).
+The most important ones:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `APP_ENV` | `dev` | `prod` refuses to start with missing secrets and hides test-mode wallets |
+| `PUBLIC_BASE_URL` | `http://localhost:8000` | Your tunnel address, e.g. `https://bot.mykitchen.com.np` |
+| `APP_SECRET_KEY` | generated | Signs pay links |
+| `APP_HOST` / `APP_PORT` | `127.0.0.1` / `8000` | `0.0.0.0` lets tablets on the Wi-Fi open the board |
+| `KITCHEN_NAME`, `KITCHEN_PHONE` | sample | Shown to customers and on tickets |
+| `OPEN_HOURS` | `10:00-21:30` | Kathmandu time |
+| `MIN_ORDER_NPR`, `DELIVERY_FEE_NPR`, `FREE_DELIVERY_ABOVE_NPR` | `300`, `100`, `2000` | Order rules |
+| `MESSENGER_ENABLED`, `INSTAGRAM_ENABLED`, `WHATSAPP_ENABLED` | `false` | Turn channels on |
+| `META_VERIFY_TOKEN`, `META_APP_SECRET` and the channel tokens | empty | From Meta ([META_SETUP](docs/META_SETUP.md)) |
+| `LLM_PROVIDER`, `LLM_MODEL` | `ollama`, `qwen2.5:1.5b` | `none` = keywords only |
+| `PAYMENT_METHODS` | `cod,esewa,khalti,fonepay` | Order shown to customers |
+| `ESEWA_ENV`, `KHALTI_ENV` and keys | `test` | `live` with your merchant keys |
+| `PRINTER_BACKEND` | `file` | `escpos_network`, `escpos_usb`, `system`, `file` or `none` |
+| `KITCHEN_PASSWORD` | generated | Kitchen board login |
+
+The full list with explanations is in [.env.example](.env.example) and
+[ARCHITECTURE §10](docs/ARCHITECTURE.md#10-configuration-env).
+
+## Testing
+
+```bash
+make test         # pytest (about 700 tests, a few seconds per folder)
+make lint         # ruff
+make check-docs   # every relative link and #anchor in the docs exists
+make doctor       # this computer's setup
+```
+
+Try the real webhook path without Meta: run `make dev`, then
+`.venv/bin/python -m scripts.simulate_webhook --help` sends signed fake Messenger/Instagram/WhatsApp
+webhooks. CI runs lint, tests, the docs check and the doctor on Python 3.11 and 3.13
+([.github/workflows/ci.yml](.github/workflows/ci.yml)).
+
+## Contributing and branching
+
+Feature branches from `develop`, Conventional Commits, PRs into `develop`, releases through
+`release/*` into `main`. See [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/BRANCHING.md](docs/BRANCHING.md).
+Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+
+## Documentation
+
+| Document | For | Contents |
+|---|---|---|
+| [docs/OWNER_CHECKLIST.md](docs/OWNER_CHECKLIST.md) | Owner | Everything to do yourself, in order, with costs |
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Owner / IT | Install, Cloudflare Tunnel, auto-start, updates, backups, troubleshooting |
+| [docs/META_SETUP.md](docs/META_SETUP.md) | Owner | Meta business portfolio, app, tokens, webhooks, App Review |
+| [docs/PAYMENTS_PRINTING_SETUP.md](docs/PAYMENTS_PRINTING_SETUP.md) | Owner | eSewa, Khalti, Fonepay, printer, Excel |
+| [docs/AI_SETUP.md](docs/AI_SETUP.md) | Owner | Ollama and free open-source models |
+| [docs/USER_GUIDE.md](docs/USER_GUIDE.md) | Kitchen staff | Using the kitchen board, Fonepay, reprint, alerts, Excel |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Developers | Design, data model, flows, security |
+| [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) | Developers | Module contracts and workstreams |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | Developers | Decisions log |
+| [docs/BRANCHING.md](docs/BRANCHING.md) | Developers | Branches, commits, pull requests, releases |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Developers | Short contribution rules |
+| [CHANGELOG.md](CHANGELOG.md) | Everyone | Release notes |
+
+## License
+
+[MIT](LICENSE) © Swopnil. Open-source models used with Ollama have their own licences; see
+[docs/AI_SETUP.md](docs/AI_SETUP.md#licences-matter-the-kitchen-is-a-business).
