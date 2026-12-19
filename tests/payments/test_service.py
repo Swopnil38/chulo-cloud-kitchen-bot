@@ -80,6 +80,20 @@ async def test_failure_of_older_attempt_is_ignored(pc, svc) -> None:
     assert view.payment_status is PaymentStatus.PENDING
 
 
+async def test_cancelled_reused_khalti_session_fails_the_order(pc, svc) -> None:
+    # Khalti (session 1) -> eSewa (link opened) -> back to Khalti, which reuses session 1.
+    # The eSewa row is the newest row overall, but cancelling on Khalti must still fail it.
+    order = make_order(pc, PaymentMethod.KHALTI)
+    khalti = store.create(pc.session_factory, order=order, provider="khalti",
+                          provider_ref="pidx-reused", status="initiated", now=svc.clock())
+    pc.orders.change_method(order.id, PaymentMethod.ESEWA)
+    _esewa_attempt(pc, pc.orders.get(order.id))
+    pc.orders.change_method(order.id, PaymentMethod.KHALTI)
+    pc.orders.set_payment_pending(order.id)
+    view = await svc.apply_check(khalti, ProviderCheck("cancelled", None, None, {}))
+    assert view.payment_status is PaymentStatus.FAILED
+
+
 async def test_pending_keeps_row_open(pc, svc) -> None:
     order = make_order(pc)
     payment = _esewa_attempt(pc, order)

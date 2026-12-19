@@ -323,8 +323,15 @@ class OrderService:
                         or order.status != OrderStatus.AWAITING_PAYMENT.value):
                     return view
                 if payment_ref is not None:
-                    latest = db.scalar(select(Payment).where(Payment.order_id == order_id)
-                                       .order_by(Payment.id.desc()).limit(1))
+                    # only the newest attempt of that provider may fail the order: Khalti
+                    # reuses an older open session, so newer rows of other methods can exist
+                    row = db.scalar(select(Payment).where(Payment.order_id == order_id,
+                                                          Payment.provider_ref == payment_ref)
+                                    .limit(1))
+                    latest = None if row is None else db.scalar(
+                        select(Payment).where(Payment.order_id == order_id,
+                                              Payment.provider == row.provider)
+                        .order_by(Payment.id.desc()).limit(1))
                     if latest is None or latest.provider_ref != payment_ref:
                         return view
                 order.payment_status = PaymentStatus.FAILED.value
