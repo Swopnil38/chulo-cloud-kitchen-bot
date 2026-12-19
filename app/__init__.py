@@ -1,3 +1,3 @@
-"""Cloud-kitchen ordering bot for Messenger, Instagram and WhatsApp (Nepal)."""
+"""Chulo: open-source chat ordering for cloud kitchens (Messenger, Instagram, WhatsApp; Nepal)."""
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
