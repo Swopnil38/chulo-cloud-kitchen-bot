@@ -29,7 +29,8 @@ def values(tmp_path) -> Values:
 
 def test_launchd_plists_render_to_valid_plists(values):
     files = autostart.render_target("macos", values)
-    assert set(files) == {"np.kitchenbot.app.plist", "np.kitchenbot.tunnel.plist"}
+    assert set(files) == {"np.kitchenbot.app.plist", "np.kitchenbot.tunnel.plist",
+                          "np.kitchenbot.backup.plist"}
     app = plistlib.loads(files["np.kitchenbot.app.plist"].encode())
     assert app["Label"] == "np.kitchenbot.app"
     assert app["ProgramArguments"] == [values.python, "-m", "scripts.serve"]
@@ -43,7 +44,15 @@ def test_launchd_plists_render_to_valid_plists(values):
 
 def test_launchd_without_tunnel(values):
     assert list(autostart.render_target("macos", values, tunnel=False)) == [
-        "np.kitchenbot.app.plist"]
+        "np.kitchenbot.app.plist", "np.kitchenbot.backup.plist"]
+
+
+def test_backup_plist_runs_daily(values):
+    files = autostart.render_target("macos", values)
+    backup = plistlib.loads(files["np.kitchenbot.backup.plist"].encode())
+    assert backup["ProgramArguments"][1:] == ["-m", "scripts.backup"]
+    assert backup["StartCalendarInterval"] == {"Hour": 23, "Minute": 50}
+    assert "KeepAlive" not in backup
 
 
 def test_render_refuses_unfilled_placeholders(values):

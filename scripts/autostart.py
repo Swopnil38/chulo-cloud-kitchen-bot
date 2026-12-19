@@ -4,7 +4,8 @@
     python -m scripts.autostart uninstall
     python -m scripts.autostart render --target macos|linux --out deploy/out
 
-macOS: LaunchAgents in ~/Library/LaunchAgents (start at login, restart when stopped).
+macOS: LaunchAgents in ~/Library/LaunchAgents (start at login, restart when stopped) and a
+daily 23:50 backup.
 Linux: systemd units (install needs sudo; prints the commands when not root).
 Windows: use deploy/windows/install-tasks.ps1 instead.
 """
@@ -25,7 +26,8 @@ from xml.sax.saxutils import escape
 
 ROOT = Path(__file__).resolve().parent.parent
 DEPLOY = ROOT / "deploy"
-LAUNCHD_FILES = {"app": "np.kitchenbot.app.plist", "tunnel": "np.kitchenbot.tunnel.plist"}
+LAUNCHD_FILES = {"app": "np.kitchenbot.app.plist", "tunnel": "np.kitchenbot.tunnel.plist",
+                 "backup": "np.kitchenbot.backup.plist"}
 SYSTEMD_FILES = {"app": "kitchen-bot.service", "tunnel": "kitchen-bot-tunnel.service"}
 
 
