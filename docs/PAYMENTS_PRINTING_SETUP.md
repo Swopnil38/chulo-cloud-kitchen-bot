@@ -5,8 +5,13 @@ This guide covers everything the kitchen owner has to arrange **outside the code
 a monthly fee: eSewa and Khalti take a per-transaction commission set in your merchant agreement,
 Fonepay uses the free static QR from your bank, and the printer is a one-time purchase.
 
-You can run everything in **test mode first** (the defaults). Customers can only pay real money
-after you switch `ESEWA_ENV` / `KHALTI_ENV` to `live` with your own keys.
+You can run everything in **test mode first** (the defaults, with `APP_ENV=dev`). Customers can
+only pay real money after you switch `ESEWA_ENV` / `KHALTI_ENV` to `live` with your own keys.
+
+> **Safety rule:** with `APP_ENV=prod` the bot **hides** eSewa and Khalti while they are still in
+> test mode. Their test wallets and passwords are published on the internet, so a test-mode
+> wallet in production would let anyone "pay" for real food. Until your live keys arrive, a
+> production kitchen offers only Cash on Delivery and Fonepay QR.
 
 ---
 
@@ -16,7 +21,8 @@ after you switch `ESEWA_ENV` / `KHALTI_ENV` to `live` with your own keys.
 |---|---|
 | A public HTTPS address for the bot (`PUBLIC_BASE_URL`, e.g. `https://bot.mykitchen.com.np`) through the Cloudflare Tunnel (see `docs/DEPLOYMENT.md`) | eSewa and Khalti send the customer's browser back to `/pay/...` on this address |
 | `APP_SECRET_KEY` set to a long random string | signs the pay links so nobody can guess other customers' links |
-| Business documents (PAN/VAT certificate, company or firm registration, citizenship of the owner, bank account details) | merchant onboarding with eSewa and Khalti |
+| Business documents: firm or company registration certificate, PAN (or VAT) certificate, citizenship certificate of the owner/director, and a bank account in the business name (a cheque or bank letter showing the account) | merchant onboarding with eSewa, Khalti and the bank (Fonepay). Have clear scans or photos ready; both wallets ask for them during KYC |
+| A website address to give eSewa and Khalti (the `PUBLIC_BASE_URL` domain, or your Facebook page) | both ask for the business website during sign-up |
 
 Generate the secret once and keep it in `.env` (never commit `.env`):
 
@@ -25,8 +31,10 @@ python -c "import secrets; print(secrets.token_urlsafe(32))"
 ```
 
 The payment methods offered to customers, in this order, come from
-`PAYMENT_METHODS=cod,esewa,khalti,fonepay`. A method whose keys are missing is hidden automatically
-(e.g. Khalti without `KHALTI_SECRET_KEY`).
+`PAYMENT_METHODS=cod,esewa,khalti,fonepay`. A method that is not ready is hidden automatically:
+Khalti without `KHALTI_SECRET_KEY`, Fonepay until the QR image file exists, and (in `APP_ENV=prod`)
+eSewa/Khalti while their `*_ENV` is still `test`. The start-up log line `payments=...` shows
+which methods customers will see.
 
 ---
 
@@ -59,9 +67,13 @@ These are eSewa's **public** test values from their developer documentation.
 
 ### 3.2 Going live
 
-1. Apply for an eSewa **merchant account** (eSewa merchant team or the merchant section of the
-   eSewa website). Ask for **ePay v2 (form-based) integration**.
-2. You receive a live **product code** (merchant code) and a **secret key**.
+1. Apply for an eSewa **merchant account** through the merchant section of `esewa.com.np` or an
+   eSewa office/agent, with the documents from section 1. Say you need **online payment
+   integration, ePay v2 (form-based, HMAC signature)** for your own website, not only a QR.
+2. After the agreement (it states the per-transaction commission) eSewa gives you a live
+   **product code** (merchant code) and a **secret key**. Keep the secret key private: anyone
+   with it can forge payment replies (the app still double-checks every payment with eSewa's
+   status API).
 3. Put them in `.env`:
 
    ```env
@@ -85,6 +97,11 @@ If eSewa changes their hosts, override `ESEWA_FORM_URL` / `ESEWA_STATUS_URL` wit
   Only `COMPLETE` with the exact amount counts as paid.
 * If the customer closes the browser before coming back, a background job re-checks open attempts
   every minute for 45 minutes, so the order is still confirmed.
+* If eSewa itself still answers `PENDING` / `AMBIGUOUS` (money may be on the way), the job keeps
+  checking for up to 3 hours. If it is still unclear then, the order shows the red alert
+  **PAYMENT UNCLEAR - check provider app**: look the transaction up in the eSewa merchant portal.
+* If eSewa's server cannot be reached when the customer comes back, nothing is cancelled: the
+  background job decides once eSewa answers.
 
 ---
 
@@ -108,8 +125,9 @@ If eSewa changes their hosts, override `ESEWA_FORM_URL` / `ESEWA_STATUS_URL` wit
 
 ### 4.2 Going live
 
-1. Sign up as a merchant at `https://admin.khalti.com` and complete KYC.
-2. Copy the **live secret key** and set:
+1. Sign up as a merchant at `https://admin.khalti.com` and complete KYC with the documents from
+   section 1 (Khalti verifies them before live keys work).
+2. Copy the **live secret key** (merchant dashboard, keys section; never the *public* key) and set:
 
    ```env
    KHALTI_ENV=live
@@ -117,13 +135,15 @@ If eSewa changes their hosts, override `ESEWA_FORM_URL` / `ESEWA_STATUS_URL` wit
    ```
 
 3. Khalti needs at least **Rs 10** per payment (the minimum order is far above this).
+4. Restart and make one small real payment; check the order turns **PAID Khalti**.
 
 ### 4.3 How it works
 
 The pay link creates a Khalti payment session only when the customer opens it (and reuses it while
 it is valid), then redirects to Khalti. When the customer comes back to `/pay/khalti/return`, the
 app ignores the values in the address and asks Khalti's **lookup API**; only `Completed` with the
-exact amount (in paisa) counts as paid.
+exact amount (in paisa) counts as paid. Khalti sessions that were never paid (`Initiated`)
+expire after 45 minutes; a `Pending` payment is re-checked for up to 3 hours like eSewa.
 
 ---
 
@@ -131,10 +151,15 @@ exact amount (in paisa) counts as paid.
 
 Fonepay has no free merchant API, so staff confirm these payments by hand.
 
-1. Ask your bank for the **Fonepay merchant static QR** of the kitchen account.
-2. Export it as a PNG (a clear, square image, at least 600 x 600 px) and save it as
-   `data/fonepay_qr.png` (or set `FONEPAY_QR_IMAGE` to another path).
-3. Check it is served: open `PUBLIC_BASE_URL/pay/fonepay/qr.png` on your phone.
+1. Ask the bank that holds the kitchen's business account for a **Fonepay merchant QR**
+   (static QR). Most Nepali commercial banks issue it with the documents from section 1; ask the
+   bank about any merchant fee, and ask for access to the **Fonepay merchant app** (or the
+   bank's merchant portal) so staff can see incoming QR payments with their remarks.
+2. Export the QR as a PNG (a clear, square image, at least 600 x 600 px) and save it as
+   `data/fonepay_qr.png` (or set `FONEPAY_QR_IMAGE` to another path). **Fonepay is not offered
+   to customers until this file exists.**
+3. Check it is served: open `PUBLIC_BASE_URL/pay/fonepay/qr.png` on your phone, and pay Rs 1 to
+   it from a banking app to make sure the money lands in the right account.
 
 Customer flow: the bot sends the QR image and asks the customer to write the order number
 (e.g. `CK-261219-007`) in the remarks, then tap **I have paid** (or send a screenshot).
@@ -145,9 +170,15 @@ On WhatsApp this step costs 2 messages (image + buttons).
 1. A yellow **FONEPAY CLAIMED - verify** badge appears on the order in *Awaiting payment*.
 2. Open the Fonepay merchant app / bank statement and find a payment of exactly that amount with
    that order number in the remarks.
+   Customers sometimes forget the remarks: then match by exact amount, time and the customer's
+   name.
 3. Found: press **Confirm payment**. The ticket prints and the customer is told.
 4. Not found after a reasonable wait: press **Payment not found**. The customer is asked to pick
-   another method.
+   another method. If the money shows up later, **Confirm payment** still works on that order
+   while it is in *Awaiting payment*.
+
+The two buttons only work while the order is still waiting for a Fonepay payment; if the
+customer switched to eSewa or Khalti meanwhile, the board says so and changes nothing.
 
 Orders where the customer tapped *I have paid* are never cancelled automatically; staff decide.
 
@@ -159,7 +190,12 @@ Orders where the customer tapped *I have paid* are never cancelled automatically
 |---|---|---|
 | `DOUBLE PAYMENT - refund` | Money arrived twice (two methods) or after the order was cancelled | Refund the extra payment in the eSewa / Khalti merchant portal or by bank transfer, then press **Clear alert** |
 | `AMOUNT MISMATCH - check payment` | The provider reported a different amount than the order total | Check the merchant portal; refund or contact the customer; **Clear alert** |
+| `CANCELLED AFTER PAYMENT - refund` | Staff cancelled an order that was already paid online | Refund it in the provider's merchant portal; **Clear alert** |
+| `PAYMENT UNCLEAR - check provider app` | eSewa/Khalti still said "pending" 3 hours after the attempt | Look the transaction up in the merchant portal; if paid, confirm with the customer or refund; **Clear alert** |
 | `PAID ONLINE - do not collect cash` | A COD order was later paid online | Tell the rider not to collect cash |
+
+Alerts on orders that are already delivered or cancelled appear in the red bar at the top of the
+board; tap one to open the order page, which has the **Clear alert** button.
 
 Unpaid online orders are cancelled automatically after `ORDER_PAYMENT_TIMEOUT_MINUTES`
 (default 60) and the customer is told once.
@@ -180,7 +216,10 @@ Gprinter). 58 mm printers also work: set `PRINTER_COLUMNS=32`.
 2. Print its self-test page (hold FEED while switching on) to see its IP address.
 3. Give it a **fixed IP**: either in the router's DHCP reservation page, or with the vendor's
    network tool. Example: `192.168.1.50`.
-4. Set:
+4. Make sure the kitchen PC can reach it: `ping 192.168.1.50`. The board header shows
+   *Printer: printer 192.168.1.50:9100 not reachable* when it cannot (each print then waits at
+   most about 5 seconds before reporting **Print failed**).
+5. Set:
 
    ```env
    PRINTER_BACKEND=escpos_network
@@ -265,10 +304,13 @@ If a print fails during service, the order card shows a red **Print failed** ban
 
 ## 10. Go-live checklist
 
-- [ ] `APP_SECRET_KEY` set, `PUBLIC_BASE_URL` is the HTTPS tunnel address
+- [ ] `APP_ENV=prod`, `APP_SECRET_KEY` set, `PUBLIC_BASE_URL` is the HTTPS tunnel address
+- [ ] Business documents scanned (registration, PAN/VAT, owner citizenship, bank account)
 - [ ] eSewa live product code + secret key, `ESEWA_ENV=live`, one real test payment
 - [ ] Khalti live secret key, `KHALTI_ENV=live`, one real test payment
-- [ ] `data/fonepay_qr.png` in place and opens at `/pay/fonepay/qr.png`
+- [ ] `data/fonepay_qr.png` in place, opens at `/pay/fonepay/qr.png`, a Rs 1 test payment
+      reached the kitchen account, staff can open the Fonepay merchant app
+- [ ] Start-up log `payments=...` lists exactly the methods you want customers to see
 - [ ] Printer configured, `python -m scripts.test_print` prints
 - [ ] Staff know the Fonepay routine and what the red alerts mean
 - [ ] `KITCHEN_PASSWORD` set and shared only with staff

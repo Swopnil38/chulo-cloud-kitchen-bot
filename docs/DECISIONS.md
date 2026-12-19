@@ -111,3 +111,25 @@ Short records of choices made where the docs were silent or ambiguous. Newest at
   being saved as the order note. Other free text there is still the note (IMPLEMENTATION_PLAN §core).
 - **Command words are not names.** At the name prompt, replies such as *checkout*, *hello*, *yes*, *ok*
   get the invalid-name hint.
+
+## Payments-kitchen QA pass
+
+- **Kitchen pages use referrer policy `same-origin`.** Under `no-referrer` browsers send
+  `Origin: null` on form POSTs, which the CSRF guard rejects; public `/pay` pages keep `no-referrer`.
+- **Board and order pages cannot be framed** (`X-Frame-Options: DENY`, `frame-ancestors 'none'`):
+  a framed board posts with its own Origin, so the Origin check alone does not stop clickjacking.
+- **Tablet breakpoint** (701-1180 px): narrower lanes so all five fit on a 1024 px tablet.
+- **A failed attempt only fails the order while the order still uses that method.** Fonepay reuses
+  its first payments row, so the latest-row guard alone let an abandoned eSewa attempt fail a
+  claimed Fonepay order.
+- **eSewa failure URL**: only `NOT_FOUND` or a definite failure closes the attempt; a timeout or
+  HTTP error leaves it open for reconcile.
+- **Provider-pending payments** (eSewa `PENDING`/`AMBIGUOUS`, Khalti `Pending`) are polled for up to
+  3 hours, then closed with `PAYMENT UNCLEAR - check provider app`. Khalti `Initiated` still expires
+  at 45 minutes.
+- **Fonepay is offered only when `FONEPAY_QR_IMAGE` exists.** Test settings create a placeholder.
+- **No test-mode wallets in prod**: with `APP_ENV=prod`, eSewa/Khalti are hidden unless their
+  `*_ENV=live` (sandbox credentials are public).
+- **Fonepay confirm/reject act only while the order waits for Fonepay**; confirm also works after a
+  reject (to undo a wrong "not found"); a second reject is refused (no repeated message).
+- **Alerts on finished orders** link to the order page, which has Clear alert / Reprint.
