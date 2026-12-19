@@ -64,10 +64,11 @@ class CodOnlyPaymentService:
         return [PaymentMethod.COD]
 
     async def start(self, order: OrderView) -> PaymentStart:
+        from app.core import text
+
         view = await self.orders.confirm_cod(order.id)
-        msg = OutgoingMessage(
-            text=f"Order {view.order_ref} confirmed. Please pay Rs {view.total:,} on delivery."
-        )
+        msg = OutgoingMessage(text=f"{text.order_summary(view)}\n\n"
+                                   f"Please pay {text.money(view.total)} on delivery. Dhanyabad!")
         return PaymentStart(messages=[msg], confirmed_now=True)
 
     async def reconcile(self) -> None:

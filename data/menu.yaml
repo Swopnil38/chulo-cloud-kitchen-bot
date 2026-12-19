@@ -1,12 +1,50 @@
-# Placeholder menu for the skeleton; the full sample menu ships with the core workstream.
+# Sample menu for a Kathmandu cloud kitchen. Prices in whole NPR.
+# Rules (checked at startup and by `python -m scripts.seed --check-menu`):
+#   - at most 9 categories, at most 9 available items per category
+#   - code: A-Z, 0-9 and "-" (2-40 chars), unique; name <= 24 chars; description <= 72 chars
+#   - category id: a-z, 0-9 and "_" (2-20 chars); title <= 20 chars
+#   - set `available: false` to hide an item without deleting it
+#   - aliases help the bot understand typed orders ("2 buff momo", "jhol momo dui plate")
 currency: NPR
 categories:
   - id: momo
     title: Momo
     items:
-      - {code: MOMO-CHK-STEAM, name: Chicken Steam Momo, price: 220, description: "10 pcs with tomato achar", aliases: [chicken momo]}
-      - {code: MOMO-VEG-STEAM, name: Veg Steam Momo, price: 170, veg: true, aliases: [veg momo]}
+      - {code: MOMO-CHK-STEAM, name: Chicken Steam Momo, price: 220, description: "10 pcs with tomato achar", aliases: [chicken momo, kukhura momo, c steam, chicken steam]}
+      - {code: MOMO-BUFF-STEAM, name: Buff Steam Momo, price: 200, description: "10 pcs with tomato achar", aliases: [buff momo, buff steam, rango momo]}
+      - {code: MOMO-VEG-STEAM, name: Veg Steam Momo, price: 170, veg: true, description: "10 pcs, cabbage and paneer", aliases: [veg momo, veg steam]}
+      - {code: MOMO-CHK-FRY, name: Chicken Fried Momo, price: 250, description: "Deep fried, 10 pcs", aliases: [chicken fried momo, fried momo, fry momo]}
+      - {code: MOMO-VEG-FRY, name: Veg Fried Momo, price: 200, veg: true, description: "Deep fried, 10 pcs", aliases: [veg fried momo, veg fry momo]}
+      - {code: MOMO-CHK-JHOL, name: Chicken Jhol Momo, price: 260, description: "In spicy sesame-tomato soup", aliases: [chicken jhol momo, jhol momo, jhol]}
+      - {code: MOMO-BUFF-JHOL, name: Buff Jhol Momo, price: 240, description: "In spicy sesame-tomato soup", aliases: [buff jhol momo, buff jhol]}
+      - {code: MOMO-CHK-C, name: Chicken C-Momo, price: 280, description: "Chilli tossed, hot", aliases: [chicken c momo, c momo, chilli momo]}
+      - {code: MOMO-BUFF-C, name: Buff C-Momo, price: 260, description: "Chilli tossed, hot", aliases: [buff c momo, buff chilli momo]}
+  - id: noodles
+    title: Chowmein & Thukpa
+    items:
+      - {code: CHOW-CHK, name: Chicken Chowmein, price: 200, description: "Stir-fried noodles with veg", aliases: [chicken chowmein, chicken chowmin, chowmein, chowmin]}
+      - {code: CHOW-BUFF, name: Buff Chowmein, price: 190, aliases: [buff chowmein, buff chowmin]}
+      - {code: CHOW-VEG, name: Veg Chowmein, price: 160, veg: true, aliases: [veg chowmein, veg chowmin]}
+      - {code: THUK-CHK, name: Chicken Thukpa, price: 230, description: "Hot noodle soup", aliases: [chicken thukpa, thukpa]}
+      - {code: THUK-VEG, name: Veg Thukpa, price: 190, veg: true, description: "Hot noodle soup", aliases: [veg thukpa]}
+  - id: thakali
+    title: Thakali Khana Set
+    items:
+      - {code: THAK-VEG, name: Veg Thakali Set, price: 350, veg: true, description: "Rice, dal, tarkari, saag, achar, papad", aliases: [veg thakali, veg khana, dal bhat, veg thali]}
+      - {code: THAK-CHK, name: Chicken Thakali Set, price: 480, description: "Full set with chicken curry", aliases: [chicken thakali, chicken khana, chicken thali]}
+      - {code: THAK-MUT, name: Mutton Thakali Set, price: 650, description: "Full set with khasi curry", aliases: [mutton thakali, khasi set, mutton khana]}
+  - id: grill
+    title: Sekuwa & Newari
+    items:
+      - {code: SEK-CHK, name: Chicken Sekuwa, price: 350, description: "Charcoal grilled, with bhuja and achar", aliases: [chicken sekuwa, kukhura sekuwa, sekuwa]}
+      - {code: SEK-MUT, name: Mutton Sekuwa, price: 550, description: "Charcoal grilled khasi", aliases: [mutton sekuwa, khasi sekuwa]}
+      - {code: NEW-CHATAMARI, name: Chicken Chatamari, price: 250, description: "Newari rice crepe with minced chicken and egg", aliases: [chatamari, chicken chatamari, newari pizza]}
+      - {code: NEW-SELROTI, name: Sel Roti (2 pcs), price: 80, veg: true, description: "Sweet rice ring bread", aliases: [sel roti, selroti]}
   - id: drinks
     title: Drinks
     items:
-      - {code: DRK-COKE, name: Coke 500ml, price: 80, aliases: [coke]}
+      - {code: DRK-CHIYA, name: Masala Chiya, price: 50, veg: true, description: "Spiced milk tea", aliases: [masala chiya, chiya, tea, masala tea, milk tea]}
+      - {code: DRK-LASSI, name: Sweet Lassi, price: 120, veg: true, description: "Chilled yoghurt drink", aliases: [lassi, sweet lassi]}
+      - {code: DRK-COKE, name: Coke 500ml, price: 80, veg: true, aliases: [coke, coca cola, cola]}
+      - {code: DRK-FANTA, name: Fanta 500ml, price: 80, veg: true, aliases: [fanta]}
+      - {code: DRK-WATER, name: Mineral Water 1L, price: 40, veg: true, aliases: [water, pani, mineral water]}

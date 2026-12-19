@@ -33,6 +33,9 @@ include = ["app*"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "--import-mode=importlib"
+filterwarnings = ["ignore:Using .httpx. with .starlette.testclient."]
 
 [tool.ruff]
 line-length = 100

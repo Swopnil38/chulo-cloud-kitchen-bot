@@ -77,6 +77,7 @@ def build_container(settings: Settings | None = None, *,
         payments = payments_factory(orders)
     else:
         payments = build_payment_service(settings, http, orders, session_factory)
+    orders.methods_provider = payments.available_methods
     nlu = nlu or build_nlu(settings, http, menu, faq_text)
     engine = ConversationEngine(settings=settings, session_factory=session_factory, menu=menu,
                                 nlu=nlu, payments=payments, orders=orders, budget=budget)
