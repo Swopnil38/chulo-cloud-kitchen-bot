@@ -233,7 +233,8 @@ def check_llm(settings, http: httpx.Client | None, offline: bool) -> Check:
 def check_payments(settings) -> list[Check]:
     methods = [m.value for m in settings.enabled_payment_methods()]
     rows = [Check("Payment methods", PASS if methods else FAIL,
-                  ", ".join(methods) or "none enabled", "" if methods else "Set PAYMENT_METHODS")]
+                  f"{', '.join(methods)} (a method with a WARN below may be hidden)"
+                  if methods else "none enabled", "" if methods else "Set PAYMENT_METHODS")]
     prod = settings.app_env == "prod"
     if "esewa" in methods:
         if settings.esewa_env == "test":
