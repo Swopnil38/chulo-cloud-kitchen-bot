@@ -172,7 +172,7 @@ def test_main_offline_exit_codes(tmp_path, monkeypatch):
         monkeypatch.delenv(key, raising=False)
     buf = io.StringIO()
     assert doctor.main(["--offline", "--env", _write_env(tmp_path)], out=buf) == 0
-    assert "Kitchen bot doctor" in buf.getvalue()
+    assert "Chulo doctor" in buf.getvalue()
     buf = io.StringIO()
     env = _write_env(tmp_path, "WHATSAPP_ENABLED=true\n")
     assert doctor.main(["--offline", "--env", env], out=buf) == 1

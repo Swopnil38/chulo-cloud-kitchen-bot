@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Start the kitchen bot (macOS / Linux). Usage: scripts/run.sh [--host 0.0.0.0] [--port 8000]
+# Start Chulo (macOS / Linux). Usage: scripts/run.sh [--host 0.0.0.0] [--port 8000]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 VENV="${VENV:-.venv}"

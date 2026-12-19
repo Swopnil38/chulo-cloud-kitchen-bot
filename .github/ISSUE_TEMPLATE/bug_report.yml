@@ -1,0 +1,73 @@
+name: Bug report
+description: Something in Chulo does not work as documented.
+title: "bug: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please **do not** post security problems here; use
+        [private vulnerability reporting](https://github.com/Swopnil38/chulo-cloud-kitchen-bot/security/advisories/new) instead.
+        Never paste tokens, merchant keys, `.env` contents or real customer phone numbers and addresses.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+      placeholder: "A customer paid with Khalti but the order stayed in Awaiting payment..."
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The smallest set of steps. `make chat` or `scripts.simulate_webhook` reproductions are great.
+      placeholder: |
+        1. make dev
+        2. python -m scripts.simulate_webhook --channel whatsapp --user 9779800000001 --text hi
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      multiple: true
+      options:
+        - Messenger
+        - Instagram
+        - WhatsApp
+        - Conversation / menu / cart
+        - AI model / typed orders
+        - Payments (COD, eSewa, Khalti, Fonepay)
+        - Kitchen board
+        - Printing
+        - Excel
+        - Setup / doctor / auto-start / Docker
+        - Documentation
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Chulo version or commit
+      placeholder: "0.2.0 or a commit hash"
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Operating system, Python version, APP_ENV, LLM_PROVIDER / LLM_MODEL, PRINTER_BACKEND.
+      placeholder: "macOS 15, Python 3.13, APP_ENV=prod, ollama qwen2.5:1.5b, escpos_network"
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `make doctor`
+      render: text
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant log lines
+      description: From `data/logs/app.log`. Remove anything personal first.
+      render: text

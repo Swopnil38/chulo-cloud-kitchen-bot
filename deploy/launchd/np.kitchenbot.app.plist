@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
-  Kitchen bot web app as a macOS LaunchAgent (starts at login, restarts if it stops).
+  Chulo web app as a macOS LaunchAgent (starts at login, restarts if it stops).
   Do not edit by hand: `make autostart-install` fills in the placeholder values and copies
   the result to ~/Library/LaunchAgents/. See docs/DEPLOYMENT.md.
 -->

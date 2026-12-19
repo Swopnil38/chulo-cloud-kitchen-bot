@@ -111,7 +111,7 @@ Press **Clear alert** only after the problem is handled. The full owner details 
 
 Every confirmed order is added to a monthly Excel file on the computer:
 
-* Folder: `data/orders/` inside the bot folder (on the kitchen Mac: `~/kitchen-bot/data/orders/`).
+* Folder: `data/orders/` inside the bot folder (on the kitchen Mac: `~/chulo/data/orders/`).
 * Live file: `orders-YYYY-MM.xlsx`, e.g. `orders-2026-12.xlsx`, with sheets **Orders** and **Items**.
 
 **Never open the live file while the bot is running.** Excel locks it and new orders cannot be added

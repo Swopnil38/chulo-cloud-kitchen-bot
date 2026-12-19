@@ -1,4 +1,4 @@
-# Cloudflare named tunnel for the kitchen bot.
+# Cloudflare named tunnel for Chulo.
 #
 # 1. cp deploy/cloudflared/config.example.yml deploy/cloudflared/config.yml
 # 2. Replace <TUNNEL_ID>, the credentials path and bot.example.com.np (docs/DEPLOYMENT.md).
