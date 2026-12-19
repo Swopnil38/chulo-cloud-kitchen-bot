@@ -117,8 +117,10 @@ class PageMessagingAdapter(ChannelAdapter):
         return [{"content_type": "text", "title": truncate(o.title, QUICK_REPLY_TITLE),
                  "payload": o.id} for o in msg.options[:MAX_QUICK_REPLIES]]
 
+    image_key = "attachment"
+
     def _image_body(self, user_id: str, path: str) -> dict[str, Any]:
-        return self._wrap(user_id, {"attachment": {
+        return self._wrap(user_id, {self.image_key: {
             "type": "image", "payload": {"url": self.public_url(path)}}})
 
     def _url_bodies(self, user_id: str, text: str, msg: OutgoingMessage) -> list[dict[str, Any]]:
@@ -126,8 +128,10 @@ class PageMessagingAdapter(ChannelAdapter):
 
     def render(self, user_id: str, msg: OutgoingMessage) -> list[dict[str, Any]]:
         bodies: list[dict[str, Any]] = []
+        image_body: dict[str, Any] | None = None
         if msg.image_path:
-            bodies.append(self._image_body(user_id, msg.image_path))
+            image_body = self._image_body(user_id, msg.image_path)
+            bodies.append(image_body)
         with_numbered = any(o.description for o in msg.options)
         text = compose_text(msg, with_numbered=with_numbered)
         if msg.url_button:
@@ -135,10 +139,9 @@ class PageMessagingAdapter(ChannelAdapter):
         elif text or msg.options:
             bodies.append(self._wrap(user_id, {"text": self._limit(text or NO_TEXT_PROMPT)}))
         if msg.options and bodies:
-            last = bodies[-1]["message"]
-            if "attachment" in last and last["attachment"].get("type") == "image":
+            if bodies[-1] is image_body:
                 bodies.append(self._wrap(user_id, {"text": NO_TEXT_PROMPT}))
-                last = bodies[-1]["message"]
+            last = bodies[-1]["message"]
             last["quick_replies"] = self._quick_replies(msg)
         return bodies
 

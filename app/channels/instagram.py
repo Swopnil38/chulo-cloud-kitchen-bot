@@ -25,6 +25,12 @@ class InstagramAdapter(PageMessagingAdapter):
         host = GRAPH_IG if self.settings.instagram_api_mode == "instagram_login" else GRAPH_FB
         return f"{host}/{self.graph_version}/me/messages"
 
+    @property
+    def image_key(self) -> str:  # type: ignore[override]
+        # Instagram API with Instagram Login documents `message.attachments` (one object)
+        return "attachments" if self.settings.instagram_api_mode == "instagram_login" \
+            else "attachment"
+
     def auth_headers(self) -> dict[str, str]:
         return {"Authorization": f"Bearer {self.settings.instagram_access_token}"}
 

@@ -251,6 +251,26 @@ def test_ig_url_appended_and_kept(ig):
     assert body["message"]["quick_replies"][0]["payload"] == "PAY:change"
 
 
+def test_ig_image_key_by_mode(meta_settings, http):
+    # Instagram Login docs: message.attachments (object); Messenger Platform: message.attachment
+    msg = OutgoingMessage(text="Scan", image_path="/pay/fonepay/qr.png")
+    image = {"type": "image", "payload": {"url": "https://bot.example.com/pay/fonepay/qr.png"}}
+    ig_login = InstagramAdapter(meta_settings, http)
+    assert ig_login.render("I1", msg)[0]["message"] == {"attachments": image}
+    fb_login = InstagramAdapter(meta_settings.model_copy(
+        update={"instagram_api_mode": "facebook_login"}), http)
+    assert fb_login.render("I1", msg)[0]["message"] == {"attachment": image}
+
+
+def test_ig_image_options_follow_on_text(meta_settings, http):
+    msg = OutgoingMessage(text="Scan", image_path="/pay/fonepay/qr.png",
+                          options=[Option("PAID:fonepay", "I have paid")])
+    image, text = InstagramAdapter(meta_settings, http).render("I1", msg)
+    assert "attachments" in image["message"]
+    assert text["message"]["text"] == "Scan"
+    assert text["message"]["quick_replies"][0]["payload"] == "PAID:fonepay"
+
+
 def test_ig_endpoints_by_mode(meta_settings, http):
     ig_login = InstagramAdapter(meta_settings, http)
     assert ig_login.endpoint() == "https://graph.instagram.com/v26.0/me/messages"
