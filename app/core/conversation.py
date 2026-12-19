@@ -257,7 +257,10 @@ class ConversationEngine:
                 sess.state = ConvState.IDLE.value
             sess.context_json = json.dumps(ctx)
             sess.last_options_json = "[]"
-            sess.updated_at = self.clock()
+            now = self.clock()
+            sess.updated_at = now
+            # the customer did write to us: open the 24 h window so the apology can be sent
+            repo.touch_inbound(db, msg.channel, msg.user_id, now)
 
     # ================================================================== dispatch
 

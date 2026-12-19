@@ -25,6 +25,7 @@ from app.contracts import (
 from app.core.conversation import check_messages
 from app.core.menu import Menu
 from app.core.stubs import StaticNLU
+from app.db import repo
 from tests.conftest import MENU_FILE
 
 from .conftest import Chat
@@ -677,6 +678,34 @@ async def test_engine_exception_gives_generic_error_and_keeps_cart(chat: Chat, c
     assert replies[0].text.startswith("Sorry, something went wrong")
     assert chat.state is ConvState.IDLE
     assert chat.cart.qty_of("MOMO-CHK-STEAM") == 2
+
+
+async def test_engine_exception_on_first_message_opens_reply_window(chat: Chat, container,
+                                                                     clock,
+                                                                     monkeypatch) -> None:
+    """A brand-new customer whose first message crashes must still get the apology."""
+    async def boom(w):
+        raise RuntimeError("bug")
+
+    monkeypatch.setattr(container.engine, "_process", boom)
+    replies = await chat.text("hi")
+    assert replies[0].text.startswith("Sorry, something went wrong")
+    with container.session_factory() as db:
+        assert repo.within_window(db, chat.channel, chat.user_id, clock())
+
+
+async def test_engine_exception_refreshes_stale_reply_window(chat: Chat, container, clock,
+                                                             monkeypatch) -> None:
+    await chat.text("hi")
+    clock.advance(hours=30)
+
+    async def boom(w):
+        raise RuntimeError("bug")
+
+    monkeypatch.setattr(container.engine, "_process", boom)
+    await chat.text("hello again")
+    with container.session_factory() as db:
+        assert repo.within_window(db, chat.channel, chat.user_id, clock())
 
 
 async def test_nlu_exception_falls_back(core) -> None:
