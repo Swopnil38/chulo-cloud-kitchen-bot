@@ -123,7 +123,8 @@ Each workstream runs `pytest` green and `ruff check .` clean on its branch befor
 │   ├── META_SETUP.md                 meta-channels  (owner's checklist for Meta apps, tokens, app review)
 │   ├── PAYMENTS_PRINTING_SETUP.md    payments-kitchen (eSewa/Khalti merchant onboarding, Fonepay QR, printer setup)
 │   ├── DEPLOYMENT.md                 deploy  (install, Ollama, tunnel, autostart, backups, updates)
-│   └── KITCHEN_GUIDE.md              deploy  (staff manual for kitchen screen)
+│   ├── OWNER_CHECKLIST.md            deploy  (one-page owner to-do list)
+│   └── USER_GUIDE.md                 deploy  (staff manual for kitchen screen)
 └── tests/
     ├── conftest.py                   core (phase 0) – root: settings/tmp-dir fixtures + `make_container(**overrides)`
     ├── core/        core              (own conftest.py)
@@ -1284,7 +1285,7 @@ class ExcelLog:
     def export_month(self, year: int, month: int, orders: Iterable[OrderView]) -> Path: ...
 ```
 
-Every string cell goes through `safe_cell` (formula injection). Before writing, `is_locked(path)` → raise `ExcelLocked` (the order keeps `excel_written=False` and is retried by the periodic task). Atomic write: save to `*.tmp.xlsx` then `os.replace` (`PermissionError` on Windows if open → `ExcelLocked`). Staff open only `orders-YYYY-MM-export.xlsx` (KITCHEN_GUIDE.md says so).
+Every string cell goes through `safe_cell` (formula injection). Before writing, `is_locked(path)` → raise `ExcelLocked` (the order keeps `excel_written=False` and is retried by the periodic task). Atomic write: save to `*.tmp.xlsx` then `os.replace` (`PermissionError` on Windows if open → `ExcelLocked`). Staff open only `orders-YYYY-MM-export.xlsx` (USER_GUIDE.md says so).
 
 #### `app/kitchen/sink.py`
 
@@ -1331,7 +1332,7 @@ eSewa merchant onboarding (documents, get live `product_code` + secret key), Kha
 
 ### 4.4 `feature/deploy` (Deploy)
 
-**Owns**: `README.md`, `Makefile` (after phase 0), `Dockerfile`, `.dockerignore`, `deploy/*`, `scripts/run.sh`, `scripts/run.ps1`, `scripts/doctor.py`, `scripts/purge_old.py`, `docs/DEPLOYMENT.md`, `docs/KITCHEN_GUIDE.md`, `tests/deploy/` (doctor & purge tests).
+**Owns**: `README.md`, `Makefile` (after phase 0), `Dockerfile`, `.dockerignore`, `deploy/*`, `scripts/run.sh`, `scripts/run.ps1`, `scripts/doctor.py`, `scripts/purge_old.py`, `docs/DEPLOYMENT.md`, `docs/USER_GUIDE.md`, `docs/OWNER_CHECKLIST.md`, `tests/deploy/` (doctor & purge tests).
 
 * **Run scripts**: create/activate `.venv`, `pip install -e .`, `python -m uvicorn app.main:app --host $APP_HOST --port $APP_PORT --workers 1` (always one worker; no `--reload` in prod), logs to `data/logs/`.
 * **Cloudflare Tunnel**: `deploy/cloudflared/config.example.yml`:
@@ -1355,7 +1356,7 @@ eSewa merchant onboarding (documents, get live `product_code` + secret key), Kha
 * **`scripts/purge_old.py`**: `--days 180` anonymises customer PII and order address/phone older than N days (keeps totals for accounting).
 * **Dockerfile** (optional path): `python:3.13-slim`, non-root, `data/` as volume; note that USB printing and `lp` need host access, so Docker is for Linux servers with network printers.
 * **README.md**: what it is, features, architecture link, quick start (clone → `.env` → `make install seed chat` → `make dev`), going live checklist linking META_SETUP / PAYMENTS_PRINTING_SETUP / DEPLOYMENT, costs table, branching link, project layout, troubleshooting. No mentions of development tooling vendors.
-* **`docs/KITCHEN_GUIDE.md`**: staff guide with screen walkthrough, "never open the live `orders-YYYY-MM.xlsx`, use **Export** and open the `-export` copy", red alerts (`DOUBLE PAYMENT - refund` → refund via the provider app, then **Clear alert**; print error → **Reprint**), the kitchen password (where it is set / printed in the log if generated), Fonepay verification steps, reprint, what to do if the internet/printer/PC fails (bot offline → customers get no reply; post the kitchen phone number in page bios).
+* **`docs/USER_GUIDE.md`** (planned as KITCHEN_GUIDE.md): staff guide with screen walkthrough, "never open the live `orders-YYYY-MM.xlsx`, use **Export** and open the `-export` copy", red alerts (`DOUBLE PAYMENT - refund` → refund via the provider app, then **Clear alert**; print error → **Reprint**), the kitchen password (where it is set / printed in the log if generated), Fonepay verification steps, reprint, what to do if the internet/printer/PC fails (bot offline → customers get no reply; post the kitchen phone number in page bios).
 
 ---
 

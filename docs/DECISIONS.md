@@ -185,3 +185,28 @@ Short records of choices made where the docs were silent or ambiguous. Newest at
 - **Fonepay confirm/reject act only while the order waits for Fonepay**; confirm also works after a
   reject (to undo a wrong "not found"); a second reject is refused (no repeated message).
 - **Alerts on finished orders** link to the order page, which has Clear alert / Reprint.
+
+## Deploy workstream
+
+- **One start command everywhere**: `python -m scripts.serve` reads `APP_HOST`/`APP_PORT` from `.env`,
+  changes to the project folder (relative `data/...` paths) and always runs **one** uvicorn worker.
+  `make run`, `scripts/run.sh`, `scripts/run.ps1`, launchd, systemd, Task Scheduler and Docker all use it.
+- **Setup fills only blank secrets** (`APP_SECRET_KEY`, `META_VERIFY_TOKEN`, `KITCHEN_PASSWORD`) in `.env`
+  with random values and never changes a typed value.
+- **Demo data only in a new database.** Setup seeds 12 demo orders when no database exists;
+  `make reset-db` (backup first, live Excel/ticket files moved into the backup) empties it before going
+  live, and the doctor reports demo customers as WARN in dev and FAIL in prod.
+- **Doctor severities**: Ollama down or model not pulled is WARN (keyword fallback keeps working);
+  an enabled channel with a missing token, an unusable database/Excel folder or an invalid menu is FAIL;
+  a non-https `PUBLIC_BASE_URL` is WARN in dev and FAIL in prod.
+- **systemd units have no `EnvironmentFile`**: the app reads `.env` itself, and systemd's parser treats
+  quotes and backslashes differently from python-dotenv.
+- **Windows tasks wrap the command in a restart loop** (`deploy/windows/keep-running.ps1`): Task
+  Scheduler's restart-on-failure does not restart a program that simply exits.
+- **Daily backup** is a third LaunchAgent on macOS (23:50); Linux uses a documented cron line.
+- **Staff guide is `docs/USER_GUIDE.md`** (the plan called it `KITCHEN_GUIDE.md`); `docs/OWNER_CHECKLIST.md`
+  added as the owner's single entry point.
+- **Messenger/Instagram strip `*bold*` markers** (`strip_bold` in `app/channels/base.py`): only pairs that
+  hug non-space text on one line are removed, so `2 * 3` and lone asterisks survive. WhatsApp keeps them.
+- **Docs check**: `scripts/check_docs.py` verifies relative links and `#anchors` (GitHub slug rules) and
+  that README links to every Markdown file; it runs in CI and in the test suite.
