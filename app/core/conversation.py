@@ -369,11 +369,14 @@ class ConversationEngine:
         if s is ConvState.IDLE and norm in GREETING_WORDS:
             return [self._greeting_msg(w)]
         if s is ConvState.CHOOSE_QTY:
-            qty = 0 if norm == "0" else parse_quantity(body)
+            raw = body.strip()
+            qty = 0 if raw == "0" else parse_quantity(body)
             if qty is not None:
                 return self._apply_qty(w, qty)
-            if norm.isdigit():
-                return self._apply_qty(w, int(norm))
+            if raw.isdigit():
+                return self._apply_qty(w, int(raw))
+            if norm.isdigit():  # "-3", "+3", "#3": never guess a quantity
+                return self._apply_qty(w, None)
             return None
         if s is ConvState.CART_REVIEW and norm in CHECKOUT_WORDS:
             return await self._checkout(w)

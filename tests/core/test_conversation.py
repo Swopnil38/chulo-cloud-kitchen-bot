@@ -709,3 +709,23 @@ def test_check_messages_detects_violations() -> None:
     assert any("title" in p for p in problems)
     assert any("description" in p for p in problems)
     assert check_messages([OutgoingMessage(text="x", options=[Option("ä", "a")])])
+
+
+# ======================================================================== QA regressions
+
+@pytest.mark.parametrize("typed", ["-3", "+3", "3-", "#3"])
+async def test_signed_or_decorated_numbers_are_not_quantities(chat: Chat, typed: str) -> None:
+    await chat.tap("ITEM:MOMO-CHK-STEAM")
+    await chat.text(typed)
+    assert chat.state is ConvState.CHOOSE_QTY
+    assert chat.cart.is_empty()
+    assert "from 1 to 20" in chat.text_out
+
+
+async def test_negative_number_in_edit_mode_does_not_change_line(chat: Chat) -> None:
+    await _fill_cart(chat, qty=5)
+    await chat.tap("CART:edit")
+    await chat.tap("LINE:MOMO-CHK-STEAM")
+    await chat.text("-1")
+    assert chat.state is ConvState.CHOOSE_QTY
+    assert chat.cart.qty_of("MOMO-CHK-STEAM") == 5
