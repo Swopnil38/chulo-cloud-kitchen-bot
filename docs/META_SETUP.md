@@ -355,7 +355,8 @@ Until Advanced Access is approved, Messenger and Instagram only reply to people 
 * **Privacy policy** page that says: what you collect (name, phone, address, order details, chat
   messages), why (to deliver orders), how long you keep it, that you do not sell it, and how a customer
   can ask for deletion (e.g. "message *staff* or call 98XXXXXXXX and we delete your data within 7 days").
-  The same page can serve as the **data deletion instructions URL**.
+  The same page can serve as the **data deletion instructions URL**. A ready-made one is in
+  [`PRIVACY.md`](../PRIVACY.md); its GitHub page URL works as the privacy policy URL.
 * App icon, category and contact email filled in (§2 step 3).
 
 ### 8.3 Submit

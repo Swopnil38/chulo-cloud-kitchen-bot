@@ -224,6 +224,7 @@ webhooks. CI runs lint, tests, the docs check and the doctor on Python 3.11 and 
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Contributors | Dev setup, tests, commits, adding a payment provider or channel |
 | [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | Everyone | Community standards |
 | [SECURITY.md](SECURITY.md) | Everyone | Supported versions, reporting a vulnerability |
+| [PRIVACY.md](PRIVACY.md) | Customers, Meta | Privacy policy and data-deletion instructions (use its GitHub URL in the Meta app) |
 | [CHANGELOG.md](CHANGELOG.md) | Everyone | Release notes |
 
 ## Roadmap
