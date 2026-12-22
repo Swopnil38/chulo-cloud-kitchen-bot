@@ -29,6 +29,7 @@ def web_settings(settings: Settings) -> Settings:
     return settings.model_copy(update={"whatsapp_enabled": True,
                                        "whatsapp_provider": "web_bridge",
                                        "bridge_token": TOKEN,
+                                       "whatsapp_web_polls": False,
                                        "bridge_url": "http://127.0.0.1:3001/"})
 
 
@@ -255,3 +256,138 @@ def test_inbound_rate_limiter() -> None:
     assert lim.allow("b", 2)
     assert lim.allow("a", 61)
     assert InboundRateLimiter(0).allow("a")
+
+
+# ---------------------------------------------------------------- polls (WHATSAPP_WEB_POLLS)
+
+@pytest.fixture
+def poll_settings(web_settings: Settings) -> Settings:
+    return web_settings.model_copy(update={"whatsapp_web_polls": True})
+
+
+def test_polls_are_on_by_default() -> None:
+    assert Settings(_env_file=None).whatsapp_web_polls is True
+
+
+def test_choices_become_a_poll_after_the_text(poll_settings: Settings) -> None:
+    msg = OutgoingMessage(text="Namaste 🙏\n\nWhat would you like today? Pick an option.",
+                          style="buttons",
+                          options=[Option("MENU", "View menu"), Option("HANDOFF", "Talk to staff")])
+    text, poll = adapter_for(poll_settings).render("9779800000001", msg)
+    assert text == {"type": "text", "to": "9779800000001", "text": "Namaste 🙏"}
+    assert poll == {"type": "poll", "to": "9779800000001", "selectableCount": 1,
+                    "name": "What would you like today? Pick an option.",
+                    "options": [{"name": "1. View menu", "id": "MENU"},
+                                {"name": "2. Talk to staff", "id": "HANDOFF"}]}
+
+
+def test_question_only_message_is_just_a_poll_with_the_header(poll_settings: Settings) -> None:
+    msg = OutgoingMessage(text="Choose an item:", header="Momo", style="list",
+                          options=[Option("ITEM:A", "Chicken Momo", "🔴 Rs 220 · *steamed*"),
+                                   Option("NAV:back", "Back", "Back to categories")])
+    [poll] = adapter_for(poll_settings).render("u", msg)
+    assert poll["name"] == "Momo · Choose an item:"
+    assert [o["name"] for o in poll["options"]] == ["1. Chicken Momo · 🔴 Rs 220 · steamed",
+                                                    "0. Back"]
+    assert poll["options"][1]["id"] == "NAV:back"
+
+
+def test_statement_text_keeps_the_generic_question(poll_settings: Settings) -> None:
+    msg = OutgoingMessage(text="*Your cart*\n2 x Momo\n\nTotal Rs 540", footer="Prices in NPR",
+                          url_button=UrlButton("Pay with eSewa", "https://pay.example/x"),
+                          options=[Option("CART:checkout", "Checkout"),
+                                   Option("CART:edit", "Edit")])
+    text, poll = adapter_for(poll_settings).render("u", msg)
+    assert text["text"] == ("*Your cart*\n2 x Momo\n\nTotal Rs 540\n\n"
+                            "Pay with eSewa: https://pay.example/x\n\n_Prices in NPR_")
+    assert poll["name"] == "Tap your choice:"
+
+
+def test_quantity_poll_keeps_bare_numbers(poll_settings: Settings) -> None:
+    msg = OutgoingMessage(text="How many Chicken Momo?", options=[
+        Option("QTY:1", "1"), Option("QTY:2", "2"), Option("QTY:0", "Remove")])
+    [poll] = adapter_for(poll_settings).render("u", msg)
+    assert [(o["name"], o["id"]) for o in poll["options"]] == [
+        ("1", "QTY:1"), ("2", "QTY:2"), ("Remove", "QTY:0")]
+
+
+def test_duplicate_and_long_option_names_stay_valid(poll_settings: Settings) -> None:
+    msg = OutgoingMessage(text="Pick:", options=[Option("QTY:1", "x" * 150),
+                                                 Option("QTY:2", "x" * 150)])
+    [poll] = adapter_for(poll_settings).render("u", msg)
+    names = [o["name"] for o in poll["options"]]
+    assert len(set(names)) == 2 and all(len(n) <= 100 for n in names)
+
+
+def test_one_option_or_polls_off_stay_numbered(poll_settings: Settings, web_settings) -> None:
+    one = OutgoingMessage(text="Phone?", options=[Option("PHONE:use_wa", "Use this number")])
+    [body] = adapter_for(poll_settings).render("u", one)
+    assert body["type"] == "text" and "1. Use this number" in body["text"]
+    two = OutgoingMessage(text="Pick:", options=[Option("A", "A"), Option("B", "B")])
+    [body] = adapter_for(web_settings).render("u", two)
+    assert body["type"] == "text" and "1. A\n2. B" in body["text"]
+
+
+def test_more_than_twelve_options_stay_numbered(poll_settings: Settings) -> None:
+    many = OutgoingMessage(text="Pick:", options=[Option(f"X:{i}", f"O{i}") for i in range(13)])
+    [body] = adapter_for(poll_settings).render("u", many)
+    assert body["type"] == "text"
+
+
+def test_image_then_poll_with_the_text_as_caption(poll_settings: Settings) -> None:
+    msg = OutgoingMessage(text="Scan the QR and pay Rs 540.", image_path="/pay/fonepay/qr.png",
+                          options=[Option("PAID:fonepay", "I have paid"),
+                                   Option("PAY:change", "Other method")])
+    image, poll = adapter_for(poll_settings).render("u", msg)
+    assert image == {"type": "image", "to": "u", "url": "/pay/fonepay/qr.png",
+                     "caption": "Scan the QR and pay Rs 540."}
+    assert poll["type"] == "poll" and poll["name"] == "Tap your choice:"
+
+
+async def test_poll_goes_to_send_poll(poll_settings: Settings) -> None:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json={"ok": True, "id": "P1"})
+
+    res = await adapter_for(poll_settings, handler).send(
+        "u", OutgoingMessage(text="Pick one?", options=[Option("A", "A"), Option("B", "B")]))
+    assert res.ok and [r.url.path for r in seen] == ["/send-poll"]
+
+
+async def test_old_bridge_without_polls_falls_back_to_numbers(poll_settings, monkeypatch) -> None:
+    monkeypatch.setattr(WhatsAppWebAdapter, "retry_delay", 0.0)
+    seen: list[tuple[str, dict]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append((request.url.path, json.loads(request.content)))
+        if request.url.path == "/send-poll":
+            return httpx.Response(404, json={"ok": False, "error": "not found"})
+        return httpx.Response(200, json={"ok": True})
+
+    res = await adapter_for(poll_settings, handler).send(
+        "u", OutgoingMessage(text="Hello\n\nPick one?", options=[Option("A", "A"),
+                                                                 Option("B", "B")]))
+    assert res.ok
+    assert [p for p, _ in seen] == ["/send", "/send-poll", "/send"]
+    assert seen[-1][1]["text"].startswith("Pick one?\n\n1. A\n2. B")
+
+
+def test_parse_poll_vote_uses_the_option_id(web_settings: Settings) -> None:
+    [m] = adapter_for(web_settings).parse(inbound(
+        message_id="poll.V1", type="poll_vote", text="2", payload="CAT:momo", option="2. Momo"))
+    assert m.kind == "payload" and m.payload == "CAT:momo" and m.text == "2. Momo"
+    assert m.message_id == "waweb.poll.V1" and m.user_id == "9779800000001"
+
+
+def test_parse_poll_vote_without_id_is_the_typed_number(web_settings: Settings) -> None:
+    [m] = adapter_for(web_settings).parse(inbound(type="poll_vote", text="3", payload=None))
+    assert m.kind == "text" and m.text == "3"
+
+
+@pytest.mark.parametrize("payload", ["bad payload", "x" * 70, "CAT:é"])
+def test_parse_poll_vote_rejects_odd_payloads(web_settings: Settings, payload) -> None:
+    [m] = adapter_for(web_settings).parse(inbound(type="poll_vote", text="1", payload=payload))
+    assert m.kind == "text" and m.text == "1"
+    assert adapter_for(web_settings).parse(inbound(type="poll_vote", text="", payload="")) == []

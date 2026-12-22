@@ -45,6 +45,8 @@ reply_hint_back: "_Reply with a number, or 0 to go back_"
 qty_hint: "_Reply with a number ({choices})_"
 qty_hint_remove: "_Reply with a number ({choices}), or 0 to remove_"
 or_word: "or"
+# question of a tap-to-choose poll when the message has no short last line to use
+poll_question: "Tap your choice:"
 
 # ---------- menu ----------
 menu_header: "Our menu"

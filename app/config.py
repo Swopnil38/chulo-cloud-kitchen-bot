@@ -91,6 +91,9 @@ class Settings(BaseSettings):
     bridge_token: str = ""
     bridge_port: int = 3001
     bridge_max_inbound_per_minute: int = 12
+    # web bridge: send a choice of 2-12 options as a WhatsApp poll the customer taps (typed
+    # numbers keep working); false = numbered text menus only
+    whatsapp_web_polls: bool = True
 
     notify_statuses_messenger: str = "confirmed,ready,out_for_delivery"
     notify_statuses_instagram: str = "confirmed,ready,out_for_delivery"

@@ -33,7 +33,7 @@ SPEC: dict[str, tuple[str, ...]] = {
     "generic_error": (), "closed_now": ("hours",),
     # numbered menus
     "reply_hint": (), "reply_hint_back": (), "qty_hint": ("choices",),
-    "qty_hint_remove": ("choices",), "or_word": (),
+    "qty_hint_remove": ("choices",), "or_word": (), "poll_question": (),
     # menu
     "menu_header": (), "menu_text": (), "menu_list_button": (),
     "category_row": ("count", "price"), "items_text": (), "items_list_button": (),
