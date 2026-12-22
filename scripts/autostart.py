@@ -1,11 +1,13 @@
 """Install the bot (and the Cloudflare tunnel) as services that start automatically.
 
     python -m scripts.autostart install   [--no-tunnel] [--tunnel-config PATH]
+                                          [--bridge | --no-bridge]
     python -m scripts.autostart uninstall
     python -m scripts.autostart render --target macos|linux --out deploy/out
 
 macOS: LaunchAgents in ~/Library/LaunchAgents (start at login, restart when stopped) and a
 daily 23:50 backup.
+With WHATSAPP_PROVIDER=web_bridge in .env the WhatsApp web bridge (Node.js) is added too.
 Linux: systemd units (install needs sudo; prints the commands when not root).
 Windows: use deploy/windows/install-tasks.ps1 instead.
 """
@@ -27,8 +29,10 @@ from xml.sax.saxutils import escape
 ROOT = Path(__file__).resolve().parent.parent
 DEPLOY = ROOT / "deploy"
 LAUNCHD_FILES = {"app": "np.kitchenbot.app.plist", "tunnel": "np.kitchenbot.tunnel.plist",
-                 "backup": "np.kitchenbot.backup.plist"}
-SYSTEMD_FILES = {"app": "kitchen-bot.service", "tunnel": "kitchen-bot-tunnel.service"}
+                 "backup": "np.kitchenbot.backup.plist",
+                 "bridge": "np.kitchenbot.whatsapp-bridge.plist"}
+SYSTEMD_FILES = {"app": "kitchen-bot.service", "tunnel": "kitchen-bot-tunnel.service",
+                 "bridge": "kitchen-bot-whatsapp-bridge.service"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,11 +43,13 @@ class Values:
     tunnel_config: str
     user: str
     log_dir: Path
+    node: str = "/usr/local/bin/node"
 
     def mapping(self) -> dict[str, str]:
         return {
             "REPO": str(self.repo), "PYTHON": self.python, "CLOUDFLARED": self.cloudflared,
             "TUNNEL_CONFIG": self.tunnel_config, "USER": self.user, "LOG_DIR": str(self.log_dir),
+            "NODE": self.node,
         }
 
 
@@ -55,7 +61,19 @@ def default_values(repo: Path = ROOT, *, tunnel_config: str | None = None) -> Va
         repo=repo, python=python, cloudflared=cloudflared,
         tunnel_config=tunnel_config or str(repo / "deploy" / "cloudflared" / "config.yml"),
         user=getpass.getuser(), log_dir=repo / "data" / "logs",
+        node=shutil.which("node") or "/usr/local/bin/node",
     )
+
+
+def bridge_wanted(env_file: Path = ROOT / ".env") -> bool:
+    """True when .env selects the WhatsApp web bridge (WHATSAPP_PROVIDER=web_bridge)."""
+    try:
+        from app.config import Settings
+
+        s = Settings(_env_file=env_file if env_file.exists() else None)
+    except Exception:
+        return False
+    return bool(s.whatsapp_enabled and s.whatsapp_web_bridge)
 
 
 def render(template: str, values: Values, *, xml: bool) -> str:
@@ -68,13 +86,14 @@ def render(template: str, values: Values, *, xml: bool) -> str:
     return out
 
 
-def render_target(target: str, values: Values, *, tunnel: bool = True) -> dict[str, str]:
+def render_target(target: str, values: Values, *, tunnel: bool = True,
+                  bridge: bool = False) -> dict[str, str]:
     """File name -> rendered content for 'macos' or 'linux'. Plists are validated."""
     files = LAUNCHD_FILES if target == "macos" else SYSTEMD_FILES
     folder = DEPLOY / ("launchd" if target == "macos" else "systemd")
     out: dict[str, str] = {}
     for kind, name in files.items():
-        if kind == "tunnel" and not tunnel:
+        if (kind == "tunnel" and not tunnel) or (kind == "bridge" and not bridge):
             continue
         text = render((folder / name).read_text(encoding="utf-8"), values,
                       xml=target == "macos")
@@ -92,12 +111,12 @@ def _run(cmd: list[str], out: TextIO, *, check: bool = True) -> int:
     return res.returncode
 
 
-def install_macos(values: Values, *, tunnel: bool, out: TextIO) -> None:
+def install_macos(values: Values, *, tunnel: bool, out: TextIO, bridge: bool = False) -> None:
     agents = Path.home() / "Library" / "LaunchAgents"
     agents.mkdir(parents=True, exist_ok=True)
     values.log_dir.mkdir(parents=True, exist_ok=True)
     domain = f"gui/{os.getuid()}"
-    for name, text in render_target("macos", values, tunnel=tunnel).items():
+    for name, text in render_target("macos", values, tunnel=tunnel, bridge=bridge).items():
         dest = agents / name
         label = name.removesuffix(".plist")
         _run(["launchctl", "bootout", f"{domain}/{label}"], out, check=False)
@@ -119,8 +138,8 @@ def uninstall_macos(out: TextIO) -> None:
             out.write(f"Removed {path}\n")
 
 
-def install_linux(values: Values, *, tunnel: bool, out: TextIO) -> None:
-    rendered = render_target("linux", values, tunnel=tunnel)
+def install_linux(values: Values, *, tunnel: bool, out: TextIO, bridge: bool = False) -> None:
+    rendered = render_target("linux", values, tunnel=tunnel, bridge=bridge)
     staging = ROOT / "deploy" / "out" / "linux"
     staging.mkdir(parents=True, exist_ok=True)
     values.log_dir.mkdir(parents=True, exist_ok=True)
@@ -141,7 +160,7 @@ def install_linux(values: Values, *, tunnel: bool, out: TextIO) -> None:
 
 def uninstall_linux(out: TextIO) -> None:
     names = list(SYSTEMD_FILES.values())
-    cmds = [["systemctl", "disable", "--now", *names],
+    cmds = [*[["systemctl", "disable", "--now", n] for n in names],
             ["rm", "-f", *[f"/etc/systemd/system/{n}" for n in names]],
             ["systemctl", "daemon-reload"]]
     for cmd in cmds:
@@ -161,6 +180,10 @@ def main(argv: Sequence[str] | None = None, out: TextIO = sys.stdout) -> int:
     parser.add_argument("--no-tunnel", action="store_true", help="only the app, no tunnel")
     parser.add_argument("--tunnel-config", default=None,
                         help="cloudflared config (default deploy/cloudflared/config.yml)")
+    bridge_flag = parser.add_mutually_exclusive_group()
+    bridge_flag.add_argument("--bridge", dest="bridge", action="store_true", default=None,
+                             help="also run the WhatsApp web bridge (default: from .env)")
+    bridge_flag.add_argument("--no-bridge", dest="bridge", action="store_false")
     args = parser.parse_args(argv)
 
     target = args.target or ("macos" if sys.platform == "darwin" else
@@ -171,6 +194,12 @@ def main(argv: Sequence[str] | None = None, out: TextIO = sys.stdout) -> int:
         return 2
     values = default_values(tunnel_config=args.tunnel_config)
     tunnel = not args.no_tunnel
+    bridge = bridge_wanted() if args.bridge is None else args.bridge
+    if bridge and args.action == "install" and not shutil.which("node") \
+            and not Path(values.node).exists():
+        out.write("Node.js not found: the WhatsApp bridge needs Node.js 20 or newer "
+                  "(docs/WHATSAPP_WEB_BRIDGE.md). Installing without the bridge.\n")
+        bridge = False
     if args.action == "install" and tunnel and not Path(values.tunnel_config).exists():
         out.write(f"Tunnel config {values.tunnel_config} not found: installing the app only.\n"
                   "Create it (docs/DEPLOYMENT.md, Cloudflare Tunnel) and run this again.\n")
@@ -179,12 +208,14 @@ def main(argv: Sequence[str] | None = None, out: TextIO = sys.stdout) -> int:
     if args.action == "render":
         dest = Path(args.out)
         dest.mkdir(parents=True, exist_ok=True)
-        for name, text in render_target(target, values, tunnel=tunnel).items():
+        for name, text in render_target(target, values, tunnel=tunnel,
+                                        bridge=bridge).items():
             (dest / name).write_text(text, encoding="utf-8")
             out.write(f"Wrote {dest / name}\n")
         return 0
     if args.action == "install":
-        (install_macos if target == "macos" else install_linux)(values, tunnel=tunnel, out=out)
+        (install_macos if target == "macos" else install_linux)(values, tunnel=tunnel, out=out,
+                                                                bridge=bridge)
     else:
         uninstall_macos(out) if target == "macos" else uninstall_linux(out)
     return 0

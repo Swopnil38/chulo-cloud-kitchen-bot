@@ -5,11 +5,14 @@ BIN := $(VENV)/bin
 PORT ?= 8000
 TUNNEL_CONFIG ?= deploy/cloudflared/config.yml
 IMAGE ?= chulo
+NODE ?= node
+NPM ?= npm
+BRIDGE_DIR := bridge/whatsapp-web
 
 .DEFAULT_GOAL := help
 .PHONY: help setup install dev run test lint fmt check-docs seed chat print-test doctor \
 	tunnel-dev tunnel backup purge reset-db autostart-install autostart-uninstall \
-	docker-build docker-run docker-up docker-down
+	docker-build docker-run docker-up docker-down bridge bridge-install bridge-qr bridge-test
 
 help: ## Show this list
 	@grep -hE '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | \
@@ -73,6 +76,21 @@ autostart-install: ## Start the app and tunnel automatically at login (macOS) / 
 
 autostart-uninstall: ## Remove the auto-start services
 	$(BIN)/python -m scripts.autostart uninstall
+
+bridge-install: ## Install the WhatsApp web bridge packages (needs Node.js 20+)
+	@$(NODE) -e 'process.exit(+process.versions.node.split(".")[0] >= 20 ? 0 : 1)' || \
+		{ echo "Node.js 20 or newer is needed: see docs/WHATSAPP_WEB_BRIDGE.md"; exit 1; }
+	cd $(BRIDGE_DIR) && $(NPM) ci --omit=dev --no-audit --no-fund
+
+bridge: ## Run the WhatsApp web bridge (unofficial; WHATSAPP_PROVIDER=web_bridge)
+	$(NODE) $(BRIDGE_DIR)/index.js
+
+bridge-qr: ## Show the address of the QR page used to link the WhatsApp number
+	@$(BIN)/python -c 'from app.config import get_settings; s = get_settings(); \
+		print(f"Open {s.bridge_url.rstrip(chr(47))}/qr in a browser on this computer, then scan it in WhatsApp > Linked devices")'
+
+bridge-test: ## Run the bridge's own tests (node --test)
+	cd $(BRIDGE_DIR) && $(NODE) --test
 
 docker-build: ## Build the Docker image (Linux servers, network printers only)
 	docker build -t $(IMAGE) .
