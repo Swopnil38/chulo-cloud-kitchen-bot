@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex, nofollow">
+<meta name="robots" content="{% block robots %}noindex, nofollow{% endblock %}">
 <meta name="referrer" content="{% block referrer %}no-referrer{% endblock %}">
 <meta name="color-scheme" content="{% block color_scheme %}light{% endblock %}">
 <meta name="theme-color" content="{% block theme_color %}#a9481f{% endblock %}">
