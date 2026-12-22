@@ -1,0 +1,356 @@
+{% extends "base.html" %}
+{% from "_macros.html" import chulo_mark, favicon, wa_glyph %}
+{% block title %}Your order - {{ kitchen_name }}{% endblock %}
+{% block head %}
+<link rel="icon" href="{{ favicon() }}">
+<script>document.documentElement.className += ' js';</script>
+{% endblock %}
+{% block body_class %}order{% endblock %}
+{% block css %}
+  /* Tap-to-order page. The menu is the kitchen's paper ticket, the same as on the home page;
+     the one loud thing is the order slip docked at the bottom: soot paper with a torn top edge,
+     the running total in big condensed numerals and an ember fuse that burns toward free
+     delivery. Without JavaScript the quantity boxes are plain number fields and the checkout
+     form sits under the menu; with it, + / - buttons and a second "review" step. */
+  body.order { background: var(--slip); padding-bottom: 132px; }
+  .band { background: var(--clay); color: #fff; padding: 16px 18px 44px; }
+  .band-in { max-width: 560px; margin: 0 auto; }
+  .who { display: flex; align-items: center; gap: 10px; margin: 0; }
+  .who .mark-svg { background: var(--paper); border-radius: 50%; padding: 4px; }
+  .who strong { font-family: var(--cond); font-size: 1.35rem; line-height: 1.05; }
+  .band h1 { font-family: var(--cond); font-weight: 700; font-stretch: condensed;
+             font-size: 2.35rem; line-height: 1; margin: 18px 0 6px; letter-spacing: -.01em; }
+  .band p.sub { margin: 0; color: #fff3e8; font-size: .98rem; }
+  .shut { margin: 14px 0 0; padding: 10px 14px; border-radius: var(--radius-s);
+          background: var(--soot); color: var(--paper); font-weight: 600; }
+
+  main { max-width: 560px; margin: -28px auto 0; padding: 0 10px; }
+  .ticket { background: var(--paper); border-radius: var(--radius-m); padding: 6px 16px 18px;
+            box-shadow: 0 22px 44px -30px rgba(60, 30, 10, .55); }
+  .jump { position: sticky; top: 0; z-index: 3; display: flex; gap: 8px; overflow-x: auto;
+          margin: 0 -16px; padding: 10px 16px; background: var(--paper);
+          border-bottom: 2px dashed var(--paper-edge); border-radius: var(--radius-m) var(--radius-m) 0 0;
+          scrollbar-width: none; }
+  .jump::-webkit-scrollbar { display: none; }
+  .jump a { flex: none; padding: 7px 13px; border-radius: 999px; background: var(--clay-wash);
+            color: var(--clay-deep); font-weight: 600; font-size: .95rem; text-decoration: none;
+            white-space: nowrap; }
+  .jump a.on { background: var(--clay); color: #fff; }
+  .cat { scroll-margin-top: 58px; }
+  .cat h2 { font-family: var(--cond); font-size: 1.5rem; line-height: 1.1; margin: 22px 0 2px;
+            color: var(--clay-deep); }
+  .items { list-style: none; margin: 0; padding: 0; }
+  .item { display: grid; grid-template-columns: 16px 1fr auto; gap: 2px 10px; padding: 12px 0;
+          align-items: start; }
+  .item + .item { border-top: 1px solid #f0e6d6; }
+  .item .diet { margin-top: 5px; }
+  .item-name { font-weight: 650; font-size: 1.04rem; line-height: 1.25; margin: 0; }
+  .desc { margin: 2px 0 0; font-size: .9rem; color: var(--ink-soft); line-height: 1.35; }
+  .price { display: block; margin-top: 4px; font-size: 1.18rem; font-weight: 700; }
+  .item.in .item-name { color: var(--clay-deep); }
+  /* veg / non-veg marks, as on the home page */
+  .diet { width: 14px; height: 14px; border: 1.6px solid; border-radius: 2px; display: grid;
+          place-items: center; flex: none; }
+  .diet::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .diet.veg { color: var(--leaf); }
+  .diet.nonveg { color: #8a2a12; }
+  .diet.nonveg::before { border-radius: 0; width: 0; height: 0; background: none;
+    border: 4px solid transparent; border-bottom: 7px solid currentColor; border-top: 0; }
+
+  /* stepper: a clay "+" until the dish is in the order, then  - n + */
+  .step { display: flex; align-items: center; align-self: center; border-radius: 999px;
+          background: var(--clay-wash); }
+  .step button { width: 44px; height: 44px; border: 0; border-radius: 50%; background: none;
+                 color: var(--clay-deep); font-size: 1.6rem; line-height: 1; cursor: pointer;
+                 display: grid; place-items: center; font-weight: 600; }
+  .step button:disabled { opacity: .35; cursor: default; }
+  .step .plus { background: var(--clay); color: #fff; }
+  .step input { width: 3.2ch; border: 0; background: none; text-align: center; padding: 0;
+                font-family: var(--cond); font-size: 1.3rem; font-weight: 700; color: var(--ink);
+                -moz-appearance: textfield; appearance: textfield; }
+  .step input::-webkit-inner-spin-button, .step input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  html:not(.js) .step button { display: none; }
+  html:not(.js) .step { background: none; }
+  html:not(.js) .step input { width: 4.2rem; height: 44px; border: 2px solid var(--paper-edge);
+                              border-radius: var(--radius-s); background: #fff; }
+  .js .item:not(.in) .step { background: none; }
+  .js .item:not(.in) .step .minus, .js .item:not(.in) .step input { display: none; }
+
+  /* the order slip */
+  .slipbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; color: var(--paper);
+             background: var(--soot); padding: 14px 16px;
+             padding-bottom: max(14px, env(safe-area-inset-bottom)); }
+  .slipbar::before { content: ""; position: absolute; left: 0; right: 0; top: -7px; height: 8px;
+    background: radial-gradient(circle at 6px -1px, transparent 6px, var(--soot) 6.5px) 0 0 / 12px 8px repeat-x; }
+  .slipbar-in { max-width: 560px; margin: 0 auto; display: grid; grid-template-columns: 1fr auto;
+                gap: 2px 14px; align-items: center; }
+  .sum { margin: 0; font-family: var(--cond); font-size: 1.9rem; font-weight: 700; line-height: 1;
+         font-variant-numeric: tabular-nums; }
+  .sum small { font-family: var(--body); font-size: .85rem; font-weight: 500; color: var(--smoke);
+               margin-left: 6px; }
+  .note-line { grid-column: 1; margin: 0; font-size: .84rem; color: var(--smoke); min-height: 1.2em; }
+  .note-line b { color: var(--turmeric); font-weight: 600; }
+  .fuse { grid-column: 1 / 3; height: 4px; border-radius: 2px; background: var(--ash);
+          margin-top: 8px; overflow: hidden; }
+  .fuse i { display: block; height: 100%; width: 0; border-radius: 2px;
+            background: linear-gradient(90deg, var(--turmeric), var(--ember));
+            transition: width .25s ease-out; }
+  .fuse.full i { background: var(--leaf); box-shadow: 0 0 10px rgba(46, 125, 79, .9); }
+  .go { grid-row: 1 / 3; grid-column: 2; display: inline-flex; align-items: center;
+        justify-content: center; min-height: 52px; padding: 0 22px; border-radius: var(--radius-s);
+        background: var(--leaf); color: #fff; font-weight: 700; font-size: 1.08rem;
+        text-decoration: none; border: 0; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .22); }
+  .go[aria-disabled="true"] { background: var(--ash); color: var(--smoke); box-shadow: none;
+                              pointer-events: none; }
+  .js .step-checkout .slipbar, html:not(.js) .slipbar { display: none; }
+  html:not(.js) body.order { padding-bottom: 0; }
+
+  /* checkout */
+  .checkout { margin: 18px 0 0; scroll-margin-top: 12px; }
+  .js body:not(.step-checkout) .checkout { display: none; }
+  .js .step-checkout #menu-step { display: none; }
+  .back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin: 0 0 4px;
+          padding: 0; border: 0; background: none; color: var(--clay-deep); font-weight: 650;
+          font-size: 1rem; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+  html:not(.js) .back { display: none; }
+  .checkout h2 { font-family: var(--cond); font-size: 1.9rem; line-height: 1; margin: 10px 0 12px; }
+  .lines { list-style: none; margin: 0; padding: 0 0 10px; border-bottom: 2px dashed var(--paper-edge); }
+  .lines li { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; }
+  .lines .q { font-family: var(--cond); font-weight: 700; color: var(--clay-deep); margin-right: 6px; }
+  .totals { margin: 8px 0 0; display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; }
+  .totals dt { color: var(--ink-soft); }
+  .totals dd { margin: 0; text-align: right; font-weight: 600; }
+  .totals .grand { font-family: var(--cond); font-size: 1.6rem; font-weight: 700; color: var(--ink); }
+  html:not(.js) .lines, html:not(.js) .totals { display: none; }
+  fieldset { border: 0; margin: 22px 0 0; padding: 0; min-width: 0; }
+  legend { font-family: var(--cond); font-size: 1.35rem; font-weight: 700; padding: 0;
+           margin-bottom: 4px; }
+  .hint { margin: 0 0 8px; font-size: .9rem; color: var(--ink-soft); }
+  label.f { display: block; margin: 12px 0 0; font-weight: 600; font-size: .95rem; }
+  label.f span { display: block; margin-bottom: 5px; }
+  input.t, textarea { width: 100%; padding: 12px 12px; border: 2px solid var(--paper-edge);
+                      border-radius: var(--radius-s); background: #fff; color: var(--ink);
+                      font-size: 1.05rem; font-family: var(--body); }
+  textarea { min-height: 76px; resize: vertical; }
+  input.t:focus, textarea:focus { border-color: var(--clay); outline: none;
+                                  box-shadow: 0 0 0 3px var(--clay-wash); }
+  .bad input.t, .bad textarea { border-color: var(--red-hot); }
+  .err { display: block; margin-top: 5px; color: var(--red-hot); font-size: .9rem; font-weight: 600; }
+  .alert { margin: 14px 0 0; padding: 12px 14px; border-radius: var(--radius-s);
+           background: var(--red-wash); color: #7d1d0f; font-weight: 600; }
+  .methods { display: grid; gap: 8px; }
+  .method { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 10px 14px;
+            border: 2px solid var(--paper-edge); border-radius: var(--radius-s); background: #fff;
+            font-weight: 650; cursor: pointer; }
+  .method input { width: 20px; height: 20px; accent-color: var(--clay); margin: 0; }
+  .method:has(input:checked) { border-color: var(--clay); background: var(--clay-wash); }
+  .place { display: flex; align-items: center; justify-content: center; width: 100%;
+           min-height: 58px; margin: 24px 0 8px; border: 0; border-radius: var(--radius-s);
+           background: var(--leaf); color: #fff; font-size: 1.18rem; font-weight: 700;
+           cursor: pointer; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .2),
+           0 14px 26px -16px rgba(20, 40, 25, .9); }
+  .place:disabled { background: var(--ash); box-shadow: none; cursor: default; }
+  .small { margin: 0 0 6px; font-size: .88rem; color: var(--ink-soft); }
+  .small a { font-weight: 600; }
+  footer { max-width: 560px; margin: 0 auto; padding: 18px 20px 26px; color: var(--ink-soft);
+           font-size: .88rem; display: flex; align-items: center; gap: 6px; }
+  .js .step-checkout { padding-bottom: 0; }
+  @media (min-width: 720px) {
+    .band { padding: 28px 24px 56px; }
+    .band h1 { font-size: 3rem; }
+    .ticket { padding: 6px 28px 24px; }
+    .jump { margin: 0 -28px; padding: 12px 28px; }
+  }
+{% endblock %}
+{% block body %}
+<header class="band">
+  <div class="band-in">
+    <p class="who">{{ chulo_mark(30) }}<strong>{{ kitchen_name }}</strong></p>
+    <h1>Pick your food</h1>
+    <p class="sub">Tap + to add a dish. This link is yours and works until {{ expires }}.</p>
+    {% if not state.is_open %}<p class="shut" data-open="no">Closed now. {{ state.line }}; you can still look around.</p>{% endif %}
+  </div>
+</header>
+<form method="post" action="/o/{{ token }}" id="order-form" novalidate
+      data-fee="{{ fee }}" data-free="{{ free_above }}" data-min="{{ min_order }}">
+<input type="hidden" name="k" value="{{ form_key }}">
+<main>
+  <div id="menu-step">
+  {% if errors.form %}<p class="alert" role="alert">{{ errors.form }}</p>{% endif %}
+  <section class="ticket" aria-label="Menu">
+    {% if menu %}
+    <nav class="jump" aria-label="Menu sections">
+      {% for cat, items in menu %}<a href="#c-{{ cat.id }}">{{ cat.title }}</a>{% endfor %}
+    </nav>
+    {% for cat, items in menu %}
+    <section class="cat" id="c-{{ cat.id }}">
+      <h2>{{ cat.title }}</h2>
+      <ul class="items">
+        {% for item in items %}{% set n = qty.get(item.code, 0) %}
+        <li class="item{{ ' in' if n }}" data-code="{{ item.code }}" data-price="{{ item.price }}" data-name="{{ item.name }}">
+          <i class="diet {{ 'veg' if item.veg else 'nonveg' }}" title="{{ 'Vegetarian' if item.veg else 'Contains meat or egg' }}"></i>
+          <div>
+            <p class="item-name" id="n-{{ item.code }}">{{ item.name }}{% if item.veg %}<span class="sr-only"> (vegetarian)</span>{% endif %}</p>
+            {% if item.description %}<p class="desc">{{ item.description }}</p>{% endif %}
+            <span class="price num">{{ money(item.price) }}</span>
+          </div>
+          <div class="step">
+            <button type="button" class="minus" aria-label="One less {{ item.name }}">&minus;</button>
+            <input type="number" name="q_{{ item.code }}" value="{{ n }}" min="0" max="{{ max_qty }}"
+                   inputmode="numeric" aria-labelledby="n-{{ item.code }}">
+            <button type="button" class="plus" aria-label="Add one {{ item.name }}">+</button>
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endfor %}
+    {% else %}
+    <p class="small">The menu is being updated. Order in the WhatsApp chat for now.</p>
+    {% endif %}
+  </section>
+  </div>
+
+  <section class="checkout ticket" id="checkout" aria-labelledby="checkout-h">
+    <button type="button" class="back" id="back">Change dishes</button>
+    <h2 id="checkout-h">Your order</h2>
+    {% if errors.form %}<p class="alert" role="alert">{{ errors.form }}</p>{% endif %}
+    <ul class="lines" id="lines"></ul>
+    <dl class="totals">
+      <dt>Food</dt><dd class="num" id="t-sub">Rs 0</dd>
+      <dt>Delivery</dt><dd class="num" id="t-fee">{{ money(fee) }}</dd>
+      <dt>Total</dt><dd class="num grand" id="t-total">Rs 0</dd>
+    </dl>
+    <fieldset>
+      <legend>Deliver to</legend>
+      {% if has_saved %}<p class="hint">Filled in from your last order. Change anything that is different.</p>{% endif %}
+      <label class="f{{ ' bad' if errors.name }}"><span>Name</span>
+        <input class="t" name="name" value="{{ values.name }}" autocomplete="name" maxlength="60" required>
+        {% if errors.name %}<em class="err">{{ errors.name }}</em>{% endif %}</label>
+      <label class="f{{ ' bad' if errors.phone }}"><span>Phone for the rider</span>
+        <input class="t" name="phone" value="{{ values.phone }}" type="tel" autocomplete="tel" inputmode="tel" maxlength="20" required>
+        {% if errors.phone %}<em class="err">{{ errors.phone }}</em>{% endif %}</label>
+      <label class="f{{ ' bad' if errors.address }}"><span>Address and a landmark</span>
+        <textarea name="address" autocomplete="street-address" maxlength="300" required>{{ values.address }}</textarea>
+        {% if errors.address %}<em class="err">{{ errors.address }}</em>{% endif %}</label>
+      <label class="f"><span>Note for the kitchen (optional)</span>
+        <input class="t" name="note" value="{{ values.note }}" maxlength="200" placeholder="Less spicy, extra achar...">
+      </label>
+    </fieldset>
+    <fieldset class="{{ 'bad' if errors.method }}">
+      <legend>Pay with</legend>
+      {% if errors.method %}<em class="err">{{ errors.method }}</em>{% endif %}
+      <div class="methods">
+        {% for value, label in methods %}
+        <label class="method"><input type="radio" name="method" value="{{ value }}"{{ ' checked' if values.method == value }}>{{ label }}</label>
+        {% endfor %}
+      </div>
+    </fieldset>
+    <button class="place" type="submit" id="place"{{ ' disabled' if not state.is_open }}>{{ 'Place order' if state.is_open else 'Closed now' }}</button>
+    <p class="small">The kitchen gets your order as soon as you place it. The receipt also comes to your WhatsApp.{% if chat_url %} Questions? <a href="{{ chat_url }}" rel="noopener">Ask in the chat</a>.{% endif %}</p>
+  </section>
+</main>
+</form>
+<footer>{{ chulo_mark(16) }}Prices in Nepali rupees. Totals are checked again by the kitchen when you place the order.</footer>
+
+<div class="slipbar" id="slipbar">
+  <div class="slipbar-in">
+    <p class="sum"><span id="s-total" class="num">Rs 0</span><small id="s-count">No dishes yet</small></p>
+    <p class="note-line" id="s-note">{% if free_above %}Free delivery above {{ money(free_above) }}{% endif %}</p>
+    <a class="go" id="go" href="#checkout">Review order</a>
+    {% if free_above %}<div class="fuse" id="fuse" aria-hidden="true"><i></i></div>{% endif %}
+  </div>
+</div>
+
+<script>
+(function () {
+  var form = document.getElementById('order-form');
+  var fee = +form.dataset.fee, free = +form.dataset.free, min = +form.dataset.min;
+  var maxQty = {{ max_qty }}, maxLines = {{ max_lines }};
+  var items = [].slice.call(document.querySelectorAll('.item'));
+  var $ = function (id) { return document.getElementById(id); };
+  var rs = function (n) { return 'Rs ' + n.toLocaleString('en-IN'); };
+  function qtyOf(li) {
+    var v = parseInt(li.querySelector('input').value, 10);
+    return isNaN(v) || v < 0 ? 0 : Math.min(v, maxQty);
+  }
+  function update() {
+    var sub = 0, count = 0, lines = 0, rows = '';
+    items.forEach(function (li) {
+      var q = qtyOf(li), p = +li.dataset.price;
+      li.classList.toggle('in', q > 0);
+      li.querySelector('.minus').disabled = q <= 0;
+      li.querySelector('.plus').disabled = q >= maxQty;
+      if (q > 0) {
+        sub += q * p; count += q; lines += 1;
+        rows += '<li><span><span class="q">' + q + '&times;</span>' +
+          li.dataset.name.replace(/[&<>"]/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }) +
+          '</span><span class="num">' + rs(q * p) + '</span></li>';
+      }
+    });
+    var deliver = sub > 0 && !(free > 0 && sub >= free) ? fee : 0;
+    $('s-total').textContent = rs(sub);
+    $('s-count').textContent = count ? count + (count === 1 ? ' dish' : ' dishes') : 'No dishes yet';
+    var note = '', ok = count > 0 && sub >= min && lines <= maxLines;
+    if (lines > maxLines) note = 'Up to ' + maxLines + ' different dishes per order';
+    else if (count && sub < min) note = '<b>Add ' + rs(min - sub) + ' more</b> (minimum ' + rs(min) + ')';
+    else if (free > 0 && sub >= free) note = 'Free delivery';
+    else if (free > 0 && count) note = 'Add ' + rs(free - sub) + ' for free delivery';
+    else if (free > 0) note = 'Free delivery above ' + rs(free);
+    $('s-note').innerHTML = note;
+    var fuse = $('fuse');
+    if (fuse) {
+      fuse.firstElementChild.style.width = Math.min(100, free ? sub / free * 100 : 0) + '%';
+      fuse.classList.toggle('full', free > 0 && sub >= free);
+    }
+    $('go').setAttribute('aria-disabled', ok ? 'false' : 'true');
+    $('lines').innerHTML = rows;
+    $('t-sub').textContent = rs(sub);
+    $('t-fee').textContent = deliver ? rs(deliver) : 'Free';
+    $('t-total').textContent = rs(sub + deliver);
+  }
+  items.forEach(function (li) {
+    var input = li.querySelector('input');
+    li.querySelector('.plus').addEventListener('click', function () {
+      input.value = Math.min(maxQty, qtyOf(li) + 1); update();
+    });
+    li.querySelector('.minus').addEventListener('click', function () {
+      input.value = Math.max(0, qtyOf(li) - 1); update();
+    });
+    input.addEventListener('input', update);
+  });
+  function show(step, push) {
+    document.body.classList.toggle('step-checkout', step === 'checkout');
+    if (push) history.pushState({ step: step }, '', step === 'checkout' ? '#checkout' : '#');
+    window.scrollTo(0, 0);
+  }
+  $('go').addEventListener('click', function (e) { e.preventDefault(); show('checkout', true); });
+  $('back').addEventListener('click', function () {
+    if (history.state && history.state.step === 'checkout') history.back(); else show('menu', false);
+  });
+  window.addEventListener('popstate', function (e) {
+    show(e.state && e.state.step === 'checkout' ? 'checkout' : 'menu', false);
+  });
+  // highlight the section being read in the tabs
+  var tabs = [].slice.call(document.querySelectorAll('.jump a'));
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (!en.isIntersecting) return;
+        tabs.forEach(function (a) {
+          var on = a.getAttribute('href') === '#' + en.target.id;
+          a.classList.toggle('on', on);
+          if (on && a.scrollIntoView) a.parentNode.scrollLeft = a.offsetLeft - 16;
+        });
+      });
+    }, { rootMargin: '-60px 0px -70% 0px' });
+    document.querySelectorAll('.cat').forEach(function (s) { io.observe(s); });
+  }
+  form.addEventListener('submit', function () {
+    var b = $('place'); b.disabled = true; b.textContent = 'Placing order...';
+  });
+  update();
+  {% if errors %}show('checkout', false);{% else %}if (location.hash === '#checkout') show('checkout', false);{% endif %}
+})();
+</script>
+{% endblock %}

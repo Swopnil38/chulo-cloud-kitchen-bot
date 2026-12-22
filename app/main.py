@@ -23,6 +23,7 @@ from app.web import (
     errors,
     health,
     kitchen_routes,
+    order_routes,
     payment_routes,
     public_routes,
     webhooks,
@@ -123,6 +124,7 @@ def create_app(container: Container | None = None) -> FastAPI:
     app.include_router(payment_routes.router)
     app.include_router(kitchen_routes.router)
     app.include_router(public_routes.router)
+    app.include_router(order_routes.router)
     STATIC_DIR.mkdir(parents=True, exist_ok=True)
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
     return app
