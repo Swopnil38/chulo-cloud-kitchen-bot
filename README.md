@@ -182,6 +182,7 @@ The most important ones:
 | `APP_SECRET_KEY` | generated | Signs pay links |
 | `APP_HOST` / `APP_PORT` | `127.0.0.1` / `8000` | `0.0.0.0` lets tablets on the Wi-Fi open the board |
 | `KITCHEN_NAME`, `KITCHEN_PHONE` | sample | Shown to customers and on tickets |
+| `WHATSAPP_CHAT_NUMBER` | empty | Adds a "Return to WhatsApp" button to the payment pages (e.g. 9779812345678) |
 | `OPEN_HOURS` | `10:00-21:30` | Kathmandu time |
 | `MIN_ORDER_NPR`, `DELIVERY_FEE_NPR`, `FREE_DELIVERY_ABOVE_NPR` | `300`, `100`, `2000` | Order rules |
 | `MESSENGER_ENABLED`, `INSTAGRAM_ENABLED`, `WHATSAPP_ENABLED` | `false` | Turn channels on |

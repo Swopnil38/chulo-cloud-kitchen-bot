@@ -433,6 +433,7 @@ The sink runs only if `rowcount == 1`; a concurrent second confirm sees `rowcoun
 | `LOG_LEVEL` | `INFO` | |
 | `KITCHEN_NAME` | `Himalayan Cloud Kitchen` | ticket/bot text |
 | `KITCHEN_PHONE` | — | hand-off number |
+| `WHATSAPP_CHAT_NUMBER` | — | international number for the "Return to WhatsApp" button on payment pages |
 | `TIMEZONE` | `Asia/Kathmandu` | |
 | `OPEN_HOURS` | `10:00-21:30` | |
 | `ORDER_PREFIX` | `CK` | |
