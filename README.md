@@ -117,7 +117,8 @@ Windows: `powershell -ExecutionPolicy Bypass -File scripts\setup.ps1`, then
 Start with the one-page **[owner checklist](docs/OWNER_CHECKLIST.md)**: everything you must do yourself,
 in order, with costs. In short:
 
-1. Real menu in `data/menu.yaml` and answers in `data/faq.md`.
+1. Real menu in `data/menu.yaml`, answers in `data/faq.md` and, if you like, your own wording in
+   `data/messages.yaml` ([CUSTOMIZING_MESSAGES](docs/CUSTOMIZING_MESSAGES.md)).
 2. Domain + free Cloudflare Tunnel, auto-start on the kitchen computer: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 3. Meta business portfolio, app, tokens and App Review: [docs/META_SETUP.md](docs/META_SETUP.md).
    Meta blocked your WhatsApp? The unofficial QR-code bridge is a stopgap:
@@ -152,7 +153,8 @@ app/
   web/               webhooks, payment pages, kitchen board, health check
   templates/         kitchen board and payment pages (server-rendered HTML)
 data/
-  menu.yaml, faq.md  your menu and FAQ (the only tracked files in data/)
+  menu.yaml, faq.md  your menu and FAQ
+  messages.yaml      every customer message (the only tracked files in data/)
 scripts/
   setup.sh/.ps1      one-command setup        doctor.py     readiness checks
   run.sh/.ps1        start the app            serve.py      uvicorn entry point (1 worker)
@@ -217,6 +219,7 @@ webhooks. CI runs lint, tests, the docs check and the doctor on Python 3.11 and 
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Owner / IT | Install, Cloudflare Tunnel, auto-start, updates, backups, troubleshooting |
 | [docs/META_SETUP.md](docs/META_SETUP.md) | Owner | Meta business portfolio, app, tokens, webhooks, App Review |
 | [docs/WHATSAPP_WEB_BRIDGE.md](docs/WHATSAPP_WEB_BRIDGE.md) | Owner | Unofficial WhatsApp by QR code when the Cloud API is blocked: risks, setup, troubleshooting |
+| [docs/CUSTOMIZING_MESSAGES.md](docs/CUSTOMIZING_MESSAGES.md) | Owner | Change the bot's wording (greeting, receipt, delivery time) in `data/messages.yaml` |
 | [docs/PAYMENTS_PRINTING_SETUP.md](docs/PAYMENTS_PRINTING_SETUP.md) | Owner | eSewa, Khalti, Fonepay, printer, Excel |
 | [docs/AI_SETUP.md](docs/AI_SETUP.md) | Owner | Ollama and free open-source models |
 | [docs/USER_GUIDE.md](docs/USER_GUIDE.md) | Kitchen staff | Using the kitchen board, Fonepay, reprint, alerts, Excel |

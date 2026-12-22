@@ -19,6 +19,21 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - `make bridge`, `make bridge-install`, `make bridge-qr`, `make bridge-test`; the doctor checks Node.js,
   the bridge packages and the link; `make autostart-install` adds the `np.kitchenbot.whatsapp-bridge`
   LaunchAgent (systemd: `kitchen-bot-whatsapp-bridge.service`) when the bridge is selected.
+- **Editable wording**: every customer message is in `data/messages.yaml`
+  ([docs/CUSTOMIZING_MESSAGES.md](docs/CUSTOMIZING_MESSAGES.md)), checked at startup, by the doctor and
+  by `python -m scripts.seed --check-messages`; **Reload menu** on the board reloads it.
+- **Kitchen board "Wants staff" bar** with a **Bot back on** button for customers who typed *staff*.
+- Returning customers can keep their address, enter a new one, or change name and phone; the order
+  review has a **Change payment** option.
+- `python -m scripts.chat_cli --bridge` shows replies exactly as the WhatsApp web bridge sends them.
+
+### Changed
+
+- Friendlier customer messages: welcome with kitchen name, hours and delivery terms; veg/non-veg markers
+  in item lists; cart with free-delivery progress; receipts with ETA and a tracking hint; clearer
+  status updates, payment, error, closed-hours and staff messages.
+- Web bridge menus show descriptions on an indented second line and number Back as `0`; typing `0`
+  goes back (or to the menu) everywhere except quantities.
 
 ## [0.2.0] - 2026-12-19
 

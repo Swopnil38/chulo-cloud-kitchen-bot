@@ -43,6 +43,8 @@ Some steps involve waiting (Meta business verification, wallet merchant approval
    `.venv/bin/python -m scripts.seed --check-menu`, then press **Reload menu** on the board.
 8. [ ] Edit **`data/faq.md`** with your real opening hours, delivery areas, delivery time and contact
    details. Never put prices there (they come from the menu).
+   Optional: reword the bot's messages (greeting, receipt, delivery time) in **`data/messages.yaml`**,
+   see [CUSTOMIZING_MESSAGES.md](CUSTOMIZING_MESSAGES.md).
 
 ## D. Internet address (domain + Cloudflare)
 
