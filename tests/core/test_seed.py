@@ -79,3 +79,12 @@ def test_check_menu(settings, tmp_path) -> None:
     broken = settings.model_copy(update={"menu_file": str(bad)})
     assert seed.main(["--check-menu"], settings=broken, out=out) == 1
     assert "MENU INVALID" in out.getvalue()
+
+
+def test_seed_flags_demo_orders_with_liquor_for_an_id_check(settings) -> None:
+    from app.core.menu import Menu
+    liquor = {i.code for i in Menu.load(settings.menu_file).all_items() if i.is_liquor}
+    views = seed.seed(settings, 14, out=io.StringIO())
+    with_liquor = [v for v in views if any(ln.item_code in liquor for ln in v.lines)]
+    assert with_liquor, "demo data should include a liquor order"
+    assert all(v.age_check == any(ln.item_code in liquor for ln in v.lines) for v in views)
