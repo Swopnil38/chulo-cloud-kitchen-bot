@@ -7,6 +7,38 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Web store** at `/` ([docs/WEB_STORE.md](docs/WEB_STORE.md)): an app-like shop for one kitchen with a
+  time-of-day greeting, search that narrows as you type (with *All / Under Rs 500 / Offers* filters and
+  a server fallback), **Food** and **Liquor** doors, category chips, a *Popular* row, product cards
+  with photos or drawn placeholders, veg marks, sizes and an Add button that turns into + / -, a
+  product sheet, a sticky *View cart* bar and a bottom tab bar (Home, Search, Cart, Orders, Profile).
+  The cart is priced by the server; checkout takes address and landmark, *as soon as possible* or a
+  time *later today* within opening hours, and the enabled payment methods, and places the order
+  through the same order service (channel `web`): same board, ticket, Excel and payment pages.
+  Signed tracking pages with a timeline that refreshes itself; WhatsApp confirmation and updates when
+  WhatsApp is linked (`WHATSAPP_NOTIFY_WEB_ORDERS`, `NOTIFY_STATUSES_WEB`). Installable as a home-screen
+  app (manifest, icons, a service worker that caches only the shell).
+- **Offers** in `data/offers.yaml` (sample offers included): `percent_off` a category, `buy_x_get_y` on
+  an item and `free_delivery_over` an amount, with optional dates. Shown as an *Offers* row and card
+  badges, applied by the server with their own cart lines (one item offer per line), stored on the
+  order (`discount`, `offer_note`) and shown on the ticket, board and in Excel (*Discount*, *Offer*
+  columns). Reloaded with *Reload menu*. Setting `OFFERS_FILE`.
+- **Liquor section**: `section: liquor` categories in `menu.yaml` (a clearly marked SAMPLE list), an 18+
+  check before showing bottles, `LIQUOR_ENABLED`, `LIQUOR_HOURS`, `LIQUOR_MIN_AGE`,
+  `LIQUOR_DRY_DAYS` (outside hours bottles stay visible but cannot be added), a required "I am 18+ and
+  will show ID" box at checkout, **LIQUOR - CHECK ID** on the ticket, a board badge and an Excel *Age
+  Check* column. The chat follows the same rules.
+- **Customer login by mobile number** (optional; guests still order): `OTP_MODE=test` (default, no SMS,
+  the code is `TEST_OTP_CODE`, shown on the login page) or `sms` through an `OtpSender` interface with
+  a documented stub for Sparrow SMS / Aakash SMS. 30-day HttpOnly, SameSite=Lax login cookie, logout,
+  hashed codes and tokens, 5 codes per number per hour, per-address limits and a 30-minute lock after
+  5 wrong codes. Logged-in customers get a profile with name and up to 5 saved addresses, checkout
+  filled in, and an *Orders* tab listing every order placed with their number with live status.
+- Scheduled web orders print **DELIVER AT hh:mm** and show a *Deliver at* badge on the board; settings
+  `DELIVERY_SLOT_MINUTES`, `DELIVERY_LEAD_MINUTES`.
+- Doctor checks for offers (sample offers still live, skipped entries), customer login mode and the
+  sample liquor list.
+
 - **Public home page** at `/` (the tunnel address no longer shows an empty page): kitchen name and
   tagline, open or closed right now with today's order hours (Nepal time), delivery fee, free-delivery
   threshold, minimum order, delivery area, payment methods that are actually available, the full menu
@@ -35,6 +67,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
   `poll_question`.
 
 ### Changed
+
+- The home page `/` is now the web store; WhatsApp ordering, the delivery terms, opening hours and the
+  privacy policy stay one tap away. Only the store's pages, login and static files are reachable
+  through the tunnel; `/kitchen` and `/internal` stay private.
+- Database schema version 3: new order columns (`age_check`, `discount`, `offer_note`, `deliver_at`)
+  and tables for login codes, logins and saved addresses, added automatically to older databases.
 
 - The tunnel guard and `deploy/cloudflared/config.example.yml` also expose `/`, `/privacy` and
   `/static/og.png`; `/kitchen`, `/internal` and the rest of `/static` stay hidden. **Existing
