@@ -11,6 +11,7 @@ venv
 data
 !data/menu.yaml
 !data/faq.md
+!data/messages.yaml
 backups
 deploy
 docs

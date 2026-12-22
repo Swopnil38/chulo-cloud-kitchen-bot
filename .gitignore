@@ -17,11 +17,12 @@ dist/
 build/
 *.egg-info/
 
-# Runtime data (only the menu, FAQ and placeholder are tracked)
+# Runtime data (only the menu, FAQ, messages and placeholder are tracked)
 data/*
 !data/.gitkeep
 !data/menu.yaml
 !data/faq.md
+!data/messages.yaml
 *.db
 *.db-journal
 *.db-wal

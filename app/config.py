@@ -57,6 +57,7 @@ class Settings(BaseSettings):
     handoff_minutes: int = 30
     menu_file: str = "data/menu.yaml"
     faq_file: str = "data/faq.md"
+    messages_file: str = "data/messages.yaml"
 
     # ---- Meta ----
     meta_graph_version: str = "v26.0"
