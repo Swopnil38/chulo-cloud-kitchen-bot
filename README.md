@@ -216,7 +216,7 @@ The most important ones:
 | `ESEWA_ENV`, `KHALTI_ENV` and keys | `test` | `live` with your merchant keys |
 | `PRINTER_BACKEND` | `file` | `escpos_network`, `escpos_usb`, `system`, `file` or `none` |
 | `KITCHEN_PASSWORD` | generated | Kitchen board login |
-| `WEB_ORDER_ENABLED`, `WEB_ORDER_LINK_MINUTES` | `true`, `120` | Personal tap-to-order links for WhatsApp customers |
+| `WEB_ORDER_ENABLED`, `WEB_ORDER_LINK_MINUTES` | `false`, `120` | Personal tap-to-order links for WhatsApp customers |
 | `WHATSAPP_WEB_POLLS` | `true` | Web bridge: choices as tappable WhatsApp polls |
 
 The full list with explanations is in [.env.example](.env.example) and

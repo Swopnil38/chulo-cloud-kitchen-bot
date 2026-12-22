@@ -97,13 +97,14 @@ including these hints, can be reworded in `data/messages.yaml`
 ([CUSTOMIZING_MESSAGES.md](CUSTOMIZING_MESSAGES.md)); try it with
 `python -m scripts.chat_cli --channel whatsapp --no-llm --reset --bridge`.
 
-### The tap-to-order link
+### The tap-to-order link (optional, off by default)
 
-When a customer says hi or asks for the menu, the bot first sends their **personal order link**
+Ordering happens in the chat with tappable polls. If you also want a web menu, set
+`WEB_ORDER_ENABLED=true`: when a customer says hi or asks for the menu, the bot first sends their **personal order link**
 (`https://<your address>/o/...`, valid 2 hours). It opens a menu page with + / - buttons, a running
 total and a short checkout; the order is placed with the same rules as the chat and the receipt
 comes back in WhatsApp. See [USER_GUIDE](USER_GUIDE.md#orders-from-the-tap-to-order-page). The link
-is not repeated within an hour; typing **link** always sends a new one. Turn it off with
+is not repeated within an hour; typing **link** always sends a new one. Turn it off again with
 `WEB_ORDER_ENABLED=false`.
 
 When a customer types **staff**, the bot goes quiet in that chat and the kitchen board shows a

@@ -132,7 +132,7 @@ class Settings(BaseSettings):
 
     # ---- tap-to-order web page (/o/<token>) ----
     # the bot sends WhatsApp customers a personal link to a menu page with + / - buttons
-    web_order_enabled: bool = True
+    web_order_enabled: bool = False
     web_order_channels: str = "whatsapp"
     # HMAC key for the links; empty = derived from APP_SECRET_KEY (setup scripts fill it in)
     web_order_secret: str = ""
