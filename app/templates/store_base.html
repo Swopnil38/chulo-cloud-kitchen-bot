@@ -61,7 +61,7 @@
   {% endif %}
 </div>
 <footer class="foot">
-  <span>Prices in Nepali rupees. <a href="/privacy">Privacy policy</a>{% if kitchen_phone %} <a href="tel:{{ kitchen_phone }}">Call {{ kitchen_phone }}</a>{% endif %}</span>
+  <span>Prices in Nepali rupees. <a href="/privacy">Privacy policy</a>{% if kitchen_phone %}. <a href="tel:{{ kitchen_phone }}">Call {{ kitchen_phone }}</a>{% endif %}</span>
   <span class="made">{{ chulo_mark(16) }}Powered by Chulo</span>
 </footer>
 {% if ordering and page not in ('cart', 'checkout', 'track') %}<a class="cartbar" href="/cart" data-cartbar hidden><span><b data-cart-total></b> <span data-cart-items></span></span><span>View cart</span></a>{% endif %}
