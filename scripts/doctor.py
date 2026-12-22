@@ -232,6 +232,42 @@ def check_liquor(settings) -> Check:
                  "(your excise licence is required)")
 
 
+def check_offers(settings) -> Check:
+    from app.core.menu import Menu, MenuError
+    from app.core.offers import load_offers
+
+    if not settings.offers_file:
+        return Check("Offers", SKIP, "OFFERS_FILE is empty: no offers on the website")
+    if not Path(settings.offers_file).exists():
+        return Check("Offers", SKIP, f"{settings.offers_file} not found: no offers")
+    try:
+        menu = Menu.load(settings.menu_file)
+    except (MenuError, OSError):
+        menu = None
+    offers, problems = load_offers(settings.offers_file, menu)
+    if problems:
+        return Check("Offers", WARN, f"{len(problems)} offer(s) skipped: {problems[0][:120]}",
+                     "Fix data/offers.yaml (see docs/WEB_STORE.md), then Reload menu")
+    raw = Path(settings.offers_file).read_text(encoding="utf-8")
+    if "SAMPLE OFFERS" in raw and offers:
+        return Check("Offers", WARN, f"{len(offers)} sample offers are live on the website",
+                     "Change or delete them in data/offers.yaml, then remove the SAMPLE OFFERS "
+                     "line")
+    return Check("Offers", PASS, f"{len(offers)} offer(s)")
+
+
+def check_login(settings) -> Check:
+    if settings.otp_mode == "sms":
+        return Check("Customer login", WARN, "OTP_MODE=sms but no SMS provider is built in yet: "
+                     "login codes cannot be sent", "Set OTP_MODE=test, or add an SMS provider "
+                     "(docs/WEB_STORE.md, Real SMS codes later)")
+    note = "test mode: every code is TEST_OTP_CODE, shown on the login page, no SMS"
+    status = WARN if settings.app_env == "prod" else PASS
+    return Check("Customer login", status, note,
+                 "Fine for trying the shop; anyone can log in as any number until real SMS "
+                 "codes are switched on" if status == WARN else "")
+
+
 def clock_now():
     from app.core.clock import utcnow
 
@@ -425,6 +461,8 @@ def run_checks(settings, *, env_path: Path, http: httpx.Client | None,
         lambda: check_secrets(settings),
         lambda: check_menu(settings),
         lambda: check_liquor(settings),
+        lambda: check_offers(settings),
+        lambda: check_login(settings),
         lambda: check_database(settings),
         lambda: check_dir_writable("Excel folder", settings.excel_dir),
         lambda: check_dir_writable("Tickets folder", settings.tickets_dir),

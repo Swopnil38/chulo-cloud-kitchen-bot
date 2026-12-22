@@ -184,3 +184,24 @@ def test_main_bad_config_value(tmp_path):
     buf = io.StringIO()
     assert doctor.main(["--offline", "--env", env], out=buf) == 1
     assert "Configuration" in buf.getvalue()
+
+
+def test_offers_checks(settings, tmp_path):
+    assert doctor.check_offers(settings).status == SKIP              # OFFERS_FILE empty
+    sample = settings.model_copy(update={"offers_file": "data/offers.yaml"})
+    assert doctor.check_offers(sample).status == WARN                # sample offers live
+    own = tmp_path / "offers.yaml"
+    own.write_text("offers:\n  - {id: free, title: Free delivery, type: free_delivery_over, "
+                   "amount: 999}\n", encoding="utf-8")
+    assert doctor.check_offers(settings.model_copy(
+        update={"offers_file": str(own)})).status == PASS
+    own.write_text("offers:\n  - {id: bad, title: Bad, type: cashback}\n", encoding="utf-8")
+    row = doctor.check_offers(settings.model_copy(update={"offers_file": str(own)}))
+    assert row.status == WARN and "skipped" in row.detail
+
+
+def test_login_checks(settings):
+    assert doctor.check_login(settings).status == PASS
+    assert doctor.check_login(settings.model_copy(update={"app_env": "prod"})).status == WARN
+    row = doctor.check_login(settings.model_copy(update={"otp_mode": "sms"}))
+    assert row.status == WARN and "SMS" in row.detail
