@@ -1,6 +1,7 @@
 // Chulo WhatsApp web bridge: links a WhatsApp number as a linked device (like WhatsApp Web)
 // with Baileys, forwards customer messages to Chulo and sends Chulo's replies.
 // UNOFFICIAL and against WhatsApp's terms: read docs/WHATSAPP_WEB_BRIDGE.md first.
+import { randomBytes } from 'node:crypto'
 import { mkdir, rm } from 'node:fs/promises'
 
 import makeWASocket, {
@@ -16,6 +17,7 @@ import qrcodeTerminal from 'qrcode-terminal'
 import { loadConfig } from './lib/config.js'
 import { toInbound } from './lib/filter.js'
 import { sleep } from './lib/limits.js'
+import { PollStore, voteToInbound } from './lib/polls.js'
 import { createBridgeServer } from './lib/server.js'
 
 const major = Number.parseInt(process.versions.node.split('.')[0], 10)
@@ -31,6 +33,7 @@ if (!config.token) {
   process.exit(1)
 }
 
+const polls = new PollStore({ file: config.pollFile, ttlMs: config.pollTtlMs, log }).load()
 const state = { connected: false, me: null, qr: null, lastError: null }
 let sock = null
 let attempts = 0
@@ -46,6 +49,16 @@ const transport = {
   async sendImage(jid, image, caption) {
     const sent = await sock.sendMessage(jid, caption ? { image, caption } : { image })
     return sent?.key?.id ?? null
+  },
+  async sendPoll(jid, name, options) {
+    // our own secret, so the poll store can hand it back to Baileys to decrypt votes
+    const secret = randomBytes(32)
+    const sent = await sock.sendMessage(jid, {
+      poll: { name, values: options.map((o) => o.name), selectableCount: 1, messageSecret: secret },
+    })
+    const id = sent?.key?.id ?? null
+    if (id) polls.add(id, { jid, name, options, secret: secret.toString('base64') })
+    return id
   },
   async typing(jid, on) {
     if (!sock || !state.connected) return
@@ -64,7 +77,7 @@ async function forward(payload, key) {
         signal: AbortSignal.timeout(10_000),
       })
       if (resp.ok) {
-        if (config.markRead && sock) sock.readMessages([key]).catch(() => {})
+        if (key && config.markRead && sock) sock.readMessages([key]).catch(() => {})
         return
       }
       if (resp.status === 403 || resp.status === 404) {
@@ -110,6 +123,9 @@ async function connect() {
     browser: Browsers.macOS('Chrome'),
     markOnlineOnConnect: false,
     syncFullHistory: false,
+    // poll votes are encrypted with the poll's secret; Baileys keeps the secrets of messages it
+    // sent, and this hook gives it ours from the poll store as a fallback (e.g. after a relink)
+    getMessage: async (key) => polls.messageFor(key?.id),
   })
   const current = sock
   current.ev.on('creds.update', saveCreds)
@@ -167,6 +183,22 @@ async function connect() {
       if (payload) forward(payload, msg.key)
     }
   })
+
+  // a customer tapped an option of one of our polls: Baileys has decrypted the vote
+  current.ev.on('messages.update', (updates) => {
+    for (const { key, update } of updates ?? []) {
+      if (!update?.pollUpdates?.length) continue
+      const record = polls.get(key?.id)
+      if (!record) {
+        log.debug({ id: key?.id }, 'vote on an unknown or expired poll ignored')
+        continue
+      }
+      for (const pollUpdate of update.pollUpdates) {
+        const payload = voteToInbound(key.id, record, pollUpdate)
+        if (payload) forward(payload, null)
+      }
+    }
+  })
 }
 
 const server = createBridgeServer({
@@ -190,6 +222,7 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, () => {
     stopping = true
     clearTimeout(reconnectTimer)
+    polls.flush()
     try {
       sock?.end(undefined)
     } catch {
