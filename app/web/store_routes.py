@@ -488,7 +488,8 @@ async def place_order(request: Request, c: ContainerDep,
         return _checkout_page(request, c, values=values, errors=errors, status_code=422,
                               account=account)
     assert name and phone and address and method
-    if not limits.phones.allow(phone):
+    # only placed orders count against the phone: refused tries (minimum, age box) do not
+    if not limits.phones.has_room(phone):
         return _too_many(request, c, "place the order")
     co = Checkout(nonce=nonce, quantities=quantities, name=name, phone=phone,
                   address=address, landmark=landmark,
@@ -502,6 +503,7 @@ async def place_order(request: Request, c: ContainerDep,
         return _checkout_page(request, c, values=values, errors=exc.errors, status_code=422,
                               account=account)
     if created:
+        limits.phones.allow(phone)
         background.add_task(store.notify_placed, order)
         if account is not None and phone == account.phone:
             accounts = _accounts(c)

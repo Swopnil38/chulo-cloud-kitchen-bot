@@ -328,6 +328,15 @@ def test_rate_limit_per_phone(make_container) -> None:
     assert codes == [303, 303, 429] and len(orders(c)) == 2
 
 
+def test_refused_checkouts_do_not_use_up_the_phone_limit(make_container) -> None:
+    c = make_container(public_base_url=BASE, store_max_orders_per_phone_hour=2)
+    with TestClient(create_app(c), base_url=BASE, follow_redirects=False) as web:
+        refused = [place(web, c, cart="DRK-WATER:1").status_code for _ in range(3)]
+        assert refused == [422, 422, 422]
+        assert place(web, c).status_code == 303
+    assert len(orders(c)) == 1
+
+
 def test_rate_limit_per_address(web, container) -> None:
     codes = [place(web, container, phone="98000000" + f"{i:02d}").status_code for i in range(11)]
     assert codes.count(429) == 1 and codes[-1] == 429
