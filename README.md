@@ -44,6 +44,14 @@ QR**, then adds the order to a monthly **Excel** file, **prints a kitchen ticket
 * **Tap-to-order page**: WhatsApp customers get a personal, signed link (valid 2 hours) to a phone-first
   menu with + / - buttons, a running total and a short checkout; the order follows the same rules as the
   chat and the receipt arrives in WhatsApp.
+* **Web store at your own address**: an app-like shop for one kitchen with search, **Food** and
+  **Liquor** doors, offers (percent off, buy X get Y, free delivery over an amount, all in
+  `data/offers.yaml`), a cart priced by the server, checkout with *as soon as possible* or *later today*,
+  order tracking, optional login by mobile number (test mode for your own test numbers until real SMS is set
+  up), saved addresses, and an installable home-screen app. Web orders land on the same board, printer
+  and Excel ([docs/WEB_STORE.md](docs/WEB_STORE.md)).
+* **Liquor, by the rules**: its own section behind an 18+ check, selling hours and dry days, an
+  "I am 18+" box at checkout and **LIQUOR - CHECK ID** on the ticket, board and Excel.
 * **Tap instead of type on the free WhatsApp bridge**: choices arrive as WhatsApp polls the customer taps;
   typed numbers keep working.
 * **Understands typed orders** in English and romanised Nepali (*"2 chicken momo ra 1 coke"*,
@@ -59,18 +67,20 @@ QR**, then adds the order to a monthly **Excel** file, **prints a kitchen ticket
   meter, Excel export, menu reload without restart.
 * **Keeps WhatsApp free**: counts every billable reply, goes lean near the free 1,000 per month, never
   sends paid templates or messages outside the 24-hour window.
-* **Safe by default**: webhook signatures checked, signed pay links, only the customer home page, `/privacy`,
-  `/webhooks`, `/pay`, the signed `/o/` order links and `/healthz` exposed through the tunnel, phone numbers masked in logs, PII purge script.
+* **Safe by default**: webhook signatures checked, signed pay links, only the store pages, `/privacy`,
+  `/webhooks`, `/pay`, the signed `/o/` order links and `/healthz` exposed through the tunnel (the
+  kitchen board and internal paths stay private), phone numbers masked in logs, PII purge script.
 * **Easy to run**: one-command setup, a doctor that checks everything, auto-start on macOS/Linux/Windows,
   daily backups, optional Docker.
 
 ## Screenshots
 
-<img src="docs/images/home-mobile.png" width="300" alt="Kitchen home page on a phone: clay header with a lit stove, kitchen name, Open now, a green Order on WhatsApp button, then delivery fee, free delivery, minimum order and payment methods on a paper slip">
+<img src="docs/images/store-home-mobile.png" width="300" alt="Web store home on a phone: Good afternoon greeting, search bar, a clay Food door and a dark Liquor door with an 18+ badge, and offer chits for 10% off momo and buy 2 get 1">
+<img src="docs/images/store-cart-mobile.png" width="300" alt="Web store cart on a phone: momo and beer with + and - buttons, offer discounts in green, free delivery and the total">
 
-*The public home page (`/`) at your tunnel address, e.g. `https://order.mykitchen.com`: open or
-closed right now, delivery terms, the full menu with prices and veg marks, and an "Order on WhatsApp"
-button (set `WHATSAPP_CHAT_NUMBER`). The stove's flame is lit only during order hours.*
+*The web store (`/`) at your tunnel address, e.g. `https://order.mykitchen.com`: search, Food and
+Liquor, offers, a cart priced by the server, checkout and tracking
+([docs/WEB_STORE.md](docs/WEB_STORE.md)).*
 
 <img src="docs/images/order-page-mobile.png" width="300" alt="Tap-to-order page on a phone: kitchen name, Pick your food, category tabs, momo dishes with veg and non-veg marks, prices and plus/minus buttons, and a dark order slip at the bottom with Rs 610, 3 dishes, Add Rs 1,390 for free delivery and a green Review order button">
 
@@ -244,10 +254,11 @@ webhooks. CI runs lint, tests, the docs check and the doctor on Python 3.11 and 
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Owner / IT | Install, Cloudflare Tunnel, auto-start, updates, backups, troubleshooting |
 | [docs/META_SETUP.md](docs/META_SETUP.md) | Owner | Meta business portfolio, app, tokens, webhooks, App Review |
 | [docs/WHATSAPP_WEB_BRIDGE.md](docs/WHATSAPP_WEB_BRIDGE.md) | Owner | Unofficial WhatsApp by QR code when the Cloud API is blocked: risks, setup, troubleshooting |
+| [docs/WEB_STORE.md](docs/WEB_STORE.md) | Owner | The web store: products and photos, offers, liquor settings and the law, test login and real SMS later |
 | [docs/CUSTOMIZING_MESSAGES.md](docs/CUSTOMIZING_MESSAGES.md) | Owner | Change the bot's wording (greeting, receipt, delivery time) in `data/messages.yaml` |
 | [docs/PAYMENTS_PRINTING_SETUP.md](docs/PAYMENTS_PRINTING_SETUP.md) | Owner | eSewa, Khalti, Fonepay, printer, Excel |
 | [docs/AI_SETUP.md](docs/AI_SETUP.md) | Owner | Ollama and free open-source models |
-| [docs/USER_GUIDE.md](docs/USER_GUIDE.md) | Kitchen staff | Using the kitchen board, Fonepay, reprint, alerts, Excel |
+| [docs/USER_GUIDE.md](docs/USER_GUIDE.md) | Kitchen staff | Using the kitchen board, web orders, liquor ID checks, Fonepay, reprint, alerts, Excel |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Developers | Design, data model, flows, security |
 | [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) | Developers | Module contracts and workstreams |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Developers | Decisions log |

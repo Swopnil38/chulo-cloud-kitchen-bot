@@ -187,7 +187,9 @@ def _menu_page(request: Request, c: Container, token: str, link: OrderLink, *,
                         "method": (PaymentMethod.COD if PaymentMethod.COD in methods
                                    else methods[0] if methods else PaymentMethod.COD).value}
     qty = quantities if quantities is not None else cart_qty
-    menu = [(cat, c.menu.available_items(cat.id)) for cat in c.menu.available_categories()]
+    # liquor needs the 18+ check: it is sold in the web store and the chat, not on this page
+    menu = [(cat, c.menu.available_items(cat.id)) for cat in c.menu.available_categories()
+            if not cat.is_liquor]
     has_saved = bool(saved["name"] and saved["address"])
     return c.templates.TemplateResponse(request, "order.html", {
         "kitchen_name": s.kitchen_name,

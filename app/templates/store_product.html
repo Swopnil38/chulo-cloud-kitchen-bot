@@ -1,0 +1,27 @@
+{% extends "store_base.html" %}
+{% from "_store.html" import art, meta, buy, card %}
+{% set item = product.item %}
+{% block title %}{{ item.name }} - {{ kitchen_name }}{% endblock %}
+{% block og_title %}{{ item.name }}, {{ money(item.price) }}{% endblock %}
+{% block description %}{{ item.name }}{{ (', ' ~ item.size) if item.size else '' }}: {{ money(item.price) }}. {{ item.description }}{% endblock %}
+{% block main %}
+<div{% if item.is_liquor %} data-gate="liquor"{% endif %}>
+<p class="crumb"><a href="/shop/{{ item.section }}#{{ product.category.id }}">{{ product.category.title }}</a></p>
+<article class="product" data-code="{{ item.code }}">
+  {{ art(product) }}
+  <div>
+    <h1>{{ item.name }}</h1>
+    {{ meta(item) }}
+    {% if item.description %}<p class="desc">{{ item.description }}</p>{% endif %}
+    {% if item.tags %}<ul class="tags">{% for tag in item.tags %}<li>{{ tag }}</li>{% endfor %}</ul>{% endif %}
+    {% if item.is_liquor %}<p class="note dark"><b>{{ liquor.min_age }}+ only.</b> ID checked at delivery.</p>{% endif %}
+    <div class="buyrow"><span class="price">{{ money(item.price) }}</span>{{ buy(product, ordering) }}</div>
+    {% if product.blocked %}<p class="note">{{ product.blocked }}</p>{% endif %}
+  </div>
+</article>
+{% if related %}
+<h2 class="sec-h">More {{ product.category.title }}</h2>
+<div class="grid">{% for cd in related %}{{ card(cd, money, ordering) }}{% endfor %}</div>
+{% endif %}
+</div>
+{% endblock %}

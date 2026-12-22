@@ -88,6 +88,23 @@ What customers should know (tell them if they ask):
 * If the kitchen is closed, they can look at the menu but *Place order* is greyed out.
 * "This order link has expired": send *menu* in the chat for a new link.
 
+## Orders from the website
+
+Orders placed on the website (your tunnel address) appear in the same lanes and print the same
+ticket, marked **via Web**. Look for three extras on the ticket and the card:
+
+* **LIQUOR - CHECK ID** (black badge *Liquor: check ID* on the board): the order has liquor. The rider
+  must see a photo ID showing the customer is 18 or older **before** handing over the bottles. No ID,
+  or under 18: keep the bottles, deliver the food only, and tell the kitchen so the bill is corrected.
+* **DELIVER AT 19:30** (yellow *Deliver at 19:30* badge): the customer chose a time later today. Start
+  cooking so it leaves on time, not straight away.
+* **Offer discount**: an offer was taken off. The total on the ticket is already the amount to
+  collect; do not take the offer off again.
+
+The customer follows the order on a tracking page that moves with your status buttons, so keep
+pressing *Cooking*, *Out for delivery* and *Delivered* as usual. If they call to ask, the order number
+is on their screen.
+
 ## Confirming a Fonepay payment
 
 Fonepay QR payments are not checked automatically. When a card shows **FONEPAY CLAIMED - verify**:

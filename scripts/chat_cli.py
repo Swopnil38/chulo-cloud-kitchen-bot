@@ -141,7 +141,8 @@ def main(argv: Sequence[str] | None = None, *, settings: Settings | None = None,
          inp: TextIO | None = None, out: TextIO | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m scripts.chat_cli",
                                      description="Chat with the bot in the terminal.")
-    parser.add_argument("--channel", choices=[c.value for c in Channel], default="cli")
+    parser.add_argument("--channel", choices=[c.value for c in Channel if c is not Channel.WEB],
+                        default="cli")
     parser.add_argument("--user", default=None, help="customer id (default depends on channel)")
     parser.add_argument("--no-llm", action="store_true", help="keyword NLU only, no AI model")
     parser.add_argument("--reset", action="store_true", help="start this user's chat fresh")

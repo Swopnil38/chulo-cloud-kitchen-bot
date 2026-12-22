@@ -209,3 +209,22 @@ web_order_empty: "Your cart is empty. Tap + next to a dish to add it."
 web_order_failed: "Sorry, the order could not be placed. Please try again, or order here in the WhatsApp chat."
 web_order_expired: "This order link has expired. Send *menu* on WhatsApp and we'll send you a new one."
 web_order_placed: "Order {ref} placed. The receipt is on its way to your WhatsApp too."
+
+# ---------- liquor ----------
+# asked once per chat before the first bottle; liquor needs an 18+ customer and an ID check
+age_question: |-
+  Liquor is sold only to customers aged *{age} or older*. The rider checks your ID at the door.
+  Are you {age} or older?
+opt_age_yes: "Yes, I am 18+"
+opt_age_no: "No"
+age_declined: "No problem. Here is the food menu."
+
+# ---------- web store orders (sent on WhatsApp to the phone typed at checkout) ----------
+store_placed_cod: |-
+  Namaste {name}! Your website order *{ref}* is confirmed and the kitchen has it.
+  Please keep *{total}* ready for the rider.
+  Track it: {url}
+store_placed_online: |-
+  Namaste {name}! Your website order *{ref}* is waiting for your {method} payment of *{total}*.
+  Pay and track it here: {url}
+store_liquor_id: "Your order has liquor: keep an ID ready, the rider checks you are {age} or older."

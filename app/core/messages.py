@@ -93,6 +93,12 @@ SPEC: dict[str, tuple[str, ...]] = {
     "web_order_link": ("url", "valid"), "web_order_hours": ("hours",),
     "web_order_minutes": ("minutes",), "web_order_empty": (), "web_order_failed": (),
     "web_order_expired": (), "web_order_placed": ("ref",),
+    # liquor (menu categories with section: liquor)
+    "age_question": ("age",), "opt_age_yes": (), "opt_age_no": (), "age_declined": (),
+    # web store orders, sent on WhatsApp to the phone typed at checkout
+    "store_placed_cod": ("name", "ref", "total", "url"),
+    "store_placed_online": ("name", "ref", "total", "method", "url"),
+    "store_liquor_id": ("age",),
 }
 
 # labels shown on buttons / list buttons: WhatsApp cuts them at 20 characters

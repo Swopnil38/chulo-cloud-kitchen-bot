@@ -1,0 +1,58 @@
+{% extends "store_base.html" %}
+{% from "_macros.html" import wa_glyph %}
+{% block title %}Order {{ order.order_ref }} - {{ kitchen_name }}{% endblock %}
+{% block extra_head %}{% if refresh %}<meta http-equiv="refresh" content="{{ refresh }}">{% endif %}{% endblock %}
+{% block searchbar %}{% endblock %}
+{% block main %}
+<div data-track data-ref="{{ order.order_ref }}" data-url="{{ track_url }}" data-total="{{ order.total }}" data-at="{{ order.created_at.isoformat() }}"{% if placed %} data-placed{% endif %}>
+{% if placed %}<p class="note ok" role="status"><b>Order placed.</b> {% if cod %}Keep {{ money(order.total) }} ready for the rider.{% elif awaiting %}One step left: pay below.{% endif %} This page updates by itself.</p>{% endif %}
+<div class="track-h"><h1 class="num">{{ order.order_ref }}</h1></div>
+<p class="state" data-status="{{ order.status.value }}">{{ status_text }}</p>
+{% if deliver_at and not cancelled %}<p class="when">Scheduled for <b>{{ deliver_at }}</b> today.</p>{% endif %}
+
+{% if cancelled %}
+<p class="note err">This order was cancelled.{% if kitchen_phone %} Questions? Call <a href="tel:{{ kitchen_phone }}">{{ kitchen_phone }}</a>.{% endif %}</p>
+{% else %}
+<ol class="steps">
+  {% for step in steps %}<li class="{{ step.state }}"{% if step.state == 'now' %} aria-current="step"{% endif %}><b>{{ step.label }}</b>{% if step.time %}<small>{{ step.time }}</small>{% endif %}</li>{% endfor %}
+</ol>
+{% endif %}
+
+{% if awaiting and not cancelled %}
+<section class="panel" aria-labelledby="pay-h">
+  <h2 id="pay-h">Payment</h2>
+  {% if pay_url %}
+  <p>Pay <b>{{ money(order.total) }}</b> with {{ method }} to send the order to the kitchen.</p>
+  <a class="btn wide" href="{{ pay_url }}" rel="noopener">Pay {{ money(order.total) }} with {{ method }}</a>
+  {% elif fonepay %}
+  {% if order.payment_claimed %}
+  <p class="note">Thanks! Our staff are checking your payment. This page updates when it is confirmed.</p>
+  {% else %}
+  <p>Scan this QR in any banking or wallet app and pay <b>{{ money(order.total) }}</b>. Write <b>{{ order.order_ref }}</b> in the remarks.</p>
+  <img class="qr" src="/pay/fonepay/qr.png" alt="Fonepay QR code for {{ kitchen_name }}" width="220" height="220">
+  <form method="post" action="/track/{{ order.order_ref }}/paid?t={{ token }}"><button class="btn wide" type="submit">I have paid</button></form>
+  {% endif %}
+  {% endif %}
+</section>
+{% endif %}
+
+<section class="panel" aria-labelledby="items-h">
+  <h2 id="items-h">Items</h2>
+  <ul class="lines">
+    {% for ln in order.lines %}<li class="line plain"><span class="line-name">{{ ln.qty }} &times; {{ ln.name }}</span><span class="price">{{ money(ln.line_total) }}</span></li>{% endfor %}
+  </ul>
+  <dl class="sum">
+    <dt>Items</dt><dd>{{ money(order.subtotal) }}</dd>
+    {% if order.discount %}<dt>Offers</dt><dd class="save">&minus;{{ money(order.discount) }}</dd>{% endif %}
+    <dt>Delivery</dt><dd>{{ money(order.delivery_fee) if order.delivery_fee else 'Free' }}</dd>
+    <dt>Total</dt><dd class="total">{{ money(order.total) }}</dd>
+    <dt>Payment</dt><dd>{{ method }}{{ ', paid' if paid else '' }}</dd>
+  </dl>
+  {% if order.age_check %}<p class="note dark"><b>Liquor in this order.</b> Keep an ID ready: the rider checks you are {{ min_age }} or older.</p>{% endif %}
+  <p class="area"><b>{{ order.customer_name }}</b>, {{ order.phone }}<br>{{ order.address }}{% if order.note %}<br>Note: {{ order.note }}{% endif %}</p>
+</section>
+{% if chat_url or kitchen_phone %}
+<p class="area">Need to change something? {% if kitchen_phone %}Call <a href="tel:{{ kitchen_phone }}">{{ kitchen_phone }}</a>{% endif %}{% if chat_url and kitchen_phone %} or {% endif %}{% if chat_url %}<a href="{{ chat_url }}" rel="noopener">message us on WhatsApp</a>{% endif %}.</p>
+{% endif %}
+</div>
+{% endblock %}

@@ -50,6 +50,9 @@
     <dd class="ref">{{ order_ref }}</dd>{% if amount %}<dd class="amt">{{ amount }}</dd>{% endif %}
   </dl>
   {% endif %}
+  {% if track_url %}
+  <a class="cta" href="{{ track_url }}">See your order</a>
+  {% endif %}
   {% if whatsapp_url %}
   <a class="cta" href="{{ whatsapp_url }}" rel="noopener">{{ wa_glyph() }}Return to WhatsApp</a>
   {% endif %}

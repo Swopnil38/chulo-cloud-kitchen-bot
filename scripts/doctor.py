@@ -206,6 +206,80 @@ def check_menu(settings) -> list[Check]:
     return rows
 
 
+def check_liquor(settings) -> Check:
+    from app.core.liquor import bad_dry_days, liquor_state
+    from app.core.menu import Menu, MenuError
+
+    try:
+        menu = Menu.load(settings.menu_file)
+    except (MenuError, OSError):
+        return Check("Liquor", SKIP, "menu not readable")
+    if not menu.has_liquor():
+        return Check("Liquor", SKIP, "no liquor categories in the menu")
+    if not settings.liquor_enabled:
+        return Check("Liquor", PASS, "LIQUOR_ENABLED=false: bottles hidden on the website and chat")
+    bad = bad_dry_days(settings)
+    if bad:
+        return Check("Liquor", WARN, f"LIQUOR_DRY_DAYS has entries that are not dates: "
+                     f"{', '.join(bad)[:120]}", "Write dry days as YYYY-MM-DD, comma separated")
+    state = liquor_state(clock_now(), settings)
+    raw = Path(settings.menu_file).read_text(encoding="utf-8")
+    if "SAMPLE DATA" in raw:
+        return Check("Liquor", WARN, "the liquor list and prices in the menu are still samples",
+                     "Put your own licensed stock and prices in data/menu.yaml "
+                     "(see docs/WEB_STORE.md), then remove the SAMPLE DATA comment")
+    return Check("Liquor", PASS, f"on sale {state.hours}, {settings.liquor_min_age}+ with ID "
+                 "(your excise licence is required)")
+
+
+def check_offers(settings) -> Check:
+    from app.core.menu import Menu, MenuError
+    from app.core.offers import load_offers
+
+    if not settings.offers_file:
+        return Check("Offers", SKIP, "OFFERS_FILE is empty: no offers on the website")
+    if not Path(settings.offers_file).exists():
+        return Check("Offers", SKIP, f"{settings.offers_file} not found: no offers")
+    try:
+        menu = Menu.load(settings.menu_file)
+    except (MenuError, OSError):
+        menu = None
+    offers, problems = load_offers(settings.offers_file, menu)
+    if problems:
+        return Check("Offers", WARN, f"{len(problems)} offer(s) skipped: {problems[0][:120]}",
+                     "Fix data/offers.yaml (see docs/WEB_STORE.md), then Reload menu")
+    raw = Path(settings.offers_file).read_text(encoding="utf-8")
+    if "SAMPLE OFFERS" in raw and offers:
+        return Check("Offers", WARN, f"{len(offers)} sample offers are live on the website",
+                     "Change or delete them in data/offers.yaml, then remove the SAMPLE OFFERS "
+                     "line")
+    return Check("Offers", PASS, f"{len(offers)} offer(s)")
+
+
+def check_login(settings) -> Check:
+    if settings.otp_mode == "sms":
+        return Check("Customer login", WARN, "OTP_MODE=sms but no SMS provider is built in yet: "
+                     "login codes cannot be sent", "Set OTP_MODE=test, or add an SMS provider "
+                     "(docs/WEB_STORE.md, Real SMS codes later)")
+    allowed = settings.test_login_phone_set
+    if not allowed:
+        note = "test mode with TEST_LOGIN_PHONES empty: customer login is off (guests order)"
+        status = WARN if settings.app_env == "prod" else PASS
+        return Check("Customer login", status, note,
+                     "Add your own test numbers to TEST_LOGIN_PHONES to try the login, or switch "
+                     "on real SMS codes" if status == WARN else "")
+    n = len(allowed)
+    return Check("Customer login", PASS,
+                 f"test mode: only {n} test number{'s' if n != 1 else ''} in TEST_LOGIN_PHONES "
+                 "can log in, no SMS")
+
+
+def clock_now():
+    from app.core.clock import utcnow
+
+    return utcnow()
+
+
 def check_database(settings) -> list[Check]:
     from sqlalchemy import func, select, text
 
@@ -392,6 +466,9 @@ def run_checks(settings, *, env_path: Path, http: httpx.Client | None,
     sections: list[Callable[[], Check | list[Check]]] = [
         lambda: check_secrets(settings),
         lambda: check_menu(settings),
+        lambda: check_liquor(settings),
+        lambda: check_offers(settings),
+        lambda: check_login(settings),
         lambda: check_database(settings),
         lambda: check_dir_writable("Excel folder", settings.excel_dir),
         lambda: check_dir_writable("Tickets folder", settings.tickets_dir),
