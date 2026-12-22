@@ -82,6 +82,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   cloudflared.
 - After updating, restart the bridge (`make bridge` or the LaunchAgent) so it can send polls. A bridge
   that was not restarted keeps getting numbered menus.
+- The tunnel example (`deploy/cloudflared/config.example.yml`) now routes every web store path. **Existing
+  installs:** copy its two new store rules into `deploy/cloudflared/config.yml`, then restart
+  cloudflared, or the store pages return 404 from Cloudflare.
 
 ## [0.3.0] - 2026-12-22
 
