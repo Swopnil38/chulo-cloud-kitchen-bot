@@ -1,0 +1,28 @@
+{% extends "store_base.html" %}
+{% from "_macros.html" import wa_glyph %}
+{% block title %}Profile - {{ kitchen_name }}{% endblock %}
+{% block searchbar %}{% endblock %}
+{% block main %}
+<h1 class="page-h">Profile</h1>
+<p class="lede">Saved only on this phone, to fill in checkout for you. We keep your order details as described in the <a href="/privacy">privacy policy</a>.</p>
+<form class="panel" data-profile>
+  <h2>Your details</h2>
+  <div class="field"><label for="pname">Name</label><input id="pname" name="name" type="text" autocomplete="name" maxlength="60"></div>
+  <div class="field"><label for="pphone">Mobile number</label><input id="pphone" name="phone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="20" placeholder="98XXXXXXXX"></div>
+  <div class="field"><label for="paddress">Address</label><textarea id="paddress" name="address" maxlength="300" rows="2"></textarea></div>
+  <div class="field"><label for="plandmark">Landmark</label><input id="plandmark" name="landmark" type="text" maxlength="80"></div>
+  <button class="btn wide" type="submit">Save details</button>
+  <p class="note ok" data-saved hidden role="status">Saved on this phone.</p>
+</form>
+<section class="panel" aria-labelledby="help-h">
+  <h2 id="help-h">Help</h2>
+  {% if chat_url %}<p><a class="btn wa wide" href="{{ chat_url }}" rel="noopener">{{ wa_glyph() }}Chat on WhatsApp</a></p>{% endif %}
+  {% if kitchen_phone %}<p><a class="btn ghost wide" href="tel:{{ kitchen_phone }}">Call {{ kitchen_phone }}</a></p>{% endif %}
+  <p><a href="/privacy">Privacy policy</a></p>
+</section>
+<section class="panel" aria-labelledby="clear-h">
+  <h2 id="clear-h">Clear this phone</h2>
+  <p class="lede">Removes your saved details, cart and order list from this phone. Orders already placed are not cancelled.</p>
+  <button class="btn ghost wide" type="button" data-clear>Clear my data</button>
+</section>
+{% endblock %}

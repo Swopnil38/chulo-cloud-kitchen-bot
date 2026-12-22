@@ -1,0 +1,10 @@
+{% extends "store_base.html" %}
+{% block title %}Cart - {{ kitchen_name }}{% endblock %}
+{% block searchbar %}{% endblock %}
+{% block main %}
+<h1 class="page-h">Your cart</h1>
+<div class="panel" data-cart-view="page">
+  <noscript><p class="note">The cart needs JavaScript. Turn it on, or order on WhatsApp.</p></noscript>
+  <p class="lede" data-loading>Loading your cart...</p>
+</div>
+{% endblock %}

@@ -1,0 +1,125 @@
+{# Web store building blocks: product card, placeholder art and tab icons. #}
+
+{% macro art(cd, size="") -%}
+<span class="art art-{{ cd.art }}">{% if cd.item.image %}<img src="/static/menu/{{ cd.item.image }}" alt="" loading="lazy" width="400" height="400">{% else %}<svg viewBox="0 0 120 120" aria-hidden="true" focusable="false"><use href="#art-{{ cd.art }}"/></svg>{% endif %}</span>
+{%- endmacro %}
+
+{% macro meta(item) -%}
+<p class="card-meta">{% if not item.is_liquor %}<i class="diet {{ 'veg' if item.veg else 'nonveg' }}" title="{{ 'Vegetarian' if item.veg else 'Contains meat or egg' }}"></i><span class="sr-only">{{ 'Vegetarian' if item.veg else 'Non-vegetarian' }}.</span>{% endif %}{% if item.size %}<span>{{ item.size }}{% if item.abv is not none %}, {{ '%g' % item.abv }}% alc{% endif %}</span>{% endif %}</p>
+{%- endmacro %}
+
+{% macro buy(cd, ordering) -%}
+{% if ordering %}<div class="buy" data-buy="{{ cd.item.code }}"><button class="add" type="button" data-add{% if cd.blocked %} disabled{% endif %} aria-label="Add {{ cd.item.name }}">Add</button></div>{% endif %}
+{%- endmacro %}
+
+{% macro card(cd, money, ordering, hidden=false) -%}
+<article class="card{{ ' off' if cd.blocked else '' }}" data-code="{{ cd.item.code }}" data-search="{{ cd.search_text }}"{% if hidden %} hidden{% endif %}>
+  <a class="card-link" href="/p/{{ cd.item.code }}" data-sheet="{{ cd.item.code }}">{{ art(cd) }}<span class="card-name">{{ cd.item.name }}</span></a>
+  {{ meta(cd.item) }}
+  <div class="card-foot"><span class="price">{{ money(cd.item.price) }}</span>{{ buy(cd, ordering) }}</div>
+  {% if cd.blocked %}<p class="card-note">{{ cd.blocked }}</p>{% endif %}
+</article>
+{%- endmacro %}
+
+{% macro search_glyph() -%}
+<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>
+{%- endmacro %}
+
+{% macro tab_icon(name) -%}
+<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+{%- if name == "home" %}<path d="M3 20h18"/><path d="M5 20V12a7 7 0 0 1 14 0v8"/><path d="M10 20v-3.5a2 2 0 0 1 4 0V20"/>
+{%- elif name == "search" %}<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/>
+{%- elif name == "cart" %}<path d="M5 8h14l-1.3 11.2a1 1 0 0 1-1 .8H7.3a1 1 0 0 1-1-.8Z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>
+{%- elif name == "orders" %}<path d="M6 3h12v18l-2-1.4-2 1.4-2-1.4-2 1.4-2-1.4L6 21Z"/><path d="M9 8h6M9 12h6M9 16h3"/>
+{%- else %}<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>{% endif %}
+</svg>
+{%- endmacro %}
+
+{# Placeholder art, one symbol per kind of dish or bottle. Flat shapes in the kitchen's own
+   colours; replaced by a photo when menu.yaml names an image. #}
+{% macro art_symbols() -%}
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="art-momo" viewBox="0 0 120 120">
+    <ellipse cx="60" cy="80" rx="46" ry="16" fill="#e6dac6"/><ellipse cx="60" cy="77" rx="40" ry="12" fill="#fbf6ec"/>
+    <path d="M30 76c0-14 7-22 15-22s15 8 15 22z" fill="#fff" stroke="#d9c7ad" stroke-width="2"/>
+    <path d="M60 74c0-16 8-25 17-25s17 9 17 25z" fill="#fff" stroke="#d9c7ad" stroke-width="2"/>
+    <path d="M45 54c-2 6-1 12 0 20M45 54c4 5 5 12 4 20M45 54c-6 5-8 12-8 20" stroke="#d9c7ad" stroke-width="1.6" fill="none"/>
+    <path d="M77 49c-2 7-1 15 0 23M77 49c5 6 6 14 5 23M77 49c-7 6-9 14-9 23" stroke="#d9c7ad" stroke-width="1.6" fill="none"/>
+    <circle cx="45" cy="54" r="2.5" fill="#d9c7ad"/><circle cx="77" cy="49" r="2.5" fill="#d9c7ad"/>
+    <ellipse cx="94" cy="86" rx="9" ry="4" fill="#d2321b"/>
+    <path d="M44 38c-3-5 3-7 0-12M58 34c-3-5 3-7 0-12M72 36c-3-5 3-7 0-12" stroke="#cdb9a0" stroke-width="2" fill="none" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="art-bowl" viewBox="0 0 120 120">
+    <path d="M22 58h76c0 22-17 36-38 36S22 80 22 58z" fill="#a9481f"/>
+    <path d="M22 58h76" stroke="#7e3313" stroke-width="3"/>
+    <path d="M30 57c5-8 10 0 15-8s10 0 15-8 10 0 15-8 10 0 15 6" stroke="#e9a322" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <path d="M32 55c6-5 10 2 16-4s10 2 16-4 10 2 16-4" stroke="#f2c25a" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <circle cx="44" cy="52" r="4" fill="#2e7d4f"/><circle cx="72" cy="50" r="3.5" fill="#d2321b"/>
+    <path d="M70 20 98 52M80 16l22 34" stroke="#7e3313" stroke-width="4" stroke-linecap="round"/>
+    <ellipse cx="60" cy="98" rx="20" ry="4" fill="#7e3313" opacity=".35"/>
+  </symbol>
+  <symbol id="art-thali" viewBox="0 0 120 120">
+    <circle cx="60" cy="62" r="44" fill="#b3a496"/><circle cx="60" cy="62" r="40" fill="#e6dac6"/>
+    <path d="M38 72c0-12 9-18 22-18s22 6 22 18z" fill="#fff"/>
+    <circle cx="40" cy="38" r="11" fill="#e9a322"/><circle cx="40" cy="38" r="8" fill="#f2c25a"/>
+    <circle cx="66" cy="32" r="10" fill="#2e7d4f"/><circle cx="66" cy="32" r="7" fill="#4c9a6a"/>
+    <circle cx="88" cy="48" r="9" fill="#a9481f"/><circle cx="88" cy="48" r="6" fill="#c25a2c"/>
+    <circle cx="88" cy="76" r="8" fill="#d2321b"/>
+    <path d="M30 86a34 34 0 0 0 26 12" stroke="#e9a322" stroke-width="6" stroke-linecap="round" fill="none"/>
+  </symbol>
+  <symbol id="art-skewer" viewBox="0 0 120 120">
+    <path d="M18 92 104 30" stroke="#7e3313" stroke-width="4" stroke-linecap="round"/>
+    <rect x="30" y="68" width="18" height="16" rx="5" transform="rotate(-36 39 76)" fill="#a9481f"/>
+    <rect x="48" y="55" width="18" height="16" rx="5" transform="rotate(-36 57 63)" fill="#7e3313"/>
+    <rect x="66" y="42" width="18" height="16" rx="5" transform="rotate(-36 75 50)" fill="#a9481f"/>
+    <circle cx="44" cy="71" r="2.5" fill="#2e7d4f"/><circle cx="80" cy="45" r="2.5" fill="#2e7d4f"/>
+    <path d="M40 104c-6-6 2-10-2-16 8 4 10 10 6 16M60 104c-7-7 3-12-1-20 9 5 11 13 7 20M80 104c-6-6 2-10-2-16 8 4 10 10 6 16" fill="#f26b1d"/>
+    <path d="M24 106h72" stroke="#1c1714" stroke-width="4" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="art-glass" viewBox="0 0 120 120">
+    <path d="M38 30h44l-6 66a6 6 0 0 1-6 5H50a6 6 0 0 1-6-5z" fill="#fbf6ec" stroke="#b3a496" stroke-width="2.5"/>
+    <path d="M41 48h38l-4 48a5 5 0 0 1-5 4H50a5 5 0 0 1-5-4z" fill="#c98b5b"/>
+    <path d="M41 48h38" stroke="#fbf6ec" stroke-width="3"/>
+    <path d="M54 22c-3-4 2-6 0-10M66 22c-3-4 2-6 0-10" stroke="#b3a496" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <path d="M86 70c10 0 12 14 2 16" stroke="#b3a496" stroke-width="3" fill="none"/>
+  </symbol>
+  <symbol id="art-beer" viewBox="0 0 120 120">
+    <ellipse cx="60" cy="104" rx="30" ry="5" fill="#000" opacity=".35"/>
+    <path d="M53 14h14v16c0 6 9 10 9 22v48a4 4 0 0 1-4 4H48a4 4 0 0 1-4-4V52c0-12 9-16 9-22z" fill="#7a4a12"/>
+    <path d="M53 14h14v16c0 6 9 10 9 22v48a4 4 0 0 1-4 4H48a4 4 0 0 1-4-4V52c0-12 9-16 9-22z" fill="url(#amber)"/>
+    <rect x="52" y="10" width="16" height="6" rx="2" fill="#e9a322"/>
+    <rect x="44" y="60" width="32" height="24" rx="2" fill="#fbf6ec"/><rect x="48" y="66" width="24" height="4" rx="2" fill="#a9481f"/><rect x="51" y="74" width="18" height="3" rx="1.5" fill="#b3a496"/>
+    <path d="M70 50v40" stroke="#fff" stroke-width="3" opacity=".25" stroke-linecap="round"/>
+    <defs><linearGradient id="amber" x1="0" x2="1"><stop offset="0" stop-color="#b8661a"/><stop offset=".55" stop-color="#e9a322"/><stop offset="1" stop-color="#8a4f10"/></linearGradient></defs>
+  </symbol>
+  <symbol id="art-spirit" viewBox="0 0 120 120">
+    <ellipse cx="60" cy="104" rx="32" ry="5" fill="#000" opacity=".35"/>
+    <rect x="53" y="12" width="14" height="8" rx="2" fill="#1c1714" stroke="#e9a322" stroke-width="1.5"/>
+    <path d="M54 20h12v10l16 10v58a4 4 0 0 1-4 4H42a4 4 0 0 1-4-4V40l16-10z" fill="#c27a1c"/>
+    <path d="M38 56h44v28H38z" fill="#1c1714"/><path d="M38 56h44M38 84h44" stroke="#e9a322" stroke-width="1.5"/>
+    <path d="M52 64h16M48 72h24" stroke="#e9a322" stroke-width="3" stroke-linecap="round"/>
+    <path d="M74 44v50" stroke="#fff" stroke-width="3" opacity=".22" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="art-wine" viewBox="0 0 120 120">
+    <ellipse cx="60" cy="104" rx="34" ry="5" fill="#000" opacity=".35"/>
+    <path d="M47 8h10v26c0 8 9 12 9 22v44a3 3 0 0 1-3 3H41a3 3 0 0 1-3-3V56c0-10 9-14 9-22z" fill="#4a1420"/>
+    <rect x="46" y="6" width="12" height="9" rx="2" fill="#a9481f"/>
+    <rect x="38" y="64" width="28" height="22" rx="2" fill="#fbf6ec"/><path d="M44 72h16M46 78h12" stroke="#4a1420" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M76 52h22c0 14-4 22-11 22s-11-8-11-22z" fill="#fbf6ec" opacity=".9"/>
+    <path d="M77 60h20c-1 9-5 13-10 13s-9-4-10-13z" fill="#8c1d2c"/>
+    <path d="M87 74v22M79 98h16" stroke="#fbf6ec" stroke-width="2.5" stroke-linecap="round" opacity=".9"/>
+  </symbol>
+  <symbol id="door-food" viewBox="0 0 120 120">
+    <path d="M14 104C14 58 34 30 60 30s46 28 46 74z" fill="#fbf6ec" opacity=".16"/>
+    <path d="M38 104c0-24 9-36 22-36s22 12 22 36z" fill="#1c1714" opacity=".55"/>
+    <path d="M60 100c-11-5-10-16 0-26 0 8 10 10 10 18 0 5-4 8-10 8z" fill="#f26b1d"/>
+    <path d="M60 99c-5-3-5-8 0-13 0 4 5 5 5 9 0 3-2 4-5 4z" fill="#e9a322"/>
+  </symbol>
+  <symbol id="door-liquor" viewBox="0 0 120 120">
+    <path d="M40 24h8v14c0 5 7 8 7 16v46a3 3 0 0 1-3 3H36a3 3 0 0 1-3-3V54c0-8 7-11 7-16z" fill="#e9a322" opacity=".9"/>
+    <path d="M70 18h10v10l12 8v64a3 3 0 0 1-3 3H61a3 3 0 0 1-3-3V36l12-8z" fill="#c27a1c"/>
+    <rect x="58" y="56" width="34" height="20" fill="#1c1714" opacity=".7"/>
+    <path d="M33 66h22" stroke="#1c1714" stroke-width="10" opacity=".55"/>
+  </symbol>
+</svg>
+{%- endmacro %}

@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% from "_macros.html" import chulo_mark, favicon, wa_glyph %}
+{% from "_store.html" import art_symbols, search_glyph, tab_icon %}
+{% set browse = page in ("home", "search", "product", "shop-food", "shop-liquor") %}
+{% block robots %}{{ 'index, follow' if browse else 'noindex, nofollow' }}{% endblock %}
+{% block referrer %}same-origin{% endblock %}
+{% block head %}
+{%- set desc = (tagline ~ ' ' if tagline else '') ~ 'Order online for delivery: search the menu, add to cart and pay cash on delivery or online. Open ' ~ state.hours ~ '.' %}
+<meta name="description" content="{% block description %}{{ desc }}{% endblock %}">
+<link rel="icon" href="{{ favicon() }}">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="{{ kitchen_name[:12] }}">
+<link rel="stylesheet" href="/static/store/store.css?v={{ asset_v }}">
+{% if browse %}
+<link rel="canonical" href="{{ page_url }}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="{{ kitchen_name }}">
+<meta property="og:title" content="{% block og_title %}{{ kitchen_name }}: order online{% endblock %}">
+<meta property="og:description" content="{{ desc }}">
+<meta property="og:url" content="{{ page_url }}">
+<meta property="og:image" content="{{ og_image }}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A clay stove with a lit flame">
+<meta name="twitter:card" content="summary_large_image">
+{% endif %}
+{% block extra_head %}{% endblock %}
+<script src="/static/store/store.js?v={{ asset_v }}" defer></script>
+{% endblock %}
+{% block body_class %}store{% endblock %}
+{% block body %}
+{{ art_symbols() }}
+<a class="skip" href="#main">Skip to content</a>
+<div class="masthead">
+<header class="top">
+  <a class="brand" href="/" aria-label="{{ kitchen_name }}, home">{{ chulo_mark(30) }}<span>{{ kitchen_name }}</span></a>
+  <span class="pill {{ 'on' if state.is_open else 'off' }}" data-open="{{ 'yes' if state.is_open else 'no' }}">{{ 'Open' if state.is_open else 'Closed' }}</span>
+  <nav class="topnav" aria-label="Store">
+    <a href="/"{% if page == 'home' %} aria-current="page"{% endif %}>Home</a>
+    {% if ordering %}<a href="/cart"{% if page in ('cart', 'checkout') %} aria-current="page"{% endif %}>Cart<span class="badge" data-cart-count hidden></span></a>{% endif %}
+    <a href="/orders"{% if page in ('orders', 'track') %} aria-current="page"{% endif %}>Orders</a>
+    <a href="/profile"{% if page == 'profile' %} aria-current="page"{% endif %}>Profile</a>
+  </nav>
+</header>
+{% block searchbar %}
+<div class="searchbar">
+  <form class="search" action="/search" method="get" role="search">
+    {{ search_glyph() }}
+    <label class="sr-only" for="q">Search the menu</label>
+    <input id="q" name="q" type="search" value="{{ q }}" placeholder="Search momo, thukpa{{ ', beer' if has_liquor else '' }}..." autocomplete="off" enterkeyhint="search" maxlength="60" data-search-input>
+  </form>
+</div>
+{% endblock %}
+</div>
+<div class="layout{{ '' if ordering and page not in ('cart', 'checkout', 'track') else ' solo' }}">
+  <main id="main" tabindex="-1">{% block main %}{% endblock %}</main>
+  {% if ordering and page not in ('cart', 'checkout', 'track') %}
+  <aside class="sidecart" aria-label="Your cart"><div class="panel" data-cart-view="side"><h2>Your cart</h2><p class="lede">Tap Add on a dish and it shows up here.</p></div></aside>
+  {% endif %}
+</div>
+<footer class="foot">
+  <span>Prices in Nepali rupees. <a href="/privacy">Privacy policy</a>{% if kitchen_phone %} <a href="tel:{{ kitchen_phone }}">Call {{ kitchen_phone }}</a>{% endif %}</span>
+  <span class="made">{{ chulo_mark(16) }}Powered by Chulo</span>
+</footer>
+{% if ordering and page not in ('cart', 'checkout', 'track') %}<a class="cartbar" href="/cart" data-cartbar hidden><span><b data-cart-total></b> <span data-cart-items></span></span><span>View cart</span></a>{% endif %}
+<nav class="tabs" aria-label="Store">
+  <a href="/"{% if page in ('home', 'shop-food', 'shop-liquor', 'product') %} aria-current="page"{% endif %}>{{ tab_icon('home') }}Home</a>
+  <a href="/search"{% if page == 'search' %} aria-current="page"{% endif %}>{{ tab_icon('search') }}Search</a>
+  {% if ordering %}<a href="/cart"{% if page in ('cart', 'checkout') %} aria-current="page"{% endif %}>{{ tab_icon('cart') }}Cart<span class="badge" data-cart-count hidden></span></a>
+  {% elif order_url %}<a href="{{ order_url }}" rel="noopener">{{ tab_icon('cart') }}WhatsApp</a>{% endif %}
+  <a href="/orders"{% if page in ('orders', 'track') %} aria-current="page"{% endif %}>{{ tab_icon('orders') }}Orders</a>
+  <a href="/profile"{% if page == 'profile' %} aria-current="page"{% endif %}>{{ tab_icon('profile') }}Profile</a>
+</nav>
+{% if has_liquor %}
+<dialog class="agegate" id="agegate" aria-labelledby="agegate-h">
+  <form class="agegate-in" method="dialog">
+    <span class="num">{{ liquor.min_age }}+</span>
+    <h2 id="agegate-h">Are you {{ liquor.min_age }} or older?</h2>
+    <p>Liquor is sold only to adults. The rider checks your ID at the door and keeps the bottles if you can't show it.</p>
+    <button class="btn yes" value="yes">Yes, I am {{ liquor.min_age }} or older</button>
+    <button class="btn no" value="no">No, take me to food</button>
+  </form>
+</dialog>
+{% endif %}
+<dialog class="sheet" id="sheet" aria-labelledby="sheet-h">
+  <div class="sheet-in">
+    <form method="dialog"><button class="close" aria-label="Close">&times;</button></form>
+    <div data-sheet-body></div>
+  </div>
+</dialog>
+<script type="application/json" id="store-data">{{ catalogue | safe }}</script>
+{% endblock %}

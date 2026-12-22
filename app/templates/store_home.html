@@ -1,0 +1,65 @@
+{% extends "store_base.html" %}
+{% from "_macros.html" import wa_glyph %}
+{% from "_store.html" import card %}
+{% block title %}{{ kitchen_name }}: order online{% endblock %}
+{% block main %}
+{% set food_count = sections.food | map(attribute=1) | map("length") | sum %}
+{% set liquor_count = sections.liquor | map(attribute=1) | map("length") | sum %}
+<h1 class="sr-only">{{ kitchen_name }}</h1>
+<p class="status"><b>{{ 'Open now.' if state.is_open else 'Closed now.' }}</b> <span>{{ state.line }}</span></p>
+
+<nav class="doors{{ '' if has_liquor else ' one' }}" aria-label="Shop">
+  <a class="door food" href="/shop/food"><svg viewBox="0 0 120 120" aria-hidden="true" focusable="false"><use href="#door-food"/></svg><b>Food</b><small>{{ food_count }} dishes, cooked to order</small></a>
+  {% if has_liquor %}
+  <a class="door liquor" href="/shop/liquor" data-liquor-link><svg viewBox="0 0 120 120" aria-hidden="true" focusable="false"><use href="#door-liquor"/></svg><span class="age" aria-hidden="true">{{ liquor.min_age }}+</span><b>Liquor</b><small>{% if liquor.sellable %}{{ liquor_count }} bottles, ID checked at the door{% else %}{{ liquor.note }}{% endif %}</small></a>
+  {% endif %}
+</nav>
+<div data-a2hs hidden></div>
+
+{% if not ordering and order_url %}
+<p class="note">Online orders are paused. Order on WhatsApp instead: <a href="{{ order_url }}" rel="noopener">send "hi"</a>.</p>
+{% endif %}
+
+{% if sections.food %}
+<nav class="chips" aria-label="Food categories">
+  {% for cat, cards in sections.food %}<a href="#{{ cat.id }}">{{ cat.title }}</a>{% endfor %}
+</nav>
+
+{% if popular %}
+<h2 class="sec-h" id="popular">Popular</h2>
+<div class="row" data-filterable>
+  {% for cd in popular %}{{ card(cd, money, ordering) }}{% endfor %}
+</div>
+{% endif %}
+
+{% for cat, cards in sections.food %}
+<section aria-labelledby="{{ cat.id }}">
+  <h2 class="sec-h" id="{{ cat.id }}">{{ cat.title }}</h2>
+  <div class="grid" data-filterable>
+    {% for cd in cards %}{{ card(cd, money, ordering) }}{% endfor %}
+  </div>
+</section>
+{% endfor %}
+<p class="empty" data-no-results hidden><b>Nothing matches</b>Try another word, or <a href="/search">search everything</a>.</p>
+{% else %}
+<p class="empty"><b>The menu is being updated</b>Message us on WhatsApp to ask what we are cooking today.</p>
+{% endif %}
+
+<section class="ticket" aria-labelledby="how-h">
+  <h2 id="how-h">Delivery</h2>
+  <dl class="terms">
+    <div><dt>Order hours</dt><dd>{{ state.hours }}</dd></div>
+    <div><dt>Delivery charge</dt><dd>{{ money(fee) }}{% if free_above %}, free above {{ money(free_above) }}{% endif %}</dd></div>
+    {% if min_order %}<div><dt>Minimum order</dt><dd>{{ money(min_order) }}</dd></div>{% endif %}
+    {% if payments %}<div><dt>Pay with</dt><dd>{{ payments | join(', ') }}</dd></div>{% endif %}
+    {% if has_liquor %}<div><dt>Liquor</dt><dd>{{ liquor.hours }}, {{ liquor.min_age }}+ with ID</dd></div>{% endif %}
+  </dl>
+  {% if area or delivery_time %}<p class="area">{{ area }} {{ delivery_time }}</p>{% endif %}
+  {% if order_url %}
+  <p class="area">Prefer to chat? Order on WhatsApp, the bot shows the same menu.</p>
+  <a class="btn wa wide" href="{{ order_url }}" rel="noopener">{{ wa_glyph() }}Order on WhatsApp</a>
+  {% elif kitchen_phone %}
+  <p class="area" data-whatsapp="off">To order by phone, call <a href="tel:{{ kitchen_phone }}">{{ kitchen_phone }}</a>.</p>
+  {% endif %}
+</section>
+{% endblock %}

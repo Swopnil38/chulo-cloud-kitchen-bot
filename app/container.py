@@ -19,6 +19,7 @@ from app.core.budget import MessageBudget
 from app.core.conversation import ConversationEngine
 from app.core.menu import Menu
 from app.core.orders import OrderService
+from app.core.store import StoreService
 from app.db.base import init_db, make_engine, make_session_factory
 from app.kitchen.sink import build_order_sink
 from app.payments.service import build_payment_service
@@ -42,6 +43,7 @@ class Container:
     nlu: NLU
     engine: ConversationEngine
     templates: Jinja2Templates
+    store: StoreService | None = None
 
     def reload_menu(self, menu: Menu) -> None:
         """The only way to swap the menu at runtime."""
@@ -84,7 +86,10 @@ def build_container(settings: Settings | None = None, *,
     engine = ConversationEngine(settings=settings, session_factory=session_factory, menu=menu,
                                 nlu=nlu, payments=payments, orders=orders, budget=budget)
     templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
+    store = StoreService(settings=settings, orders=orders, payments=payments,
+                         notifier=notifier)
     return Container(settings=settings, http=http, engine_db=engine_db,
                      session_factory=session_factory, menu=menu, faq_text=faq_text,
                      budget=budget, notifier=notifier, sink=sink, orders=orders,
-                     payments=payments, nlu=nlu, engine=engine, templates=templates)
+                     payments=payments, nlu=nlu, engine=engine, templates=templates,
+                     store=store)

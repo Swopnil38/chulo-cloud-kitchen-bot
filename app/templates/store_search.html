@@ -1,0 +1,11 @@
+{% extends "store_base.html" %}
+{% from "_store.html" import card %}
+{% block title %}{{ ('"' ~ q ~ '" - ') if q else '' }}Search - {{ kitchen_name }}{% endblock %}
+{% block main %}
+<h1 class="page-h">Search</h1>
+<p class="lede" data-result-count>{% if q %}{{ found_count }} {{ 'result' if found_count == 1 else 'results' }} for "{{ q }}".{% else %}Everything on the menu. Type above to narrow it down.{% endif %}</p>
+<div class="grid" data-filterable data-search-page>
+  {% for cd in cards %}{{ card(cd, money, ordering, hidden=cd.item.code not in found) }}{% endfor %}
+</div>
+<p class="empty" data-no-results{% if found_count %} hidden{% endif %}><b>Nothing matches</b>Try "momo", "veg", "soup"{{ ' or "beer"' if has_liquor else '' }}.</p>
+{% endblock %}

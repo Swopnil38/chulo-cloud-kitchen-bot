@@ -1,0 +1,49 @@
+{% extends "store_base.html" %}
+{% block title %}Checkout - {{ kitchen_name }}{% endblock %}
+{% block searchbar %}{% endblock %}
+{% macro field_error(name) %}{% if errors[name] %}<p class="err" id="{{ name }}-err">{{ errors[name] }}</p>{% endif %}{% endmacro %}
+{% block main %}
+<h1 class="page-h">Checkout</h1>
+{% if errors.form %}<p class="note err" role="alert">{{ errors.form }}</p>{% endif %}
+<form method="post" action="/checkout" class="checkout" data-checkout novalidate>
+  <input type="hidden" name="k" value="{{ form_token }}">
+  <input type="hidden" name="cart" value="{{ values.cart }}" data-cart-field>
+  <div class="hp" aria-hidden="true"><label for="website">Leave this empty</label><input id="website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
+
+  <section class="panel" aria-labelledby="sum-h">
+    <h2 id="sum-h">Your order</h2>
+    <div data-cart-view="summary"><noscript><p class="note">Checkout needs JavaScript. Turn it on, or order on WhatsApp.</p></noscript></div>
+    <p><a href="/cart">Change cart</a></p>
+  </section>
+
+  <section class="panel" aria-labelledby="to-h">
+    <h2 id="to-h">Deliver to</h2>
+    <div class="field{{ ' bad' if errors.name }}"><label for="name">Name</label>
+      <input id="name" name="name" type="text" autocomplete="name" required maxlength="60" value="{{ values.name }}"{% if errors.name %} aria-invalid="true" aria-describedby="name-err"{% endif %}>{{ field_error('name') }}</div>
+    <div class="field{{ ' bad' if errors.phone }}"><label for="phone">Mobile number <span class="hint">for the rider and your WhatsApp receipt</span></label>
+      <input id="phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel" required maxlength="20" placeholder="98XXXXXXXX" value="{{ values.phone }}"{% if errors.phone %} aria-invalid="true" aria-describedby="phone-err"{% endif %}>{{ field_error('phone') }}</div>
+    <div class="field{{ ' bad' if errors.address }}"><label for="address">Address <span class="hint">area, street, house or flat</span></label>
+      <textarea id="address" name="address" autocomplete="street-address" required maxlength="300" rows="2"{% if errors.address %} aria-invalid="true" aria-describedby="address-err"{% endif %}>{{ values.address }}</textarea>{{ field_error('address') }}</div>
+    <div class="field"><label for="landmark">Landmark <span class="hint">optional, e.g. opposite the temple</span></label>
+      <input id="landmark" name="landmark" type="text" maxlength="{{ max_landmark }}" value="{{ values.landmark }}"></div>
+    <div class="field"><label for="note">Note for the kitchen <span class="hint">optional, e.g. less spicy</span></label>
+      <input id="note" name="note" type="text" maxlength="200" value="{{ values.note }}"></div>
+  </section>
+
+  <section class="panel" aria-labelledby="pay-h">
+    <h2 id="pay-h">Payment</h2>
+    <fieldset class="field{{ ' bad' if errors.method }}"><legend class="sr-only">Payment method</legend>
+      {% for value, label in methods %}
+      <label class="choice"><input type="radio" name="method" value="{{ value }}"{% if values.method == value %} checked{% endif %}><span>{{ label }}{% if value == 'cod' %}<br><small class="hint">Pay the rider in cash</small>{% elif value == 'fonepay' %}<br><small class="hint">Scan our QR after placing the order</small>{% else %}<br><small class="hint">Pay online right after placing the order</small>{% endif %}</span></label>
+      {% endfor %}
+      {{ field_error('method') }}
+    </fieldset>
+    <div class="field{{ ' bad' if errors.age }}" data-age-field{% if not errors.age and values.age != 'yes' %} hidden{% endif %}>
+      <label class="choice agree"><input type="checkbox" name="age" value="yes"{% if values.age == 'yes' %} checked{% endif %}><span>I am {{ liquor.min_age }} or older and will show ID to the rider. The liquor is for me or another adult.</span></label>
+      {{ field_error('age') }}
+    </div>
+    <button class="btn wide" type="submit" data-place>Place order</button>
+    <p class="area">By placing the order you agree to pay the total shown. <a href="/privacy">How we use your details</a>.</p>
+  </section>
+</form>
+{% endblock %}
