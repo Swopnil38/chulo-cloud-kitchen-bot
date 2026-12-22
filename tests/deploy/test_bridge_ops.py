@@ -197,3 +197,11 @@ def test_bridge_listens_on_loopback_only():
     text = (BRIDGE / "lib" / "config.js").read_text()
     assert "host: '127.0.0.1'" in text
     assert "BRIDGE_HOST" not in text
+
+
+def test_setup_env_generates_a_web_order_secret(tmp_path):
+    example = tmp_path / ".env.example"
+    example.write_text("WEB_ORDER_SECRET=\n")
+    made = setup_env.prepare(tmp_path / ".env", example, io.StringIO())
+    assert len(made["WEB_ORDER_SECRET"]) >= 40
+    assert "WEB_ORDER_SECRET=\n" in (ROOT / ".env.example").read_text()

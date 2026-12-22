@@ -130,6 +130,14 @@ class Settings(BaseSettings):
     printer_columns: int = 48
     print_copies: int = 1
 
+    # ---- tap-to-order web page (/o/<token>) ----
+    # the bot sends WhatsApp customers a personal link to a menu page with + / - buttons
+    web_order_enabled: bool = True
+    web_order_channels: str = "whatsapp"
+    # HMAC key for the links; empty = derived from APP_SECRET_KEY (setup scripts fill it in)
+    web_order_secret: str = ""
+    web_order_link_minutes: int = 120
+
     # ---- kitchen screen ----
     kitchen_username: str = "kitchen"
     kitchen_password: str = ""
@@ -165,6 +173,11 @@ class Settings(BaseSettings):
             except ValueError:
                 continue
         return out
+
+    def web_order_for(self, channel: Channel) -> bool:
+        """True when customers on `channel` get tap-to-order links (prod: https links only)."""
+        return (self.web_order_enabled and channel.value in _csv(self.web_order_channels)
+                and (self.app_env == "dev" or self.public_base_url.startswith("https://")))
 
     @property
     def whatsapp_web_bridge(self) -> bool:

@@ -3,7 +3,7 @@
     python -m scripts.setup_env [--env .env] [--example .env.example]
 
 Only empty values are filled (APP_SECRET_KEY, META_VERIFY_TOKEN, KITCHEN_PASSWORD,
-BRIDGE_TOKEN); nothing
+BRIDGE_TOKEN, WEB_ORDER_SECRET); nothing
 you have typed is ever changed. Safe to run again.
 """
 from __future__ import annotations
@@ -23,6 +23,7 @@ GENERATED = {
     "META_VERIFY_TOKEN": lambda: secrets.token_urlsafe(24),
     "KITCHEN_PASSWORD": lambda: secrets.token_urlsafe(9),
     "BRIDGE_TOKEN": lambda: secrets.token_hex(24),
+    "WEB_ORDER_SECRET": lambda: secrets.token_urlsafe(32),
 }
 DATA_DIRS = ("data", "data/orders", "data/tickets", "data/logs")
 
