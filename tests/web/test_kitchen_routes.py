@@ -266,7 +266,7 @@ def test_reprint_when_printing_off(make_container, settings) -> None:
 
 def test_menu_reload_ok_and_invalid(web, kc, tmp_path) -> None:
     r = _post(web, "/kitchen/menu/reload")
-    assert "Menu%20reloaded" in r.headers["location"]
+    assert "Menu%20and%20messages%20reloaded" in r.headers["location"]
     bad = tmp_path / "bad.yaml"
     bad.write_text("categories: nope\n")
     old = kc.menu
@@ -274,6 +274,18 @@ def test_menu_reload_ok_and_invalid(web, kc, tmp_path) -> None:
     r = _post(web, "/kitchen/menu/reload")
     assert "err=" in r.headers["location"]
     assert kc.menu is old
+
+
+def test_reload_keeps_old_wording_when_messages_are_broken(web, kc, tmp_path) -> None:
+    from app.core import messages
+
+    before = messages.current()
+    bad = tmp_path / "messages.yaml"
+    bad.write_text("hello: Hi {nobody}\n", encoding="utf-8")
+    kc.settings.messages_file = str(bad)
+    r = _post(web, "/kitchen/menu/reload")
+    assert "Messages%20not%20loaded" in r.headers["location"]
+    assert messages.current() is before
 
 
 def test_export_downloads_month(web, kc) -> None:
@@ -359,3 +371,21 @@ def test_board_keeps_scroll_position_across_refresh_and_actions(web) -> None:
     # navigation and the browser would jump to the top: the board restores its own scroll
     html = web.get("/kitchen", params={"msg": "x"}, auth=AUTH).text
     assert "sessionStorage" in html and "pagehide" in html and "scrollLeft" in html
+
+
+def test_board_shows_customers_waiting_for_staff_and_resumes_bot(web, kc) -> None:
+    from app.contracts import Channel, IncomingMessage
+
+    asyncio.run(kc.engine.handle(IncomingMessage(
+        channel=Channel.WHATSAPP, user_id="9779800000005", message_id="h-1", kind="text",
+        text="talk to staff", profile_name="Ram")))
+    page = web.get("/kitchen", auth=AUTH).text
+    assert "Wants staff since" in page and "WhatsApp: Ram (9779800000005)" in page
+    assert 'href="https://wa.me/9779800000005"' in page
+    m = re.search(r'action="/kitchen/handoffs/(\d+)/resume"', page)
+    assert m
+    r = _post(web, f"/kitchen/handoffs/{m.group(1)}/resume")
+    assert "Bot%20is%20answering" in r.headers["location"]
+    assert "Wants staff" not in web.get("/kitchen", auth=AUTH).text
+    r = _post(web, f"/kitchen/handoffs/{m.group(1)}/resume")
+    assert "err=" in r.headers["location"]
