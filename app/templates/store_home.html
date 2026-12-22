@@ -1,6 +1,6 @@
 {% extends "store_base.html" %}
 {% from "_macros.html" import wa_glyph %}
-{% from "_store.html" import card, offer_chit, search_form, cat_chips %}
+{% from "_store.html" import art, card, cat_chips, offer_chit, search_form %}
 {% block searchbar %}{% endblock %}
 {% block title %}{{ kitchen_name }}: order online{% endblock %}
 {% block main %}
@@ -8,22 +8,31 @@
 {% set liquor_count = sections.liquor | map(attribute=1) | map("length") | sum %}
 <h1 class="sr-only">{{ kitchen_name }}</h1>
 <section class="hero" aria-label="Welcome">
-  <p class="hello" data-greeting><span>{{ greeting }}.</span> {{ 'What can we cook for you?' if state.is_open else 'We are closed right now, have a look around.' }}</p>
+  <p class="hello" data-greeting><span class="hi">{{ greeting }}.</span><span class="crave">{{ 'Craving something?' if state.is_open else 'We are closed right now' }}</span></p>
   <p class="status"><b>{{ 'Open now' if state.is_open else 'Closed now' }}</b> <span>{{ state.line }}</span></p>
   {{ search_form(q, has_liquor, active_filter) }}
 </section>
 
 <nav class="doors{{ '' if has_liquor else ' one' }}" aria-label="Shop">
-  <a class="door food" href="/shop/food"><span class="door-ico"><svg viewBox="0 0 120 120" aria-hidden="true" focusable="false"><use href="#art-momo"/></svg></span><span class="door-txt"><b>Food</b><small>{{ food_count }} dishes, cooked to order</small></span>{% if offers %}<span class="door-tag">Hot deals</span>{% endif %}</a>
+  <a class="door food" href="/shop/food"><span class="door-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11h16a8 8 0 0 1-16 0Z"/><path d="M9 7c0-1.5 1-1.5 1-3M13 7c0-1.5 1-1.5 1-3"/><path d="M8 21h8"/></svg></span><span class="door-txt"><b>Food</b><small>{{ food_count }} dishes cooked fresh in our kitchen</small></span>{% if offers %}<span class="door-tag">Hot deals</span>{% else %}<span class="door-tag">Fresh</span>{% endif %}</a>
   {% if has_liquor %}
-  <a class="door liquor" href="/shop/liquor" data-liquor-link><span class="door-ico"><svg viewBox="0 0 120 120" aria-hidden="true" focusable="false"><use href="#art-beer"/></svg></span><span class="door-txt"><b>Liquor</b><small>{% if liquor.sellable %}{{ liquor_count }} bottles, ID checked at the door{% else %}{{ liquor.note }}{% endif %}</small></span><span class="door-tag age" aria-hidden="true">{{ liquor.min_age }}+</span></a>
+  <a class="door liquor" href="/shop/liquor" data-liquor-link><span class="door-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4v4l2 3v12a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V9l2-3Z"/><path d="M8 13h8"/></svg></span><span class="door-txt"><b>Liquor</b><small>{% if liquor.sellable %}{{ liquor_count }} bottles, ID checked at the door{% else %}{{ liquor.note }}{% endif %}</small></span><span class="door-tag age" aria-hidden="true">{{ liquor.min_age }}+</span></a>
   {% endif %}
 </nav>
+<nav class="minis" aria-label="Shortcuts">
+  {% for cat, cards in sections.food[:2] %}
+  <a class="mini" href="/shop/food?c={{ cat.id }}">{% if cards %}{{ art(cards[0]) }}{% endif %}<span><b>{{ cat.title }}</b><small>{{ cards | length }} on the menu</small></span></a>
+  {% endfor %}
+</nav>
+{% if sections.food %}
+<div class="sec-top"><div><h2 class="sec-h" id="cats-h">Explore the menu</h2></div><a class="see-all" href="/shop/food">See all</a></div>
+{{ cat_chips(sections.food, "Food categories", "food") }}
+{% endif %}
 <div data-a2hs hidden></div>
 
 {% if offers %}
 <section aria-labelledby="offers-h">
-  <h2 class="sec-h" id="offers-h">Offers</h2>
+  <div class="sec-top"><div><h2 class="sec-h" id="offers-h">Current offers</h2><p class="sec-sub">Applied in the cart automatically</p></div></div>
   <div class="chits">
     {% for o in offers %}{{ offer_chit(o, sections) }}{% endfor %}
   </div>
@@ -35,30 +44,22 @@
 {% endif %}
 
 {% if sections.food %}
-{{ cat_chips(sections.food, "Food categories") }}
-<nav class="pills" aria-label="Filter">
-  <a href="/search">All</a><a href="/search?f=under500">Under Rs 500</a>{% if offers %}<a href="/search?f=offers">Offers</a>{% endif %}
-</nav>
-
 {% if popular %}
-<h2 class="sec-h" id="popular">Popular</h2>
-<div class="row" data-filterable>
+<div class="sec-top"><div><h2 class="sec-h" id="popular">Trending in our kitchen</h2><p class="sec-sub">What people order most</p></div><a class="see-all" href="/shop/food">See all</a></div>
+<div class="list trend" data-filterable>
   {% for cd in popular %}{{ card(cd, money, ordering) }}{% endfor %}
 </div>
 {% endif %}
-
-{% for cat, cards in sections.food %}
-<section aria-labelledby="{{ cat.id }}">
-  <div class="sec-top"><h2 class="sec-h" id="{{ cat.id }}">{{ cat.title }}</h2><a class="see-all" href="/shop/food#{{ cat.id }}">See all<span class="sr-only"> {{ cat.title }}</span></a></div>
-  <div class="row" data-filterable>
-    {% for cd in cards %}{{ card(cd, money, ordering) }}{% endfor %}
-  </div>
-</section>
-{% endfor %}
 <p class="empty" data-no-results hidden><b>Nothing matches</b>Try another word, or <a href="/search">search everything</a>.</p>
 {% else %}
 <p class="empty"><b>The menu is being updated</b>Message us on WhatsApp to ask what we are cooking today.</p>
 {% endif %}
+
+<section class="join" aria-labelledby="join-h">
+  <h2 id="join-h">Order again in two taps</h2>
+  <p>Log in with your mobile number to keep your addresses and see every order you placed.</p>
+  <a class="btn light wide" href="/login?next=/orders">Log in to reorder</a>
+</section>
 
 <section class="panel info" aria-labelledby="how-h">
   <h2 id="how-h">Delivery</h2>

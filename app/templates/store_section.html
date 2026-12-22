@@ -1,19 +1,52 @@
 {% extends "store_base.html" %}
-{% from "_store.html" import card, cat_chips %}
+{% from "_store.html" import art, card, cat_chips, search_glyph %}
+{% from "_macros.html" import chulo_mark %}
 {% set liquor_page = section == 'liquor' %}
 {% block title %}{{ 'Liquor' if liquor_page else 'Food' }} - {{ kitchen_name }}{% endblock %}
 {% block og_title %}{{ 'Liquor' if liquor_page else 'Food' }} from {{ kitchen_name }}{% endblock %}
+{% block searchbar %}{% endblock %}
 {% block main %}
-<div{% if liquor_page %} data-gate="liquor" class="liquor-page"{% endif %}>
-<h1 class="page-h">{{ 'Liquor' if liquor_page else 'Food' }}</h1>
+<div class="{{ 'liquor-page' if liquor_page else 'food-page' }}"{% if liquor_page %} data-gate="liquor"{% endif %}>
+<h1 class="sr-only">{{ 'Liquor' if liquor_page else 'Food' }}</h1>
+<section class="banners" aria-label="{{ 'Liquor' if liquor_page else 'Food' }} highlights" data-carousel>
+  <div class="banner-track" data-carousel-track>
+    {% for cat, cards in (shown if one else sections[section])[:3] %}
+    <a class="banner b{{ loop.index }}" href="#{{ cat.id }}">
+      <span class="banner-txt"><small>{{ 'Tonight' if liquor_page else 'Fresh today' }}</small><b>{{ cat.title }}</b><span>{{ cards | length }} on the menu{% if cards and cards[0].offer %}, {{ cards[0].offer }}{% endif %}</span></span>
+      {% if cards %}<span class="banner-art">{{ art(cards[0]) }}</span>{% endif %}
+    </a>
+    {% endfor %}
+  </div>
+  <a class="banner-back" href="/" aria-label="Back to home"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></a>
+  <a class="banner-search" href="/search">{{ search_glyph() }}Search {{ 'drinks' if liquor_page else 'dishes' }}</a>
+  <div class="dots" aria-hidden="true">{% for cat, cards in (shown if one else sections[section])[:3] %}<i{% if loop.first %} class="on"{% endif %}></i>{% endfor %}</div>
+</section>
+
+{{ cat_chips(sections[section], "Categories", section, shown[0][0].id if one else "") }}
+
+<nav class="pills" aria-label="Filter" data-filter-pills>
+  <a href="/search" data-filter="" aria-current="true">All</a><a href="/search?f=under500" data-filter="under500">Under Rs 500</a>{% if not liquor_page %}<a href="/search?f=veg" data-filter="veg">Veg</a>{% endif %}<a href="/search?f=offers" data-filter="offers">Offers</a>
+</nav>
+<input type="search" class="sr-only" aria-hidden="true" tabindex="-1" data-search-input>
+
 {% if liquor_page %}
-<p class="note dark"><b>{{ liquor.min_age }}+ only.</b> Sold {{ liquor.hours }}. The rider checks ID at the door and keeps the bottles if the customer can't show it. Please drink responsibly.</p>
+<p class="strip dark"><b>{{ liquor.min_age }}+ only.</b> Sold {{ liquor.hours }}. The rider checks ID at the door and keeps the bottles if the customer can't show it. Please drink responsibly.</p>
 {% if not liquor.sellable %}<p class="note">{{ liquor.note }} You can still look around.</p>{% endif %}
 {% else %}
-<p class="lede">{{ tagline }}</p>
+<p class="strip">{{ state.line }}.{% if tagline %} {{ tagline }}{% endif %}</p>
 {% endif %}
-{{ cat_chips(sections[section], "Categories") }}
-{% for cat, cards in sections[section] %}
+
+<div class="kitchen-card">
+  {{ chulo_mark(40) }}
+  <p><b>{{ kitchen_name }}</b><small>{{ 'Bottle shop' if liquor_page else 'Cloud kitchen' }}{% if area %}, {{ area }}{% endif %}</small></p>
+  <span class="pill {{ 'on' if state.is_open else 'off' }}">{{ 'Open now' if state.is_open else 'Closed' }}</span>
+</div>
+
+{% if one %}<p class="crumb"><a href="/shop/{{ section }}">All {{ 'liquor' if liquor_page else 'food' }}</a></p>{% endif %}
+<nav class="cattabs" aria-label="Menu sections" data-cattabs{% if one %} hidden{% endif %}>
+  {% for cat, cards in sections[section] %}<a href="#{{ cat.id }}"{% if loop.first %} aria-current="true"{% endif %}>{{ cat.title }}</a>{% endfor %}
+</nav>
+{% for cat, cards in shown %}
 <section aria-labelledby="{{ cat.id }}">
   <h2 class="sec-h" id="{{ cat.id }}">{{ cat.title }}</h2>
   <div class="list" data-filterable>
@@ -21,6 +54,6 @@
   </div>
 </section>
 {% endfor %}
-<p class="empty" data-no-results hidden><b>Nothing matches</b>Try another word, or <a href="/search">search everything</a>.</p>
+<p class="empty" data-no-results hidden><b>Nothing matches</b>Try another filter, or <a href="/search">search everything</a>.</p>
 </div>
 {% endblock %}

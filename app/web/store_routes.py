@@ -330,11 +330,16 @@ async def section_page(section: str, request: Request, c: ContainerDep) -> Respo
     sections = _sections(c)
     if section not in sections or not sections[section]:
         raise HTTPException(status_code=404)
+    # ?c=<category id> opens one category like a restaurant page; anything else shows them all
+    cat_id = request.query_params.get("c", "")
+    shown = [g for g in sections[section] if g[0].id == cat_id] or sections[section]
     return _render(request, c, "store_section.html", _ctx(
-        request, c, f"shop-{section}", sections=sections, section=section))
+        request, c, f"shop-{section}", sections=sections, section=section, shown=shown,
+        one=len(shown) == 1 and bool(cat_id),
+        area=_first_sentence(faq_answer(c.faq_text, "Delivery area"))))
 
 
-FILTERS = {"": "All", "under500": "Under Rs 500", "offers": "Offers"}
+FILTERS = {"": "All", "under500": "Under Rs 500", "veg": "Veg", "offers": "Offers"}
 
 
 def _filter_ok(card: Card, f: str) -> bool:
@@ -342,6 +347,8 @@ def _filter_ok(card: Card, f: str) -> bool:
         return card.item.price < 500
     if f == "offers":
         return bool(card.offer)
+    if f == "veg":
+        return card.item.veg and not card.item.is_liquor
     return True
 
 

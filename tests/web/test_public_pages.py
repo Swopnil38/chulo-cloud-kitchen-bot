@@ -32,9 +32,10 @@ def test_home_shows_menu_terms_and_order_button(make_container) -> None:
     assert 'href="https://wa.me/9779812345678?text=hi"' in html
     for cat in c.menu.available_categories():
         if not cat.is_liquor:            # bottles live on /shop/liquor
-            assert f'id="{cat.id}"' in html
+            assert f'href="/shop/food?c={cat.id}"' in html   # category bubbles
     assert "Chicken Steam Momo" in html and "Rs 220" in html
-    assert 'class="diet veg"' in html and 'class="diet nonveg"' in html
+    food = _get(c, "/shop/food").text                                   # full menu with marks
+    assert 'class="diet veg"' in food and 'class="diet nonveg"' in food
     assert 'href="/shop/food"' in html and 'data-search-input' in html
     assert "Rs 100" in html and "Rs 2,000" in html and "Rs 300" in html  # fee, free, minimum
     assert "Kathmandu valley Ring Road" in html                         # area from faq.md
@@ -65,9 +66,9 @@ def test_home_hides_unavailable_items(make_container) -> None:
              "available": i.code != item.code} for i in cat.items]}
         for cat in c.menu.categories]}
     c.reload_menu(Menu.from_dict(data))
-    html = _get(c, "/").text
-    assert f'data-code="{item.code}"' not in html
-    assert 'data-code="MOMO-BUFF-STEAM"' in html
+    for page in ("/", "/shop/food"):
+        assert f'data-code="{item.code}"' not in _get(c, page).text
+    assert 'data-code="MOMO-BUFF-STEAM"' in _get(c, "/shop/food").text
 
 
 def test_home_without_whatsapp_number(make_container) -> None:

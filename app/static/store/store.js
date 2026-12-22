@@ -311,10 +311,11 @@
   // ---------------------------------------------------------------- search
   function norm(s) { return String(s || '').toLowerCase().replace(/[^\w\s]+/g, ' ').replace(/\s+/g, ' ').trim(); }
 
-  var FILTER_LABEL = { '': '', under500: ' under Rs 500', offers: ' on offer' };
+  var FILTER_LABEL = { '': '', under500: ' under Rs 500', veg: ' vegetarian', offers: ' on offer' };
   function pillOk(card, f) {
     if (f === 'under500') return +card.getAttribute('data-price') < 500;
     if (f === 'offers') return card.hasAttribute('data-offer');
+    if (f === 'veg') return card.hasAttribute('data-veg');
     return true;
   }
 
@@ -462,7 +463,7 @@
   document.addEventListener('click', function (e) {
     var t = e.target;
     var add = t.closest('[data-add]');
-    if (add) { changeQty(add.getAttribute('data-add') || add.closest('[data-buy]').getAttribute('data-buy'), 1); return; }
+    if (add) { var addCode = add.getAttribute('data-add') || add.closest('[data-buy]').getAttribute('data-buy'); changeQty(addCode, 1); addedToast(addCode); return; }
     var inc = t.closest('[data-inc]');
     if (inc) { changeQty(inc.getAttribute('data-inc'), 1); return; }
     var dec = t.closest('[data-dec]');
@@ -488,6 +489,66 @@
   // pages behind the age check (the Liquor shop, a bottle's own page)
   if ($('[data-gate="liquor"]') && !ageOk()) askAge(null, function () { window.location.href = '/shop/food'; });
 
+  // ---------------------------------------------------------------- "Added to cart" toast
+  var toastEl = null, toastTimer = 0;
+  function addedToast(code) {
+    var item = ITEMS[code], bar = $('[data-cartbar]');
+    if (!item || !D.ordering || !bar) return;
+    if (!toastEl) {
+      toastEl = document.createElement('div');
+      toastEl.className = 'toast';
+      toastEl.setAttribute('role', 'status');
+      toastEl.innerHTML = '<span></span><a href="/cart">View cart</a>';
+      document.body.appendChild(toastEl);
+    }
+    $('span', toastEl).textContent = 'Added ' + item.n + ' to cart';
+    toastEl.hidden = false;
+    bar.style.visibility = 'hidden';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
+      toastEl.hidden = true;
+      bar.style.visibility = '';
+    }, 2200);
+  }
+
+  // ---------------------------------------------------------------- Food / Liquor page: banners and tabs
+  function initShopPage() {
+    var track = $('[data-carousel-track]');
+    if (track) {
+      var dots = $$('.dots i'), n = track.children.length, i = 0;
+      var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      track.addEventListener('scroll', function () {
+        var k = Math.round(track.scrollLeft / Math.max(track.clientWidth, 1));
+        dots.forEach(function (d, j) { d.className = j === k ? 'on' : ''; });
+        i = k;
+      }, { passive: true });
+      if (n > 1 && !still) setInterval(function () {
+        if (document.hidden) return;
+        i = (i + 1) % n;
+        track.scrollTo({ left: i * track.clientWidth, behavior: 'smooth' });
+      }, 4500);
+    }
+    var tabs = $('[data-cattabs]');
+    if (tabs && !tabs.hidden && 'IntersectionObserver' in window) {
+      var links = $$('a', tabs);
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) {
+          if (!en.isIntersecting) return;
+          links.forEach(function (a) {
+            if (a.getAttribute('href') === '#' + en.target.id) {
+              a.setAttribute('aria-current', 'true');
+              tabs.scrollLeft = a.offsetLeft - 14;
+            } else a.removeAttribute('aria-current');
+          });
+        });
+      }, { rootMargin: '-130px 0px -60% 0px' });
+      links.forEach(function (a) {
+        var h = document.getElementById(a.getAttribute('href').slice(1));
+        if (h) io.observe(h);
+      });
+    }
+  }
+
   // ---------------------------------------------------------------- saved dishes (hearts)
   function initFavs() {
     var favs = load(KEY.favs, {});
@@ -510,6 +571,7 @@
   }
 
   initFavs();
+  initShopPage();
   initSearch();
   initCheckout();
   initTrack();
