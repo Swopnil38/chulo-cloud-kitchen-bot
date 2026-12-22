@@ -8,3 +8,12 @@
   <rect x="1" y="27.2" width="30" height="2.4" rx="1.2" fill="#7e3313"/>
 </svg>
 {% endmacro %}
+
+{% macro wa_glyph() -%}
+<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor"><path d="M12 2.5a9.5 9.5 0 0 0-8.2 14.3L2.5 21.5l4.8-1.3A9.5 9.5 0 1 0 12 2.5zm0 17.2a7.7 7.7 0 0 1-3.9-1.1l-.3-.2-2.8.8.8-2.8-.2-.3A7.7 7.7 0 1 1 12 19.7z"/></svg>
+{%- endmacro %}
+
+{# the stove mark as an inline SVG icon: no extra request, nothing under /static to expose #}
+{% macro favicon() -%}
+data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M3 28C3 14 9 7 16 7s13 7 13 21Z' fill='%23c25a2c' stroke='%237e3313' stroke-width='1.5'/%3E%3Cpath d='M10 28c0-7 2.5-10 6-10s6 3 6 10Z' fill='%231c1714'/%3E%3Cpath d='M16 27c-3-1.5-2.6-4.4 0-6.8 0 2 2.6 2.6 2.6 4.6 0 1.4-1.2 2.2-2.6 2.2Z' fill='%23f26b1d'/%3E%3Crect x='1' y='27.2' width='30' height='2.4' rx='1.2' fill='%237e3313'/%3E%3C/svg%3E
+{%- endmacro %}

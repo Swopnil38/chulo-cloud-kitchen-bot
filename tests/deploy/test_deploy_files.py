@@ -120,14 +120,16 @@ def _route(path: str) -> str:
 
 
 @pytest.mark.parametrize("path", ["/webhooks/whatsapp", "/webhooks/messenger", "/pay/esewa/abc",
-                                  "/pay/fonepay/qr.png", "/healthz"])
+                                  "/pay/fonepay/qr.png", "/healthz", "/", "/privacy",
+                                  "/static/og.png"])
 def test_tunnel_exposes_public_paths(path):
     assert _route(path) == "http://127.0.0.1:8000"
     assert is_public_path(path)          # the app's own guard agrees
 
 
-@pytest.mark.parametrize("path", ["/kitchen", "/kitchen/orders/1", "/", "/static/x.css",
-                                  "/healthz/x", "/webhooks", "/payment"])
+@pytest.mark.parametrize("path", ["/kitchen", "/kitchen/orders/1", "/static/x.css",
+                                  "/healthz/x", "/webhooks", "/payment", "/internal/x",
+                                  "/privacy/x", "/static/og.png.bak", "//kitchen"])
 def test_tunnel_hides_everything_else(path):
     assert _route(path) == "http_status:404"
 

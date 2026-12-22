@@ -19,6 +19,7 @@ RUN pip install --upgrade pip && pip install .
 
 COPY app ./app
 COPY scripts ./scripts
+COPY PRIVACY.md ./
 COPY data/menu.yaml data/faq.md data/messages.yaml ./defaults/
 RUN pip install --no-deps . \
     && useradd --create-home --uid 1000 kitchen \

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import chulo_mark %}
+{% from "_macros.html" import chulo_mark, wa_glyph %}
 {% block title %}{{ title }} - {{ kitchen_name }}{% endblock %}
 {% block body_class %}pay{% endblock %}
 {% block css %}
@@ -51,7 +51,7 @@
   </dl>
   {% endif %}
   {% if whatsapp_url %}
-  <a class="cta" href="{{ whatsapp_url }}" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 2.5a9.5 9.5 0 0 0-8.2 14.3L2.5 21.5l4.8-1.3A9.5 9.5 0 1 0 12 2.5zm0 17.2a7.7 7.7 0 0 1-3.9-1.1l-.3-.2-2.8.8.8-2.8-.2-.3A7.7 7.7 0 1 1 12 19.7z"/></svg>Return to WhatsApp</a>
+  <a class="cta" href="{{ whatsapp_url }}" rel="noopener">{{ wa_glyph() }}Return to WhatsApp</a>
   {% endif %}
   <p class="foot">{{ footer }}{% if kitchen_phone %} Questions? Call <a href="tel:{{ kitchen_phone }}">{{ kitchen_phone }}</a>.{% endif %}</p>
 </main>

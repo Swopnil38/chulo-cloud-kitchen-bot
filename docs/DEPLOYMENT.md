@@ -162,10 +162,11 @@ Meta, eSewa and Khalti must reach the bot over `https://`. A Cloudflare Tunnel m
 connection from the kitchen computer to Cloudflare, so you need **no public IP, no port forwarding and
 no router changes**. It is free.
 
-Only three kinds of address are public; everything else (including the kitchen board) gets a 404:
+Only these addresses are public; everything else (including the kitchen board) gets a 404:
 
 | Public path | Used by |
 |---|---|
+| `/`, `/privacy`, `/static/og.png` | Customers: home page with the menu, hours and an "Order on WhatsApp" button; privacy policy; the link-preview image |
 | `/webhooks/messenger`, `/webhooks/instagram`, `/webhooks/whatsapp` | Meta |
 | `/pay/...` | Customers' browsers for eSewa/Khalti pages and returns, the Fonepay QR image |
 | `/healthz` | `make doctor`, uptime monitors |
@@ -213,7 +214,7 @@ Use a sub-domain for the bot, e.g. `bot.mykitchen.com.np`. Your main domain can 
    ```
 
 3. Edit `deploy/cloudflared/config.yml`: replace `<TUNNEL_ID>` (twice), the credentials path
-   (`/Users/<you>/.cloudflared/<TUNNEL_ID>.json`) and `bot.example.com.np` (twice). This file and the
+   (`/Users/<you>/.cloudflared/<TUNNEL_ID>.json`) and `bot.example.com.np` (three times). This file and the
    `.json` credentials are git-ignored: never commit them.
 4. Check the rules and run it once in the foreground:
 
@@ -226,6 +227,13 @@ Use a sub-domain for the bot, e.g. `bot.mykitchen.com.np`. Your main domain can 
 
 5. From your phone (on mobile data, not the kitchen Wi-Fi) open `https://bot.mykitchen.com.np/healthz`:
    it must show `{"status":"ok"}`, and `https://bot.mykitchen.com.np/kitchen` must show a 404.
+   `https://bot.mykitchen.com.np/` shows the kitchen's home page with the menu.
+
+**Upgrading from 0.3.0 or older?** Your `config.yml` has no rule for the home page yet, so `/` shows an
+empty 404 page. Copy the "Customer home page" rule from `config.example.yml` into your `config.yml` (same
+hostname as the other rules, above the last catch-all rule), then restart the tunnel. The home page uses
+`KITCHEN_NAME`, `KITCHEN_TAGLINE`, `OPEN_HOURS`, the delivery settings, `data/menu.yaml`, the *Delivery
+area* and *Delivery time* answers in `data/faq.md`, and `WHATSAPP_CHAT_NUMBER` for the order button.
 
 Press Ctrl+C to stop the foreground tunnel; section 6 makes it start by itself.
 

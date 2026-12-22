@@ -5,6 +5,23 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **Public home page** at `/` (the tunnel address no longer shows an empty page): kitchen name and
+  tagline, open or closed right now with today's order hours (Nepal time), delivery fee, free-delivery
+  threshold, minimum order, delivery area, payment methods that are actually available, the full menu
+  with prices and veg/non-veg marks, and a big **Order on WhatsApp** button (`wa.me` link, hidden with a
+  note when `WHATSAPP_CHAT_NUMBER` is empty). Mobile first, no external files, Open Graph tags and a
+  preview image so shared links look right on WhatsApp and Facebook, cached for 60 seconds.
+- `/privacy` shows `PRIVACY.md` on your own domain (use it as the privacy policy URL in Meta).
+- Setting `KITCHEN_TAGLINE` (one line under the kitchen name on the home page).
+
+### Changed
+
+- The tunnel guard and `deploy/cloudflared/config.example.yml` also expose `/`, `/privacy` and
+  `/static/og.png`; `/kitchen`, `/internal` and the rest of `/static` stay hidden. **Existing
+  installs:** add the new rule to `deploy/cloudflared/config.yml` (docs/DEPLOYMENT.md, section 4.3).
+
 ## [0.3.0] - 2026-12-22
 
 ### Added

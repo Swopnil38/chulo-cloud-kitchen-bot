@@ -63,7 +63,8 @@ def is_open(now: datetime, settings: Settings) -> bool:
     return t >= opens or t < closes  # spans midnight
 
 
-def _fmt(t: time) -> str:
+def format_time(t: time) -> str:
+    """10:00 -> '10:00 AM'."""
     hour = t.hour % 12 or 12
     return f"{hour}:{t.minute:02d} {'AM' if t.hour < 12 else 'PM'}"
 
@@ -72,4 +73,4 @@ def opening_text(settings: Settings) -> str:
     opens, closes = parse_open_hours(settings.open_hours)
     if opens == closes:
         return "24 hours"
-    return f"{_fmt(opens)} - {_fmt(closes)}"
+    return f"{format_time(opens)} - {format_time(closes)}"

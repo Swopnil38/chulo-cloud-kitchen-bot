@@ -18,7 +18,15 @@ from app import __version__
 from app.container import Container, build_container
 from app.db import repo
 from app.logging_setup import setup_logging
-from app.web import bridge_routes, errors, health, kitchen_routes, payment_routes, webhooks
+from app.web import (
+    bridge_routes,
+    errors,
+    health,
+    kitchen_routes,
+    payment_routes,
+    public_routes,
+    webhooks,
+)
 from app.web.middleware import TunnelGuardMiddleware
 
 log = logging.getLogger(__name__)
@@ -114,6 +122,7 @@ def create_app(container: Container | None = None) -> FastAPI:
     app.include_router(bridge_routes.router)
     app.include_router(payment_routes.router)
     app.include_router(kitchen_routes.router)
+    app.include_router(public_routes.router)
     STATIC_DIR.mkdir(parents=True, exist_ok=True)
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
     return app
