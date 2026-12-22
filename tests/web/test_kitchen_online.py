@@ -74,6 +74,13 @@ def test_kitchen_online_needs_cloudflare_access(make_web) -> None:
         assert web.get("/kitchen/../internal", headers=ACCESS, auth=AUTH).status_code == 404
 
 
+def test_kitchen_online_with_password_only(make_web) -> None:
+    with make_web(kitchen_public=True, kitchen_public_require_access=False) as web:
+        assert web.get("/kitchen", headers=TUNNEL).status_code == 401              # password
+        assert web.get("/kitchen", headers=TUNNEL, auth=AUTH).status_code == 200
+        assert web.get("/internal/whatsapp-web/inbound", headers=TUNNEL).status_code == 404
+
+
 def test_wrong_passwords_lock_the_visitor_out(make_web) -> None:
     with make_web(kitchen_public=True) as web:
         for _ in range(10):

@@ -13,7 +13,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   gained token-protected `GET /status` and `POST /logout`.
 - **Kitchen board online (optional)**: `KITCHEN_PUBLIC=true` lets `/kitchen` through the tunnel,
   only for requests that passed Cloudflare Access; the kitchen password is still asked. Ten wrong
-  passwords lock a visitor out for ten minutes. Setup: docs/DEPLOYMENT.md 4.4.
+  passwords lock a visitor out for ten minutes. `KITCHEN_PUBLIC_REQUIRE_ACCESS=false` drops the
+  Access requirement (password only). Setup: docs/DEPLOYMENT.md 4.4.
 
 ### Changed
 
