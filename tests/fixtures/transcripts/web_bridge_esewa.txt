@@ -1,0 +1,207 @@
+customer: hi
+bot:
+  Namaste Sita 🙏
+  Welcome to *Himalayan Cloud Kitchen*.
+
+  🕙 Open today 10:00 AM - 9:30 PM
+  🛵 Delivery Rs 100, free above Rs 2,000
+
+  What would you like today? Pick an option or type your order, e.g. *2 chicken momo*.
+
+  1. View menu
+  2. Order status
+  3. Talk to staff
+
+  _Reply with a number_
+customer: 1
+bot:
+  *Our menu*
+
+  Choose a category:
+
+  1. Momo
+      9 items, from Rs 170
+  2. Chowmein & Thukpa
+      5 items, from Rs 160
+  3. Thakali Khana Set
+      3 items, from Rs 350
+  4. Sekuwa & Newari
+      4 items, from Rs 80
+  5. Drinks
+      5 items, from Rs 40
+
+  _Reply with a number_
+customer: 3
+bot:
+  *Thakali Khana Set*
+
+  Choose an item (🟢 veg, 🔴 non-veg):
+
+  1. Veg Thakali Set
+      🟢 Rs 350 · Rice, dal, tarkari, saag, achar, papad
+  2. Chicken Thakali Set
+      🔴 Rs 480 · Full set with chicken curry
+  3. Mutton Thakali Set
+      🔴 Rs 650 · Full set with khasi curry
+  0. Back
+
+  _Reply with a number, or 0 to go back_
+customer: 0
+bot:
+  *Our menu*
+
+  Choose a category:
+
+  1. Momo
+      9 items, from Rs 170
+  2. Chowmein & Thukpa
+      5 items, from Rs 160
+  3. Thakali Khana Set
+      3 items, from Rs 350
+  4. Sekuwa & Newari
+      4 items, from Rs 80
+  5. Drinks
+      5 items, from Rs 40
+
+  _Reply with a number_
+customer: 3
+bot:
+  *Thakali Khana Set*
+
+  Choose an item (🟢 veg, 🔴 non-veg):
+
+  1. Veg Thakali Set
+      🟢 Rs 350 · Rice, dal, tarkari, saag, achar, papad
+  2. Chicken Thakali Set
+      🔴 Rs 480 · Full set with chicken curry
+  3. Mutton Thakali Set
+      🔴 Rs 650 · Full set with khasi curry
+  0. Back
+
+  _Reply with a number, or 0 to go back_
+customer: 2
+bot:
+  How many *Chicken Thakali Set*? (Rs 480 each)
+
+  _Reply with a number (1, 2 or 3)_
+customer: 2
+bot:
+  ✅ Added 2 × Chicken Thakali Set.
+
+  🛒 *Your cart*
+  2 × Chicken Thakali Set — Rs 960
+
+  Subtotal: Rs 960
+  Delivery: Rs 100
+  *Total: Rs 1,060*
+  Add Rs 1,040 more for free delivery.
+
+  1. Checkout
+  2. Add more
+  3. Edit cart
+  4. Clear cart
+
+  _Reply with a number_
+customer: cart
+bot:
+  🛒 *Your cart*
+  2 × Chicken Thakali Set — Rs 960
+
+  Subtotal: Rs 960
+  Delivery: Rs 100
+  *Total: Rs 1,060*
+  Add Rs 1,040 more for free delivery.
+
+  1. Checkout
+  2. Add more
+  3. Edit cart
+  4. Clear cart
+
+  _Reply with a number_
+customer: 1
+bot:
+  📍 Deliver to *Baneshwor, near Everest Bank* again?
+  Sita Sharma · 9800000001
+
+  1. Yes, same address
+  2. New address
+  3. Change name/phone
+
+  _Reply with a number_
+customer: 1
+bot:
+  💳 How would you like to pay? Total *Rs 1,060*
+
+  1. Cash on Delivery
+  2. eSewa
+  3. Fonepay QR
+
+  _Reply with a number_
+customer: 2
+bot:
+  📝 *Please check your order*
+  2 × Chicken Thakali Set — Rs 960
+
+  Subtotal: Rs 960
+  Delivery: Rs 100
+  *Total: Rs 1,060*
+
+  💳 eSewa
+  📍 Sita Sharma · 9800000001
+  Baneshwor, near Everest Bank
+
+  Need something special? Type a note for the kitchen (e.g. *less spicy*). Otherwise, confirm below.
+
+  1. Confirm order
+  2. Edit cart
+  3. Change payment
+
+  _Reply with a number_
+customer: 1
+bot:
+  🧾 *Order CK-261219-002*
+  2 × Chicken Thakali Set — Rs 960
+
+  Subtotal: Rs 960
+  Delivery: Rs 100
+  *Total: Rs 1,060*
+
+  📍 Sita Sharma · 9800000001
+  Baneshwor, near Everest Bank
+
+  💳 Pay *Rs 1,060* with eSewa using the link below. Your order is confirmed as soon as the payment goes through.
+
+  Pay with eSewa: http://localhost:8000/pay/esewa/start/CK-261219-002?t=3a8ce9f2b676f27a
+
+  _Type change to pay another way_
+-- kitchen: eSewa confirms the payment
+bot (update):
+  ✅ *Payment received:* Rs 1,060 by eSewa. Dhanyabad Sita 🙏 Your order is confirmed.
+
+  🧾 *Order CK-261219-002*
+  2 × Chicken Thakali Set — Rs 960
+
+  Subtotal: Rs 960
+  Delivery: Rs 100
+  *Total: Rs 1,060*
+
+  📍 Sita Sharma · 9800000001
+  Baneshwor, near Everest Bank
+
+  ⏱️ Delivery in about 30–45 minutes.
+
+  Type *status* anytime to track your order.
+customer: status
+bot:
+  ✅ Order *CK-261219-002* is confirmed. Our kitchen will start cooking soon.
+
+  1. View menu
+  2. Talk to staff
+
+  _Reply with a number_
+customer: staff
+bot:
+  🙋 Sure! I've told our staff. Someone will reply in this chat shortly.
+  I'll stay quiet for 30 minutes. Type *menu* anytime to order again.
+  For anything urgent, call 9800000000.
+customer: hello?

@@ -243,3 +243,26 @@ Short records of choices made where the docs were silent or ambiguous. Newest at
   and systemd unit need no environment block. It always binds `127.0.0.1`; there is no host setting.
 - **Baileys pinned exactly** (7.2.4) with a committed `package-lock.json`; the doctor and the bridge
   require Node.js 20+ (Baileys' own engine requirement).
+
+## Customer wording and WhatsApp polish
+
+- **Wording in `data/messages.yaml`, layout in code.** `app/core/messages.py` holds `SPEC` (every key
+  and the placeholders it may use); `app/core/text.py` assembles receipts and carts from those pieces.
+  The file is validated strictly at startup, by the doctor and by `seed --check-messages` (missing or
+  unknown keys, unknown placeholders, `{x.attr}` / format specs, button labels over 20 characters).
+  **Reload menu** on the board reloads it too and keeps the old wording when the new file is invalid.
+  A module-level catalog (`messages.install`) keeps the many `text.*` call sites unchanged.
+- **0 = back.** The web bridge numbers Back as `0` and the other options `1..9`; the engine maps a typed
+  `0` to `NAV:back` when that option was shown, otherwise to the category menu. Quantities keep `0` as a
+  number (remove). Typed `10` still selects Back, so old habits keep working.
+- **Descriptions on a second line** in bridge menus: one-line rows wrapped badly on phones.
+- **Receipts drop the payment-status line** and say the payment once, in words ("please keep Rs 590
+  ready for the rider" / "Payment received: Rs 1,060 by eSewa").
+- **Returning customers** get three choices: same address, new address (keeps name and phone), or
+  change name/phone.
+- **Handoff on the board.** `handoff_since` is stored next to `handoff_until` in the session context;
+  `repo.active_handoffs` scans sessions whose context mentions a handoff (a handful at most), so no
+  migration was needed. **Bot back on** removes both keys. The template change is one small block in
+  the existing alerts area.
+- **Golden transcripts** (`tests/fixtures/transcripts/`) record two whole bridge orders; a wording
+  change shows as a readable diff and is refreshed with `UPDATE_GOLDEN=1`.

@@ -70,7 +70,7 @@ async def test_cod_start_confirms_and_runs_sink(pc) -> None:
     view = pc.orders.get(order.id)
     assert view.status is OrderStatus.CONFIRMED
     assert view.payment_status is PaymentStatus.COD_DUE
-    assert "Please pay Rs 540 on delivery" in start.messages[0].text
+    assert "please keep *Rs 540* ready" in start.messages[0].text
     assert [o.order_ref for o in pc.sink.confirmed] == [order.order_ref]
 
 

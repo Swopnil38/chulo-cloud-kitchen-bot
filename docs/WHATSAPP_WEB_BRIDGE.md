@@ -44,15 +44,28 @@ switch the provider.
 Example of a menu on the bridge:
 
 ```text
-*Momo*: choose an item
+*Momo*
 
-1. Chicken Steam Momo - Rs 220 · 10 pcs with tomato achar
-2. Buff Steam Momo - Rs 200 · 10 pcs with tomato achar
-3. Back - Back to categories
-Reply with a number.
+Choose an item (🟢 veg, 🔴 non-veg):
+
+1. Chicken Steam Momo
+    🔴 Rs 220 · 10 pcs with tomato achar
+2. Buff Steam Momo
+    🔴 Rs 200 · 10 pcs with tomato achar
+0. Back
+
+_Reply with a number, or 0 to go back_
 ```
 
-For quantities the customer simply types the number they want (for example `2`), or `0` to remove the item.
+`0` always means Back (or the menu when there is nothing to go back to). For quantities the customer
+simply types the number they want (for example `2`), or `0` to remove the item. Every message,
+including these hints, can be reworded in `data/messages.yaml`
+([CUSTOMIZING_MESSAGES.md](CUSTOMIZING_MESSAGES.md)); try it with
+`python -m scripts.chat_cli --channel whatsapp --no-llm --reset --bridge`.
+
+When a customer types **staff**, the bot goes quiet in that chat and the kitchen board shows a
+**Wants staff** bar: answer from the phone's normal WhatsApp app, then press **Bot back on**
+([USER_GUIDE](USER_GUIDE.md#a-customer-wants-staff)).
 
 ## How it works
 

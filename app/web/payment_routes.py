@@ -127,7 +127,7 @@ def _check_link(request: Request, c: Container, order_ref: str, token: str | Non
                              "in the chat to pick another one.")
     if is_link_preview(request):
         # no attempt, no provider call: only a neutral page for the preview card
-        return _page(request, c, title=f"Pay with {text.METHOD_TITLES[method]}", tone="wait",
+        return _page(request, c, title=f"Pay with {text.method_title(method)}", tone="wait",
                      order=order, message="Open this link on your phone to pay.")
     return order
 

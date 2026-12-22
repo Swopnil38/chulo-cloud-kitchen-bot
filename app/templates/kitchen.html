@@ -228,6 +228,17 @@
 {% if msg %}<p class="flash" role="status">{{ msg }}</p>{% endif %}
 {% if err %}<p class="flash err" role="alert">{{ err }}</p>{% endif %}
 
+{% if handoffs %}
+<nav class="alerts" aria-label="Customers waiting for staff">
+  {% for h in handoffs %}
+  <form method="post" action="/kitchen/handoffs/{{ h.session_id }}/resume" class="handoff">
+    <a class="claimed" {% if h.link %}href="{{ h.link }}" target="_blank" rel="noopener"{% endif %}>Wants staff{% if h.since %} since {{ h.since }}{% endif %}: {{ h.label }}</a>
+    <button type="submit" class="tbtn">Bot back on</button>
+  </form>
+  {% endfor %}
+</nav>
+{% endif %}
+
 {% if alerts %}
 <nav class="alerts" aria-label="Orders that need attention">
   {% for cd in alerts %}

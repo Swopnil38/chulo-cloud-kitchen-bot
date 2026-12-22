@@ -47,10 +47,10 @@ class FonepayProvider(PaymentProvider):
             store.update(self.session_factory, payment.id, status="pending")
         self.orders.set_payment_pending(order.id)
         msg = OutgoingMessage(
-            text=(f"Scan this Fonepay QR, pay {text.money(order.total)}, write "
-                  f"*{order.order_ref}* in remarks, then tap *I have paid*."),
+            text=text.fonepay_qr(order),
             image_path=QR_PUBLIC_PATH,
-            options=[Option("PAID:fonepay", "I have paid"), Option("PAY:change", "Other method")],
+            options=[Option("PAID:fonepay", text.t("opt_paid")),
+                     Option("PAY:change", text.t("opt_other_method"))],
             style="buttons",
         )
         return PaymentStart(messages=[msg], confirmed_now=False)

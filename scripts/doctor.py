@@ -189,6 +189,15 @@ def check_menu(settings) -> list[Check]:
     except (MenuError, OSError) as exc:
         rows.append(Check("Menu", FAIL, f"{settings.menu_file}: {exc}",
                           "Fix data/menu.yaml (python -m scripts.seed --check-menu)"))
+    from app.core.messages import Messages, MessagesError
+
+    try:
+        wording = Messages.load(settings.messages_file)
+        rows.append(Check("Messages", PASS,
+                          f"{settings.messages_file}: {len(wording.texts)} texts"))
+    except MessagesError as exc:
+        rows.append(Check("Messages", FAIL, str(exc)[:300],
+                          "Fix data/messages.yaml (python -m scripts.seed --check-messages)"))
     if Path(settings.faq_file).exists():
         rows.append(Check("FAQ", PASS, settings.faq_file))
     else:

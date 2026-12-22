@@ -340,7 +340,7 @@ async def test_status_transitions_and_notifications(container) -> None:
     assert len(container.notifier.sent) == n0        # WhatsApp default: only out_for_delivery
     await o.set_status(view.id, OrderStatus.OUT_FOR_DELIVERY)
     msg = container.notifier.sent[-1][2][0]
-    assert msg.optional and "out for delivery" in msg.text
+    assert msg.optional and "on the way" in msg.text
     done = await o.set_status(view.id, OrderStatus.DELIVERED)
     assert done.payment_status is PaymentStatus.PAID and done.paid_ref == "cash"
     with pytest.raises(InvalidTransition):

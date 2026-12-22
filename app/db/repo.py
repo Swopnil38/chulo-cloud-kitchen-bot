@@ -1,6 +1,8 @@
 """Small shared synchronous queries; the caller owns the Session and transaction."""
 from __future__ import annotations
 
+import json
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 
 from sqlalchemy import delete, select
@@ -95,3 +97,67 @@ def next_order_ref(db: Session, prefix: str, local_date: date) -> str:
         if tail.isdigit():
             highest = max(highest, int(tail))
     return f"{stem}{highest + 1:03d}"
+
+
+# ---------------------------------------------------------------- staff handoff
+
+@dataclass(frozen=True, slots=True)
+class Handoff:
+    """A customer who asked for staff; the bot is quiet in that chat until `until`."""
+    session_id: int
+    channel: Channel
+    user_id: str
+    name: str
+    phone: str | None
+    since: datetime | None
+    until: datetime
+
+
+def _handoff_times(context_json: str | None) -> tuple[datetime | None, datetime | None]:
+    try:
+        ctx = json.loads(context_json or "{}")
+        until = datetime.fromisoformat(ctx["handoff_until"])
+    except (ValueError, TypeError, KeyError):
+        return None, None
+    try:
+        since = datetime.fromisoformat(ctx.get("handoff_since") or "")
+    except (ValueError, TypeError):
+        since = None
+    return _aware(since), _aware(until)
+
+
+def active_handoffs(db: Session, now: datetime) -> list[Handoff]:
+    """Chats where the customer asked for staff and the pause has not run out, oldest first."""
+    rows = db.scalars(select(ConversationSession).where(
+        ConversationSession.context_json.like('%"handoff_until"%'))).all()
+    out: list[Handoff] = []
+    for sess in rows:
+        since, until = _handoff_times(sess.context_json)
+        if until is None or until <= _aware(now):
+            continue
+        cust = db.scalar(select(Customer).where(Customer.channel == sess.channel,
+                                                Customer.channel_user_id == sess.channel_user_id))
+        name = (cust.name or cust.display_name) if cust else None
+        phone = cust.phone if cust and cust.phone else None
+        out.append(Handoff(session_id=sess.id, channel=Channel(sess.channel),
+                           user_id=sess.channel_user_id, name=name or "Customer",
+                           phone=phone, since=since, until=until))
+    out.sort(key=lambda h: h.since or h.until)
+    return out
+
+
+def end_handoff(db: Session, session_id: int) -> bool:
+    """Turn the bot back on for one chat. False when there was no pause to end."""
+    sess = db.get(ConversationSession, session_id)
+    if sess is None:
+        return False
+    try:
+        ctx = json.loads(sess.context_json or "{}")
+    except ValueError:
+        return False
+    if not isinstance(ctx, dict) or "handoff_until" not in ctx:
+        return False
+    ctx.pop("handoff_until", None)
+    ctx.pop("handoff_since", None)
+    sess.context_json = json.dumps(ctx)
+    return True
