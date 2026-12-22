@@ -182,6 +182,9 @@ class Settings(BaseSettings):
     # Cloudflare Access (they carry its Cf-Access-Jwt-Assertion header) get in, and the kitchen
     # password is still asked. Set up Access first: docs/DEPLOYMENT.md, "Kitchen board online".
     kitchen_public: bool = False
+    # with KITCHEN_PUBLIC: also demand Cloudflare Access in front (recommended). false = the
+    # kitchen password alone guards the board on the internet
+    kitchen_public_require_access: bool = True
     kitchen_refresh_seconds: int = 10
 
     @field_validator("test_otp_code")

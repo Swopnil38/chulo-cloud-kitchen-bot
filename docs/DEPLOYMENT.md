@@ -258,6 +258,10 @@ Cloudflare Access first (a one-time code to your email), then the kitchen passwo
    the kitchen password. Without Access in front the app answers 404, so step 5 alone exposes
    nothing.
 
+Password only, for a quick start: set `KITCHEN_PUBLIC_REQUIRE_ACCESS=false` as well and skip steps
+1 to 3. The board is then guarded by the kitchen password alone, so make it long (20+ random
+characters) and add Access as soon as you can.
+
 Ten wrong kitchen passwords from one visitor lock that visitor out for ten minutes. The WhatsApp
 QR is only ever shown behind both locks: whoever scans it takes over the bot's number.
 

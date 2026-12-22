@@ -37,9 +37,16 @@ class TunnelGuardMiddleware(BaseHTTPMiddleware):
             # the kitchen board may come through the tunnel when the owner turned it on, and
             # only behind Cloudflare Access (its signed header proves the visitor logged in)
             if not (is_kitchen_path(path) and _kitchen_public(request)
-                    and request.headers.get("cf-access-jwt-assertion")):
+                    and (request.headers.get("cf-access-jwt-assertion")
+                         or not _require_access(request))):
                 return PlainTextResponse("Not Found", status_code=404)
         return await call_next(request)
+
+
+def _require_access(request: Request) -> bool:
+    container = getattr(request.app.state, "container", None)
+    settings = getattr(container, "settings", None)
+    return bool(getattr(settings, "kitchen_public_require_access", True))
 
 
 def _kitchen_public(request: Request) -> bool:

@@ -227,6 +227,7 @@ The most important ones:
 | `PRINTER_BACKEND` | `file` | `escpos_network`, `escpos_usb`, `system`, `file` or `none` |
 | `KITCHEN_PASSWORD` | generated | Kitchen board login |
 | `KITCHEN_PUBLIC` | `false` | Open the board through the tunnel, behind Cloudflare Access (DEPLOYMENT 4.4) |
+| `KITCHEN_PUBLIC_REQUIRE_ACCESS` | `true` | `false` = the kitchen password alone guards the online board |
 | `WEB_ORDER_ENABLED`, `WEB_ORDER_LINK_MINUTES` | `false`, `120` | Personal tap-to-order links for WhatsApp customers |
 | `WHATSAPP_WEB_POLLS` | `true` | Web bridge: choices as tappable WhatsApp polls |
 
