@@ -64,7 +64,7 @@
     </fieldset>
     <div class="field{{ ' bad' if errors.age }}" data-age-field{% if not errors.age and values.age != 'yes' %} hidden{% endif %}>
       <label class="choice agree"><input type="checkbox" name="age" value="yes"{% if values.age == 'yes' %} checked{% endif %}><span>I am {{ liquor.min_age }} or older and will show ID to the rider. The liquor is for me or another adult.</span></label>
-      {{ field_error('age') }}
+      {% if errors.age %}{{ field_error('age') }}{% else %}<p class="err" id="age-err" role="alert" data-age-err hidden>Tick the box to confirm you are {{ liquor.min_age }} or older.</p>{% endif %}
     </div>
     <button class="btn wide" type="submit" data-place>Place order</button>
     <p class="area">By placing the order you agree to pay the total shown. <a href="/privacy">How we use your details</a>.</p>

@@ -246,12 +246,18 @@
       select.addEventListener('change', function () { later.checked = true; });
       select.addEventListener('focus', function () { later.checked = true; });
     }
+    if (form.elements.age) form.elements.age.addEventListener('change', function () {
+      var age = $('[data-age-field]', form), why = $('[data-age-err]', form);
+      if (this.checked) { age.classList.remove('bad'); if (why) why.hidden = true; }
+    });
     form.addEventListener('submit', function (e) {
       $('[data-cart-field]', form).value = cartString(getCart());
       var age = $('[data-age-field]', form);
       if (age && !age.hidden && !form.elements.age.checked) {
         e.preventDefault();
         age.classList.add('bad');
+        var why = $('[data-age-err]', age);
+        if (why) why.hidden = false;
         form.elements.age.focus();
         return;
       }

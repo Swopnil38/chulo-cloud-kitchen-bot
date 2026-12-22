@@ -224,6 +224,7 @@ fieldset.field { border: 0; padding: 0; }
 .choice input { width: 20px; height: 20px; accent-color: var(--clay); flex: none; }
 .agree { align-items: flex-start; background: var(--soot); color: var(--paper); border-color: var(--soot); }
 .agree:has(input:checked) { background: var(--soot); border-color: var(--turmeric); }
+.field.bad .agree { border-color: var(--red-hot); box-shadow: 0 0 0 2px var(--red-hot); }
 .agree input { accent-color: var(--turmeric); margin-top: 2px; }
 .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 

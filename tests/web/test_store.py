@@ -480,3 +480,10 @@ async def test_registry_sends_web_notices_to_whatsapp(make_container) -> None:
     reg.settings.whatsapp_notify_web_orders = True
     assert not await reg.send(Channel.WEB, "12345", [msg])
     assert len(wa.sent) == 1
+
+
+def test_checkout_has_a_message_for_an_unticked_age_box(web) -> None:
+    # store.js stops the form when the 18+ box is not ticked; the reason must be visible
+    html = web.get("/checkout").text
+    assert re.search(r'<p class="err" id="age-err" role="alert" data-age-err hidden>'
+                     r'Tick the box to confirm you are 18 or older\.</p>', html)
