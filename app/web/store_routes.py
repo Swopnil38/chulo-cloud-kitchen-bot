@@ -704,12 +704,21 @@ def _safe_next(value: str) -> str:
 
 def _login_page(request: Request, c: Container, *, step: str, phone: str = "",
                 next_url: str = "/profile", error: str = "", status_code: int = 200,
-                sent: bool = False) -> Response:
+                sent: bool = False, closed: bool = False) -> Response:
+    accounts = _accounts(c)
+    # the test code is shown only on the code step, i.e. after an allowed number was typed
+    hint = accounts.test_mode and step == "code" and accounts.login_allowed(phone)
     return _render(request, c, "store_login.html", _ctx(
         request, c, "login", step=step, phone=phone, next_url=_safe_next(next_url),
-        error=error, sent=sent, test_code=c.settings.test_otp_code
-        if _accounts(c).test_mode else "", code_len=len(c.settings.test_otp_code)
-        if _accounts(c).test_mode else 6), headers=PRIVATE, status_code=status_code)
+        error=error, sent=sent, closed=closed,
+        test_code=c.settings.test_otp_code if hint else "",
+        code_len=len(c.settings.test_otp_code) if accounts.test_mode else 6),
+        headers=PRIVATE, status_code=status_code)
+
+
+def _login_closed(request: Request, c: Container, next_url: str) -> Response:
+    return _login_page(request, c, step="phone", next_url=next_url, closed=True,
+                       status_code=403)
 
 
 @router.get("/login", include_in_schema=False)
@@ -736,6 +745,8 @@ async def login_send_code(request: Request, c: ContainerDep) -> Response:
                            error="Too many codes asked from this connection. Wait a few "
                                  "minutes and try again.", status_code=429)
     result = await _accounts(c).request_code(phone)
+    if result.closed:
+        return _login_closed(request, c, next_url)
     if not result.ok:
         return _login_page(request, c, step="phone", phone=raw, next_url=next_url,
                            error=result.error, status_code=429)
@@ -759,6 +770,8 @@ async def login_verify(request: Request, c: ContainerDep) -> Response:
                            status_code=429)
     accounts = _accounts(c)
     result = accounts.verify_code(phone, code)
+    if result.closed:
+        return _login_closed(request, c, next_url)
     if result.customer_id is None:
         return _login_page(request, c, step="phone" if result.locked else "code",
                            phone=phone, next_url=next_url, error=result.error,

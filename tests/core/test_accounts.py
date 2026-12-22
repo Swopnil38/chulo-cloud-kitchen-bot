@@ -50,7 +50,7 @@ def svc(container, clock) -> AccountService:
 
 @pytest.fixture
 def container(make_container):
-    return make_container()
+    return make_container(test_login_phones=f"{PHONE},9800000002")
 
 
 def run(coro):
@@ -81,6 +81,24 @@ def test_test_mode_uses_fixed_code_and_sends_no_sms(container, clock) -> None:
     assert run(svc.request_code(PHONE)).ok
     assert rec.sent == [(PHONE, "123456")]
     assert svc.verify_code(PHONE, "123 456").customer_id is not None
+
+
+def test_test_mode_refuses_numbers_not_on_the_allowlist(container, clock) -> None:
+    rec = Recorder()
+    svc = AccountService(settings=container.settings,
+                         session_factory=container.session_factory, sender=rec, now=clock)
+    assert svc.login_allowed(PHONE) and not svc.login_allowed("9811111111")
+    res = run(svc.request_code("9811111111"))
+    assert not res.ok and res.closed and "coming soon" in res.error
+    assert rec.sent == []
+    res = svc.verify_code("9811111111", "123456")
+    assert res.customer_id is None and res.closed
+
+
+def test_sms_mode_ignores_the_allowlist(container, clock) -> None:
+    s = container.settings.model_copy(update={"otp_mode": "sms", "test_login_phones": ""})
+    svc = AccountService(settings=s, session_factory=container.session_factory, now=clock)
+    assert svc.login_allowed("9811111111")
 
 
 def test_sms_mode_without_provider_fails_politely(container, clock) -> None:

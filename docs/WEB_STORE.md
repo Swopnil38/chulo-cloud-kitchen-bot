@@ -12,7 +12,7 @@ Web orders land on the same kitchen board, ticket printer and Excel file as chat
 
 <img src="images/store-home-mobile.png" width="300" alt="Store home on a phone: Good afternoon greeting, search bar, a clay Food door with the stove, a dark Liquor door with bottles and an 18+ badge, offer chits for 10% off momo and buy 2 get 1, and category chips">
 <img src="images/store-cart-mobile.png" width="300" alt="Cart on a phone: momo and beer with + and - buttons, the items total, two green offer discounts, free delivery, the total, You save Rs 214 with offers and an 18+ ID note">
-<img src="images/store-login-mobile.png" width="300" alt="Login on a phone in test mode: Enter the code, a dark note saying the login code is 123456 for every number and no SMS is sent, a code box and a Log in button">
+<img src="images/store-login-mobile.png" width="300" alt="Login on a phone in test mode for an allowed test number: Enter the code, a dark note saying the login code is 123456 and no SMS is sent, a code box and a Log in button">
 
 ## How an order goes
 
@@ -162,13 +162,13 @@ and addresses filled in at checkout, can save up to 5 addresses, and see all ord
 number on the **Orders** tab. A login lasts 30 days (`CUSTOMER_SESSION_DAYS`) or until **Log out**.
 
 **Test mode** (`OTP_MODE=test`, the default) sends **no SMS** and costs nothing: the code is always
-`TEST_OTP_CODE` (default `123456`) and the login page says so in a dark note. Use it to try the shop
-with staff and friends.
-
-> **Test mode is not private.** Anyone who knows the test code can log in as any number and see that
-> number's orders and saved addresses. Keep the shop in test mode only while you try it, or accept
-> that risk; switch to real SMS codes before you advertise the login. `python -m scripts.doctor`
-> warns about test mode when `APP_ENV=prod`.
+`TEST_OTP_CODE` (default `123456`). Because that code is not secret, test mode only lets the numbers
+in `TEST_LOGIN_PHONES` log in (yours and your staff's, comma separated, e.g.
+`TEST_LOGIN_PHONES=9801234567,9812345678`). The login page shows the code in a dark note only after
+one of those numbers is typed. Anyone else sees **Login is coming soon. You can still order as a
+guest.** and can't request or type a code, so nobody can open another customer's orders or
+addresses. With `TEST_LOGIN_PHONES` empty (the default), login is off for everyone and guests order
+as usual; `python -m scripts.doctor` warns about this when `APP_ENV=prod`.
 
 Protection either way: 5 codes per number per hour (`OTP_CODES_PER_PHONE_HOUR`), 8 code requests and
 20 tries per internet address per 10 minutes, codes expire after 10 minutes (`OTP_MINUTES`), and
@@ -185,7 +185,7 @@ and need a sender ID approved for your business. When you have an account:
    APIs): one HTTP call with the token, the number and the text "<code> is your <kitchen> login
    code", raising `OtpError` when the gateway refuses.
 2. Set `OTP_MODE=sms`, `SMS_PROVIDER` (e.g. `sparrow`), `SMS_API_TOKEN` and `SMS_SENDER_ID` in
-   `.env` and restart. The login page stops showing the test code and codes become random.
+   `.env` and restart. Codes become random, anyone can log in, and `TEST_LOGIN_PHONES` is ignored.
 
 Until step 1 is done, `OTP_MODE=sms` makes the login page say codes cannot be sent (guests can still
 order) and the doctor warns.
@@ -201,8 +201,9 @@ order) and the doctor warns.
 | `OFFERS_FILE` | `data/offers.yaml` | The offers file; empty = no offers. |
 | `DELIVERY_SLOT_MINUTES` | `30` | Length of a *Later today* slot; `0` = as soon as possible only. |
 | `DELIVERY_LEAD_MINUTES` | `45` | Earliest *Later today* slot, in minutes from now. |
-| `OTP_MODE` | `test` | `test`: no SMS, fixed code shown on the login page. `sms`: real codes (needs a provider, see above). |
+| `OTP_MODE` | `test` | `test`: no SMS, fixed code, only `TEST_LOGIN_PHONES` can log in. `sms`: real codes (needs a provider, see above). |
 | `TEST_OTP_CODE` | `123456` | The code in test mode (4-8 digits). |
+| `TEST_LOGIN_PHONES` | empty | Numbers allowed to log in while `OTP_MODE=test`, comma separated; empty = login off. |
 | `OTP_MINUTES`, `OTP_MAX_ATTEMPTS`, `OTP_LOCKOUT_MINUTES`, `OTP_CODES_PER_PHONE_HOUR` | `10`, `5`, `30`, `5` | Code lifetime, wrong codes before the lock, lock length, codes per number per hour. |
 | `CUSTOMER_SESSION_DAYS` | `30` | How long a login lasts. |
 | `SMS_PROVIDER`, `SMS_API_TOKEN`, `SMS_SENDER_ID` | empty | For real SMS codes later. |

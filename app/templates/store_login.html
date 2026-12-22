@@ -11,9 +11,10 @@
   {% endif %}
 
   {% if test_code %}
-  <p class="note testcode" role="note"><b>Test mode.</b> The login code is <b class="code">{{ test_code }}</b> for every number. No SMS is sent.</p>
+  <p class="note testcode" role="note"><b>Test mode.</b> The login code is <b class="code">{{ test_code }}</b>. No SMS is sent.</p>
   {% endif %}
   {% if error %}<p class="note err" role="alert">{{ error }}</p>{% endif %}
+  {% if closed %}<p class="note" role="status"><b>Login is coming soon.</b> You can still order as a guest.</p>{% endif %}
 
   {% if step == 'phone' %}
   <form method="post" action="/login" class="panel" novalidate>

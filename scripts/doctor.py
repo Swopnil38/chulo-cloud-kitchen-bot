@@ -261,11 +261,17 @@ def check_login(settings) -> Check:
         return Check("Customer login", WARN, "OTP_MODE=sms but no SMS provider is built in yet: "
                      "login codes cannot be sent", "Set OTP_MODE=test, or add an SMS provider "
                      "(docs/WEB_STORE.md, Real SMS codes later)")
-    note = "test mode: every code is TEST_OTP_CODE, shown on the login page, no SMS"
-    status = WARN if settings.app_env == "prod" else PASS
-    return Check("Customer login", status, note,
-                 "Fine for trying the shop; anyone can log in as any number until real SMS "
-                 "codes are switched on" if status == WARN else "")
+    allowed = settings.test_login_phone_set
+    if not allowed:
+        note = "test mode with TEST_LOGIN_PHONES empty: customer login is off (guests order)"
+        status = WARN if settings.app_env == "prod" else PASS
+        return Check("Customer login", status, note,
+                     "Add your own test numbers to TEST_LOGIN_PHONES to try the login, or switch "
+                     "on real SMS codes" if status == WARN else "")
+    n = len(allowed)
+    return Check("Customer login", PASS,
+                 f"test mode: only {n} test number{'s' if n != 1 else ''} in TEST_LOGIN_PHONES "
+                 "can log in, no SMS")
 
 
 def clock_now():

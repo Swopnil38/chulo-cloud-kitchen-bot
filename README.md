@@ -47,7 +47,7 @@ QR**, then adds the order to a monthly **Excel** file, **prints a kitchen ticket
 * **Web store at your own address**: an app-like shop for one kitchen with search, **Food** and
   **Liquor** doors, offers (percent off, buy X get Y, free delivery over an amount, all in
   `data/offers.yaml`), a cart priced by the server, checkout with *as soon as possible* or *later today*,
-  order tracking, optional login by mobile number (test mode with a fixed code until real SMS is set
+  order tracking, optional login by mobile number (test mode for your own test numbers until real SMS is set
   up), saved addresses, and an installable home-screen app. Web orders land on the same board, printer
   and Excel ([docs/WEB_STORE.md](docs/WEB_STORE.md)).
 * **Liquor, by the rules**: its own section behind an 18+ check, selling hours and dry days, an

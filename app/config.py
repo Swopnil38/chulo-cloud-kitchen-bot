@@ -157,6 +157,9 @@ class Settings(BaseSettings):
     # sms: a real SMS provider sends a random code (see docs/WEB_STORE.md, not built in yet)
     otp_mode: Literal["test", "sms"] = "test"
     test_otp_code: str = "123456"
+    # in test mode only these numbers (comma separated) may log in; empty = login is off.
+    # Keeps the fixed test code from opening other customers' orders on the live site.
+    test_login_phones: str = ""
     otp_minutes: int = 10                       # a code is valid this long
     otp_max_attempts: int = 5                   # wrong codes before the number is locked
     otp_lockout_minutes: int = 30
@@ -193,6 +196,15 @@ class Settings(BaseSettings):
         return value
 
     # ------------------------------------------------------------------ helpers
+
+    @property
+    def test_login_phone_set(self) -> frozenset[str]:
+        """TEST_LOGIN_PHONES as normalised 98XXXXXXXX numbers (bad entries are dropped)."""
+        from app.core.validators import normalize_np_phone
+
+        return frozenset(p for p in (normalize_np_phone(part.strip())
+                                     for part in self.test_login_phones.split(","))
+                         if p)
 
     @property
     def data_dir(self) -> Path:

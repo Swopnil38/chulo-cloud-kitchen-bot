@@ -22,13 +22,16 @@ SAME = {"Origin": BASE}
 CROSS = {"Origin": "https://evil.example"}
 TUNNEL = {"CF-Connecting-IP": "203.0.113.9"}
 PHONE = "9800000011"
+# test-mode login is limited to these numbers (TEST_LOGIN_PHONES)
+ALLOWED = ",".join([PHONE, *(f"98000001{i:02d}" for i in range(10))])
 OFFERS = Path(__file__).resolve().parents[2] / "data" / "offers.yaml"
 
 
 @pytest.fixture
 def container(make_container):
     return make_container(public_base_url=BASE, liquor_enabled=True,
-                          notifier=LoggingNotifier(), offers_file=str(OFFERS))
+                          notifier=LoggingNotifier(), offers_file=str(OFFERS),
+                          test_login_phones=ALLOWED)
 
 
 @pytest.fixture
@@ -63,6 +66,8 @@ def orders(c) -> list[Order]:
 def test_login_page_shows_test_code_only_in_test_mode(web, make_container) -> None:
     html = web.get("/login").text
     assert 'action="/login"' in html and "+977" in html
+    # the public page never shows the test code; only an allowed number gets the hint
+    assert "123456" not in html and "Test mode" not in html
     r = web.post("/login", data={"phone": "98-0000-0011"}, headers=SAME)
     assert "Test mode" in r.text and "123456" in r.text and 'action="/login/verify"' in r.text
     sms = make_container(public_base_url=BASE, otp_mode="sms")
@@ -124,6 +129,37 @@ def test_logout_ends_the_session(web) -> None:
 def test_forged_cookie_is_a_guest(web) -> None:
     web.cookies.set(COOKIE, "abc.def")
     assert "Log in with your mobile number" in web.get("/profile").text
+
+
+def test_test_mode_login_only_for_allowed_numbers(web, container) -> None:
+    stranger = "9811111111"
+    r = web.post("/login", data={"phone": stranger}, headers=SAME)
+    assert r.status_code == 403
+    assert "Login is coming soon" in r.text and "guest" in r.text
+    assert "123456" not in r.text and 'action="/login/verify"' not in r.text
+    # going straight to the verify step does not work either
+    r = web.post("/login/verify", data={"phone": stranger, "code": "123456"}, headers=SAME)
+    assert r.status_code == 403 and "Login is coming soon" in r.text
+    assert COOKIE not in r.headers.get("set-cookie", "")
+    assert "123456" not in r.text
+
+
+def test_test_mode_empty_allowlist_turns_login_off(make_container) -> None:
+    c = make_container(public_base_url=BASE)
+    assert c.settings.test_login_phones == ""
+    with TestClient(create_app(c), base_url=BASE, follow_redirects=False) as client:
+        r = client.post("/login", data={"phone": PHONE}, headers=SAME)
+        assert r.status_code == 403 and "Login is coming soon" in r.text
+        assert "123456" not in r.text
+        r = client.post("/login/verify", data={"phone": PHONE, "code": "123456"}, headers=SAME)
+        assert r.status_code == 403 and COOKIE not in r.headers.get("set-cookie", "")
+
+
+def test_allowlist_accepts_any_number_format(make_container) -> None:
+    c = make_container(public_base_url=BASE, test_login_phones=" +977-9800000011 , junk")
+    assert c.settings.test_login_phone_set == frozenset({PHONE})
+    with TestClient(create_app(c), base_url=BASE, follow_redirects=False) as client:
+        assert login(client).status_code == 303
 
 
 # ---------------------------------------------------------------- profile and orders

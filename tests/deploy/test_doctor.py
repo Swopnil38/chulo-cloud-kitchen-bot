@@ -202,6 +202,10 @@ def test_offers_checks(settings, tmp_path):
 
 def test_login_checks(settings):
     assert doctor.check_login(settings).status == PASS
-    assert doctor.check_login(settings.model_copy(update={"app_env": "prod"})).status == WARN
+    row = doctor.check_login(settings.model_copy(update={"app_env": "prod"}))
+    assert row.status == WARN and "TEST_LOGIN_PHONES" in row.detail and "off" in row.detail
+    row = doctor.check_login(settings.model_copy(
+        update={"app_env": "prod", "test_login_phones": "9800000011"}))
+    assert row.status == PASS and "1 test number" in row.detail
     row = doctor.check_login(settings.model_copy(update={"otp_mode": "sms"}))
     assert row.status == WARN and "SMS" in row.detail

@@ -29,7 +29,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
   will show ID" box at checkout, **LIQUOR - CHECK ID** on the ticket, a board badge and an Excel *Age
   Check* column. The chat follows the same rules.
 - **Customer login by mobile number** (optional; guests still order): `OTP_MODE=test` (default, no SMS,
-  the code is `TEST_OTP_CODE`, shown on the login page) or `sms` through an `OtpSender` interface with
+  the code is `TEST_OTP_CODE` and only `TEST_LOGIN_PHONES` may log in) or `sms` through an `OtpSender` interface with
   a documented stub for Sparrow SMS / Aakash SMS. 30-day HttpOnly, SameSite=Lax login cookie, logout,
   hashed codes and tokens, 5 codes per number per hour, per-address limits and a 30-minute lock after
   5 wrong codes. Logged-in customers get a profile with name and up to 5 saved addresses, checkout

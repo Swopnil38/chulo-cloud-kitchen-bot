@@ -7,7 +7,9 @@ number (website and chat) on the Orders tab.
 Codes go through an ``OtpSender``:
 
 * ``OTP_MODE=test`` (default): ``TestOtpSender`` sends nothing and the code is always
-  ``TEST_OTP_CODE`` (the login page shows it). For trying the shop without SMS costs.
+  ``TEST_OTP_CODE``. For trying the shop without SMS costs. Only the numbers in
+  ``TEST_LOGIN_PHONES`` may log in (empty = login is off); the login page shows the code only
+  after one of them is typed. Everyone else is told login is coming soon and orders as a guest.
 * ``OTP_MODE=sms``: ``SmsOtpSender`` is the place to plug in a Nepali SMS gateway (Sparrow SMS,
   Aakash SMS). It is a stub: until it is written, OTP_MODE=sms refuses to send and the doctor
   says so. See docs/WEB_STORE.md, "Real SMS codes later".
@@ -40,6 +42,7 @@ from app.db.models import CustomerAddress, CustomerLogin, OtpChallenge
 log = logging.getLogger(__name__)
 
 COOKIE = "chulo_login"
+LOGIN_CLOSED = "Login is coming soon. You can still order as a guest."
 MAX_ADDRESSES = 5
 MAX_LABEL = 30
 
@@ -113,6 +116,7 @@ def build_sender(settings: Settings) -> OtpSender:
 class CodeResult:
     ok: bool
     error: str = ""
+    closed: bool = False      # this number may not log in (test mode, not on the list)
 
 
 @dataclass(frozen=True, slots=True)
@@ -120,6 +124,7 @@ class VerifyResult:
     customer_id: int | None
     error: str = ""
     locked: bool = False
+    closed: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -160,6 +165,10 @@ class AccountService:
     def test_mode(self) -> bool:
         return self.sender.mode == "test"
 
+    def login_allowed(self, phone: str) -> bool:
+        """Real codes: anyone. Test mode: only TEST_LOGIN_PHONES (the code is not secret)."""
+        return not self.test_mode or phone in self.settings.test_login_phone_set
+
     def _hash(self, purpose: str, value: str) -> str:
         return hmac.new(_secret(self.settings), f"{purpose}:{value}".encode(),
                         hashlib.sha256).hexdigest()
@@ -175,6 +184,8 @@ class AccountService:
 
     async def request_code(self, phone: str) -> CodeResult:
         s = self.settings
+        if not self.login_allowed(phone):
+            return CodeResult(False, LOGIN_CLOSED, closed=True)
         now = self.now()
         with self.session_factory() as db, db.begin():
             until = self._locked_until(db, phone, now)
@@ -209,6 +220,8 @@ class AccountService:
 
     def verify_code(self, phone: str, code: str) -> VerifyResult:
         s = self.settings
+        if not self.login_allowed(phone):
+            return VerifyResult(None, LOGIN_CLOSED, closed=True)
         now = self.now()
         code = "".join(ch for ch in code if ch.isdigit())[:8]
         with self.session_factory() as db, db.begin():
