@@ -19,7 +19,5 @@ class CodProvider(PaymentProvider):
 
     async def start(self, order: OrderView) -> PaymentStart:
         view = await self.orders.confirm_cod(order.id)
-        msg = OutgoingMessage(text=text.clip(
-            f"{text.order_summary(view)}\n\n"
-            f"Please pay {text.money(view.total)} on delivery. Dhanyabad!", 1000))
+        msg = OutgoingMessage(text=text.clip(text.receipt_cod(view), 1000))
         return PaymentStart(messages=[msg], confirmed_now=True)

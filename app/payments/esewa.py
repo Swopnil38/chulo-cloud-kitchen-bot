@@ -50,13 +50,12 @@ _STATUS_MAP: dict[str, CheckStatus] = {
 }
 
 
-def online_payment_message(order: OrderView, method_title: str, url: str) -> OutgoingMessage:
+def online_payment_message(order: OrderView, url: str) -> OutgoingMessage:
     """One message: summary + pay button (keeps WhatsApp to one API call)."""
-    body = (f"{text.order_summary(order)}\n\n"
-            f"Pay {text.money(order.total)} with {method_title}. "
-            "Type *change* to pick another method.")
-    return OutgoingMessage(text=text.clip(body, 1000),
-                           url_button=UrlButton(title=f"Pay with {method_title}"[:20], url=url))
+    return OutgoingMessage(text=text.clip(text.online_payment(order), 1000),
+                           url_button=UrlButton(title=text.pay_button(order.payment_method),
+                                                url=url),
+                           footer=text.t("pay_footer"))
 
 
 class EsewaClient:
@@ -184,7 +183,7 @@ class EsewaProvider(PaymentProvider):
 
     async def start(self, order: OrderView) -> PaymentStart:
         url = pay_link(self.settings, self.method, order.order_ref)
-        return PaymentStart(messages=[online_payment_message(order, "eSewa", url)],
+        return PaymentStart(messages=[online_payment_message(order, url)],
                             confirmed_now=False)
 
     def new_attempt(self, order: OrderView) -> Payment:

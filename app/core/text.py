@@ -1,29 +1,18 @@
-"""All customer-facing copy, so tone stays consistent and testable."""
+"""Builds customer-facing messages from the wording in data/messages.yaml (app.core.messages).
+
+The wording lives in the YAML file so the owner can edit it; this module only assembles
+the pieces (lines, totals, receipts) so layout stays consistent and testable.
+"""
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from app.contracts import Option, OrderStatus, OrderView, PaymentMethod, PaymentStatus
+from app.contracts import Option, OrderLine, OrderStatus, OrderView, PaymentMethod, PaymentStatus
+from app.core.messages import t
 
 if TYPE_CHECKING:
     from app.config import Settings
     from app.core.cart import PricedCart
-
-METHOD_TITLES: dict[PaymentMethod, str] = {
-    PaymentMethod.COD: "Cash on Delivery",
-    PaymentMethod.ESEWA: "eSewa",
-    PaymentMethod.KHALTI: "Khalti",
-    PaymentMethod.FONEPAY: "Fonepay QR",
-}
-
-PAYMENT_STATUS_TEXT: dict[PaymentStatus, str] = {
-    PaymentStatus.UNPAID: "unpaid",
-    PaymentStatus.PENDING: "payment pending",
-    PaymentStatus.PAID: "paid",
-    PaymentStatus.FAILED: "payment failed",
-    PaymentStatus.COD_DUE: "pay on delivery",
-    PaymentStatus.REFUNDED: "refunded",
-}
 
 
 def money(amount: int) -> str:
@@ -39,190 +28,255 @@ def clip(value: str, limit: int) -> str:
     return value[: max(limit - 1, 0)].rstrip() + "…"
 
 
-def _line(qty: int, name: str, amount: int) -> str:
-    return f"{qty} x {name} - {money(amount)}"
+def join(*parts: str | None, sep: str = "\n") -> str:
+    """Join the non-empty parts."""
+    return sep.join(p for p in parts if p)
 
 
-def greeting(kitchen_name: str, customer_name: str | None) -> str:
-    who = f" {customer_name.split()[0]}" if customer_name and customer_name.strip() else ""
-    return (f"Namaste{who}! Welcome to {kitchen_name}. "
-            "Tap *View Menu* or just type what you want, e.g. *2 chicken momo*.")
+def para(*parts: str | None) -> str:
+    """Join the non-empty parts as separate paragraphs (blank line between)."""
+    return join(*parts, sep="\n\n")
+
+
+def first_name(name: str | None) -> str:
+    return name.split()[0] if name and name.strip() else ""
+
+
+def method_title(method: PaymentMethod) -> str:
+    return t(f"method_{method.value}")
+
+
+def line(qty: int, name: str, amount: int) -> str:
+    return t("line", qty=qty, item=name, amount=money(amount))
+
+
+def line_short(qty: int, name: str) -> str:
+    return t("line_short", qty=qty, item=name)
+
+
+def _totals(subtotal: int, delivery_fee: int, total: int) -> list[str]:
+    return [t("subtotal", amount=money(subtotal)),
+            t("delivery", amount=money(delivery_fee)) if delivery_fee else t("delivery_free"),
+            t("total", amount=money(total))]
+
+
+# ---------------------------------------------------------------- welcome
+
+def opening_line(settings: Settings, *, open_now: bool) -> str:
+    from app.core.clock import opening_text
+
+    hours = opening_text(settings)
+    return t("hours_open", hours=hours) if open_now else t("hours_closed", hours=hours)
+
+
+def delivery_line(settings: Settings) -> str:
+    fee, free_above = settings.delivery_fee_npr, settings.free_delivery_above_npr
+    if fee <= 0:
+        return t("delivery_info_free")
+    if free_above > 0:
+        return t("delivery_info", fee=money(fee), free_above=money(free_above))
+    return t("delivery_info_flat", fee=money(fee))
+
+
+def greeting(settings: Settings, customer_name: str | None, *, open_now: bool = True) -> str:
+    """Full welcome: hello, kitchen name, hours, delivery terms and what to do next."""
+    name = first_name(customer_name)
+    hello = t("hello_named", name=name) if name else t("hello")
+    return para(join(hello, t("welcome", kitchen=settings.kitchen_name)),
+                join(opening_line(settings, open_now=open_now), delivery_line(settings)),
+                t("greeting_prompt"))
+
+
+def home(prefix: str | None) -> str:
+    """Short 'what next?' after something ended (cart cleared, cancelled ...)."""
+    return para(prefix, t("home_prompt"))
+
+
+# ---------------------------------------------------------------- cart and orders
+
+def free_delivery_hint(subtotal: int, delivery_fee: int, free_above: int) -> str | None:
+    if delivery_fee <= 0 or free_above <= 0 or subtotal >= free_above:
+        return None
+    return t("free_delivery_progress", amount=money(free_above - subtotal))
+
+
+def cart_summary(priced: PricedCart, *, free_above: int = 0) -> str:
+    if not priced.lines:
+        return t("cart_empty")
+    rows = [line(p.qty, p.item.name, p.line_total) for p in priced.lines]
+    return para(join(t("cart_title"), *rows),
+                join(*_totals(priced.subtotal, priced.delivery_fee, priced.total),
+                     free_delivery_hint(priced.subtotal, priced.delivery_fee, free_above)))
+
+
+def order_lines(lines: tuple[OrderLine, ...]) -> list[str]:
+    return [line(ln.qty, ln.name, ln.line_total) for ln in lines]
 
 
 def order_summary(order: OrderView) -> str:
-    """Multi-line: ref, lines, totals, payment, address."""
-    parts = [f"Order *{order.order_ref}*"]
-    parts += [_line(ln.qty, ln.name, ln.line_total) for ln in order.lines]
-    parts.append(f"Subtotal: {money(order.subtotal)}")
-    parts.append(f"Delivery: {money(order.delivery_fee) if order.delivery_fee else 'Free'}")
-    parts.append(f"*Total: {money(order.total)}*")
-    parts.append(f"Payment: {METHOD_TITLES[order.payment_method]} "
-                 f"({PAYMENT_STATUS_TEXT[order.payment_status]})")
-    parts.append(f"Deliver to: {order.customer_name}, {order.phone}, {clip(order.address, 200)}")
-    if order.note:
-        parts.append(f"Note: {clip(order.note, 200)}")
-    return "\n".join(parts)
-
-
-def cart_summary(priced: PricedCart) -> str:
-    if not priced.lines:
-        return "Your cart is empty."
-    parts = ["*Your cart*"]
-    parts += [_line(p.qty, p.item.name, p.line_total) for p in priced.lines]
-    parts.append(f"Subtotal: {money(priced.subtotal)}")
-    parts.append(f"Delivery: {money(priced.delivery_fee) if priced.delivery_fee else 'Free'}")
-    parts.append(f"*Total: {money(priced.total)}*")
-    return "\n".join(parts)
+    """Receipt block: ref, lines, totals, delivery details and note (payment is said around it)."""
+    return para(join(t("order_ref", ref=order.order_ref), *order_lines(order.lines)),
+                join(*_totals(order.subtotal, order.delivery_fee, order.total)),
+                join(t("deliver_line", name=order.customer_name, phone=order.phone,
+                       address=clip(order.address, 200)),
+                     t("note_line", note=clip(order.note, 200)) if order.note else None))
 
 
 def draft_summary(priced: PricedCart, *, name: str, phone: str, address: str,
                   method: PaymentMethod, note: str | None) -> str:
-    """Order preview shown before the customer taps Confirm."""
-    parts = ["Please check your order:", cart_summary(priced).replace("*Your cart*\n", "", 1)]
-    parts.append(f"Payment: {METHOD_TITLES[method]}")
-    parts.append(f"Deliver to: {name}, {phone}, {clip(address, 200)}")
-    if note:
-        parts.append(f"Note: {clip(note, 200)}")
-    parts.append("Type a note (e.g. *less spicy*) or tap *Confirm order*.")
-    return "\n".join(parts)
+    """Order preview shown before the customer confirms."""
+    rows = [line(p.qty, p.item.name, p.line_total) for p in priced.lines]
+    return para(join(t("review_title"), *rows),
+                join(*_totals(priced.subtotal, priced.delivery_fee, priced.total)),
+                join(t("payment_line", method=method_title(method)),
+                     t("deliver_line", name=name, phone=phone, address=clip(address, 200)),
+                     t("note_line", note=clip(note, 200)) if note else None),
+                t("review_prompt"))
+
+
+def receipt_cod(order: OrderView) -> str:
+    """Cash on Delivery: the order is confirmed right away."""
+    return para(t("order_confirmed", name=first_name(order.customer_name)).replace("  ", " "),
+                order_summary(order),
+                join(t("cod_due", amount=money(order.total)), t("eta")),
+                t("track_hint"))
+
+
+def online_payment(order: OrderView) -> str:
+    """eSewa / Khalti: summary, then the pay link (added by the channel as a button or URL)."""
+    method = method_title(order.payment_method)
+    return para(order_summary(order), t("online_pay", amount=money(order.total), method=method))
+
+
+def pay_button(method: PaymentMethod) -> str:
+    return clip(t("pay_button", method=method_title(method)), 20)
+
+
+def fonepay_qr(order: OrderView) -> str:
+    return t("fonepay_qr", amount=money(order.total), ref=order.order_ref)
 
 
 def payment_options(methods: list[PaymentMethod]) -> list[Option]:
-    return [Option(id=f"PAY:{m.value}", title=METHOD_TITLES[m]) for m in methods]
+    return [Option(id=f"PAY:{m.value}", title=method_title(m)) for m in methods]
 
 
 def status_update(order: OrderView) -> str:
-    ref = f"*{order.order_ref}*"
+    ref = order.order_ref
     s = order.status
     if s is OrderStatus.AWAITING_PAYMENT:
-        return f"Order {ref} is waiting for payment of {money(order.total)}."
-    if s is OrderStatus.CONFIRMED:
-        return f"Order {ref} is confirmed. Our kitchen will start cooking soon."
-    if s is OrderStatus.PREPARING:
-        return f"Your order {ref} is being prepared in the kitchen."
-    if s is OrderStatus.READY:
-        return f"Your order {ref} is ready and will leave the kitchen soon."
-    if s is OrderStatus.OUT_FOR_DELIVERY:
-        if order.payment_status is PaymentStatus.COD_DUE:
-            return (f"Your order {ref} is out for delivery. "
-                    f"Please keep {money(order.total)} ready.")
-        return f"Your order {ref} is out for delivery. It will reach you soon."
-    if s is OrderStatus.DELIVERED:
-        return f"Order {ref} has been delivered. Dhanyabad! Enjoy your meal."
-    return f"Order {ref} was cancelled. Type *menu* to order again."
+        return t("status_awaiting_payment", ref=ref, amount=money(order.total))
+    if s is OrderStatus.OUT_FOR_DELIVERY and order.payment_status is PaymentStatus.COD_DUE:
+        return t("status_out_for_delivery_cod", ref=ref, amount=money(order.total))
+    if s in (OrderStatus.CONFIRMED, OrderStatus.PREPARING, OrderStatus.READY,
+             OrderStatus.OUT_FOR_DELIVERY, OrderStatus.DELIVERED):
+        return t(f"status_{s.value}", ref=ref)
+    return t("status_cancelled", ref=ref)
 
 
 def payment_received(order: OrderView) -> str:
-    return (f"Payment of {money(order.total)} received. Dhanyabad! "
-            f"Your order is confirmed.\n\n{order_summary(order)}")
+    head = t("payment_received", amount=money(order.total),
+             method=method_title(order.payment_method), name=first_name(order.customer_name))
+    return para(head.replace("  ", " "), order_summary(order), t("eta"), t("track_hint"))
 
 
 def payment_failed(order: OrderView, reason: str | None) -> str:
     why = f" ({clip(reason, 100)})" if reason else ""
-    return (f"Payment for order *{order.order_ref}* was not completed{why}. "
-            "Please choose a payment method to try again.")
+    return t("payment_failed", ref=order.order_ref, reason=why)
 
 
 def closed_now(settings: Settings) -> str:
     from app.core.clock import opening_text
 
-    return (f"Sorry, we are closed right now. We take orders {opening_text(settings)}. "
-            "You can still browse the menu.")
+    return t("closed_now", hours=opening_text(settings))
 
 
 def generic_error() -> str:
-    return "Sorry, something went wrong. Type *menu* to start again."
+    return t("generic_error")
 
 
-def handoff(kitchen_phone: str | None) -> str:
-    if kitchen_phone:
-        return (f"Our staff will reply here soon. For anything urgent please call "
-                f"{kitchen_phone}. Type *menu* any time to order again.")
-    return "Our staff will reply here soon. Type *menu* any time to order again."
+def handoff(kitchen_phone: str | None, *, minutes: int = 30,
+            closed_hours: str | None = None) -> str:
+    body = (t("handoff_closed", hours=closed_hours) if closed_hours
+            else t("handoff", minutes=minutes))
+    return join(body, t("handoff_call", phone=kitchen_phone) if kitchen_phone else None)
+
+
+def _contact(kitchen_phone: str | None) -> str:
+    return t("contact_call", phone=kitchen_phone) if kitchen_phone else t("contact_staff")
 
 
 def handoff_cancel(order: OrderView, kitchen_phone: str | None) -> str:
-    call = f"please call {kitchen_phone}" if kitchen_phone else "please contact our staff"
-    return f"Your order *{order.order_ref}* is already confirmed. To change or cancel it {call}."
+    return t("handoff_cancel", ref=order.order_ref, contact=_contact(kitchen_phone))
 
 
 def handoff_cancel_claimed(order: OrderView, kitchen_phone: str | None) -> str:
-    call = f"please call {kitchen_phone}" if kitchen_phone else "please contact our staff"
-    return (f"You told us you paid for order *{order.order_ref}*, so our staff are checking "
-            f"it. To cancel it {call}.")
+    return t("handoff_cancel_claimed", ref=order.order_ref, contact=_contact(kitchen_phone))
 
 
 def order_expired(order: OrderView) -> str:
-    return (f"Order *{order.order_ref}* was cancelled because payment was not received. "
-            "Type *menu* to order again.")
+    return t("order_expired", ref=order.order_ref)
 
 
-# ---------- extra copy used by the conversation engine ----------
+# ---------------------------------------------------------------- conversation prompts
 
 def help_text() -> str:
-    return ("Tap the buttons or type: *menu*, *cart*, *status*, *cancel* or *staff*. "
-            "You can also type an order like *2 chicken momo and 1 coke*.")
+    return t("help")
 
 
 def not_understood() -> str:
-    return "Sorry, I didn't get that."
+    return t("not_understood")
 
 
 def cart_empty() -> str:
-    return "Your cart is empty."
+    return t("cart_empty")
 
 
 def below_minimum(minimum: int, subtotal: int) -> str:
-    return (f"Minimum order is {money(minimum)}. "
-            f"Please add {money(minimum - subtotal)} more.")
+    return t("below_minimum", minimum=money(minimum), missing=money(minimum - subtotal))
 
 
 def ask_name() -> str:
-    return "Please send your *name* for delivery."
+    return t("ask_name")
 
 
 def ask_phone(name: str | None, wa_masked: str | None) -> str:
-    hello = f"Thanks {name.split()[0]}. " if name else ""
-    if wa_masked:
-        return (f"{hello}Please send your *mobile number* (98XXXXXXXX), "
-                f"or tap *Use this number* for {wa_masked}.")
-    return f"{hello}Please send your *mobile number* (98XXXXXXXX)."
+    thanks = t("thanks_name", name=first_name(name)) if first_name(name) else None
+    ask = t("ask_phone_wa", masked=wa_masked) if wa_masked else t("ask_phone")
+    return join(thanks, ask)
 
 
 def ask_address() -> str:
-    return ("Send your full delivery address with a landmark, "
-            "e.g. *Baneshwor, near Everest Bank*.")
+    return t("ask_address")
 
 
 def invalid_name() -> str:
-    return "Please send a valid name (letters only, e.g. *Sita Sharma*)."
+    return t("invalid_name")
 
 
 def invalid_phone() -> str:
-    return "Please send a valid Nepali mobile number, e.g. *98XXXXXXXX*."
+    return t("invalid_phone")
 
 
 def invalid_address() -> str:
-    return "Please send a longer address with area and landmark (at least 8 characters)."
+    return t("invalid_address")
 
 
 def choose_payment(total: int) -> str:
-    return f"How would you like to pay? Total: *{money(total)}*."
+    return t("choose_payment", total=money(total))
 
 
 def confirm_saved_details(name: str, phone: str, address: str) -> str:
-    return f"Deliver to {name}, {phone}, {clip(address, 200)}?"
+    return t("saved_details", name=name, phone=phone, address=clip(address, 60))
 
 
 def payment_claimed(order: OrderView) -> str:
-    return (f"Thanks! Our staff will check your payment for order *{order.order_ref}* "
-            "and confirm shortly.")
+    return t("payment_claimed", ref=order.order_ref)
 
 
 def awaiting_payment_reminder(order: OrderView) -> str:
-    return (f"Order *{order.order_ref}* is waiting for payment of {money(order.total)} by "
-            f"{METHOD_TITLES[order.payment_method]}.")
+    return t("awaiting_payment", ref=order.order_ref, amount=money(order.total),
+             method=method_title(order.payment_method))
 
 
 def order_cancelled(order: OrderView) -> str:
-    return f"Order *{order.order_ref}* cancelled."
+    return t("order_cancelled", ref=order.order_ref)

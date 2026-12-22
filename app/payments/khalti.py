@@ -169,7 +169,7 @@ class KhaltiProvider(PaymentProvider):
     async def start(self, order: OrderView) -> PaymentStart:
         # the Khalti session is created lazily when the customer opens the link
         url = pay_link(self.settings, self.method, order.order_ref)
-        return PaymentStart(messages=[online_payment_message(order, "Khalti", url)],
+        return PaymentStart(messages=[online_payment_message(order, url)],
                             confirmed_now=False)
 
     def reusable_url(self, order: OrderView) -> str | None:

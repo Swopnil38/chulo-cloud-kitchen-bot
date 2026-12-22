@@ -67,8 +67,7 @@ class CodOnlyPaymentService:
         from app.core import text
 
         view = await self.orders.confirm_cod(order.id)
-        msg = OutgoingMessage(text=f"{text.order_summary(view)}\n\n"
-                                   f"Please pay {text.money(view.total)} on delivery. Dhanyabad!")
+        msg = OutgoingMessage(text=text.clip(text.receipt_cod(view), 1000))
         return PaymentStart(messages=[msg], confirmed_now=True)
 
     async def reconcile(self) -> None:

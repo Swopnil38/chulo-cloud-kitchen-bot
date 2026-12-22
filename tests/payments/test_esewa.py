@@ -164,7 +164,7 @@ async def test_start_message_has_pay_link_and_no_options(pc) -> None:
     token = link_token("test", order.order_ref)
     assert msg.url_button.url == (f"http://localhost:8000/pay/esewa/start/{order.order_ref}"
                                   f"?t={token}")
-    assert "Rs 540" in msg.text and "*change*" in msg.text
+    assert "Rs 540" in msg.text and "change" in (msg.footer or "")
     assert len(msg.text) <= 1000
 
 
