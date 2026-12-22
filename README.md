@@ -120,6 +120,8 @@ in order, with costs. In short:
 1. Real menu in `data/menu.yaml` and answers in `data/faq.md`.
 2. Domain + free Cloudflare Tunnel, auto-start on the kitchen computer: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 3. Meta business portfolio, app, tokens and App Review: [docs/META_SETUP.md](docs/META_SETUP.md).
+   Meta blocked your WhatsApp? The unofficial QR-code bridge is a stopgap:
+   [docs/WHATSAPP_WEB_BRIDGE.md](docs/WHATSAPP_WEB_BRIDGE.md) (read the risks first).
 4. eSewa / Khalti merchant keys, Fonepay QR, thermal printer: [docs/PAYMENTS_PRINTING_SETUP.md](docs/PAYMENTS_PRINTING_SETUP.md).
 5. Optional local AI model: [docs/AI_SETUP.md](docs/AI_SETUP.md).
 6. `APP_ENV=prod` in `.env`, `make reset-db`, `make doctor`, `make autostart-install`.
@@ -214,6 +216,7 @@ webhooks. CI runs lint, tests, the docs check and the doctor on Python 3.11 and 
 | [docs/OWNER_CHECKLIST.md](docs/OWNER_CHECKLIST.md) | Owner | Everything to do yourself, in order, with costs |
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Owner / IT | Install, Cloudflare Tunnel, auto-start, updates, backups, troubleshooting |
 | [docs/META_SETUP.md](docs/META_SETUP.md) | Owner | Meta business portfolio, app, tokens, webhooks, App Review |
+| [docs/WHATSAPP_WEB_BRIDGE.md](docs/WHATSAPP_WEB_BRIDGE.md) | Owner | Unofficial WhatsApp by QR code when the Cloud API is blocked: risks, setup, troubleshooting |
 | [docs/PAYMENTS_PRINTING_SETUP.md](docs/PAYMENTS_PRINTING_SETUP.md) | Owner | eSewa, Khalti, Fonepay, printer, Excel |
 | [docs/AI_SETUP.md](docs/AI_SETUP.md) | Owner | Ollama and free open-source models |
 | [docs/USER_GUIDE.md](docs/USER_GUIDE.md) | Kitchen staff | Using the kitchen board, Fonepay, reprint, alerts, Excel |
