@@ -53,3 +53,8 @@ Thumbs.db
 # Local tunnel config (copy of deploy/cloudflared/config.example.yml) and rendered services
 deploy/cloudflared/config.yml
 deploy/out/
+
+# WhatsApp web bridge: linked-device session keys (secret) and Node packages
+data/wa-auth/
+bridge/whatsapp-web/node_modules/
+node_modules/
