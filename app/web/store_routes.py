@@ -26,10 +26,13 @@ from app import __version__
 from app.container import Container
 from app.contracts import OrderStatus, OrderView, PaymentMethod, PaymentStatus
 from app.core import clock, text
+from app.core.accounts import COOKIE, Account, AccountService
 from app.core.cart import MAX_LINES, MAX_QTY
 from app.core.liquor import liquor_state
 from app.core.menu import Category, MenuItem
+from app.core.offers import offer_badges
 from app.core.orders import is_unpaid_awaiting
+from app.core.slots import delivery_slots
 from app.core.store import (
     MAX_LANDMARK,
     Checkout,
@@ -112,6 +115,8 @@ class _Limits:
     posts: SlidingWindowLimiter
     phones: SlidingWindowLimiter
     lookups: SlidingWindowLimiter
+    codes: SlidingWindowLimiter         # login codes asked for, per address (10 minutes)
+    logins: SlidingWindowLimiter        # login code attempts, per address (10 minutes)
 
 
 def _limits(c: Container) -> _Limits:
@@ -120,7 +125,8 @@ def _limits(c: Container) -> _Limits:
         limits = _Limits(SlidingWindowLimiter(120), SlidingWindowLimiter(60),
                          SlidingWindowLimiter(10),
                          SlidingWindowLimiter(c.settings.store_max_orders_per_phone_hour, 3600),
-                         SlidingWindowLimiter(10))
+                         SlidingWindowLimiter(10), SlidingWindowLimiter(8, 600),
+                         SlidingWindowLimiter(20, 600))
         object.__setattr__(c, "_store_limits", limits)
     return limits
 
@@ -131,6 +137,28 @@ def _store(c: Container) -> StoreService:
                                                     payments=c.payments, notifier=c.notifier))
     assert c.store is not None
     return c.store
+
+
+def _accounts(c: Container) -> AccountService:
+    if c.accounts is None:  # containers built by hand in tests
+        object.__setattr__(c, "accounts", AccountService(settings=c.settings,
+                                                         session_factory=c.session_factory))
+    assert c.accounts is not None
+    return c.accounts
+
+
+def current_account(request: Request, c: Container) -> Account | None:
+    cookie = request.cookies.get(COOKIE)
+    return _accounts(c).account(cookie) if cookie else None
+
+
+def greeting(now: Any, tz: str) -> str:
+    hour = clock.to_local(now, tz).hour
+    if 4 <= hour < 12:
+        return "Good morning"
+    if 12 <= hour < 17:
+        return "Good afternoon"
+    return "Good evening"
 
 
 _asset_cache: dict[str, str] = {}
@@ -169,6 +197,7 @@ class Card:
     category: Category
     art: str
     blocked: str          # "" = can be added now
+    offer: str = ""       # "10% off", "Buy 2 get 1" (data/offers.yaml), "" = none
 
     @property
     def search_text(self) -> str:
@@ -179,7 +208,10 @@ class Card:
 
 def _sections(c: Container) -> dict[str, list[tuple[Category, list[Card]]]]:
     s = c.settings
-    liquor = liquor_state(clock.utcnow(), s)
+    now = clock.utcnow()
+    liquor = liquor_state(now, s)
+    offers = _store(c).offers
+    today = clock.to_local(now, s.timezone).date()
     out: dict[str, list[tuple[Category, list[Card]]]] = {"food": [], "liquor": []}
     for cat in c.menu.available_categories():
         cards = []
@@ -187,7 +219,8 @@ def _sections(c: Container) -> dict[str, list[tuple[Category, list[Card]]]]:
             if not visible(item, s):
                 continue
             blocked = liquor.note if item.is_liquor and not liquor.sellable else ""
-            cards.append(Card(item, cat, art_for(cat, item), blocked))
+            cards.append(Card(item, cat, art_for(cat, item), blocked,
+                              offer_badges(offers, item, today)))
         if cards:
             out[cat.section].append((cat, cards))
     return out
@@ -207,7 +240,7 @@ def _catalogue(c: Container, cards: list[Card]) -> str:
             "d": card.item.description, "c": card.category.title, "a": card.art,
             "img": f"/static/menu/{card.item.image}" if card.item.image else "",
             "v": card.item.veg, "l": card.item.is_liquor, "abv": card.item.abv,
-            "t": list(card.item.tags), "b": card.blocked}
+            "t": list(card.item.tags), "b": card.blocked, "o": card.offer}
             for card in cards},
         "min": s.min_order_npr, "fee": s.delivery_fee_npr, "free": s.free_delivery_above_npr,
         "maxQty": MAX_QTY, "maxLines": MAX_LINES,
@@ -245,6 +278,10 @@ def _ctx(request: Request, c: Container, page: str, **extra: Any) -> dict[str, A
         "min_order": s.min_order_npr,
         "asset_v": asset_version(),
         "page_url": base + request.url.path,
+        "greeting": greeting(clock.utcnow(), s.timezone),
+        "offers": _store(c).live_offers(),
+        "account": None,
+        "test_login": _accounts(c).test_mode,
         "og_image": base + "/static/og.png",
         "q": "",
         **extra,
@@ -297,16 +334,30 @@ async def section_page(section: str, request: Request, c: ContainerDep) -> Respo
         request, c, f"shop-{section}", sections=sections, section=section))
 
 
+FILTERS = {"": "All", "under500": "Under Rs 500", "offers": "Offers"}
+
+
+def _filter_ok(card: Card, f: str) -> bool:
+    if f == "under500":
+        return card.item.price < 500
+    if f == "offers":
+        return bool(card.offer)
+    return True
+
+
 @router.get("/search", include_in_schema=False)
-async def search(request: Request, c: ContainerDep, q: str = "") -> Response:
+async def search(request: Request, c: ContainerDep, q: str = "", f: str = "") -> Response:
     if (blocked := _guard_page(request, c)) is not None:
         return blocked
     q = " ".join(q.split())[:60]
+    f = f if f in FILTERS else ""
     sections = _sections(c)
     cards = _all_cards(sections)
     found = {i.code for i in c.menu.find(q)} if q else {card.item.code for card in cards}
+    found = {card.item.code for card in cards if card.item.code in found and _filter_ok(card, f)}
     return _render(request, c, "store_search.html", _ctx(
         request, c, "search", sections=sections, q=q, cards=cards, found=found,
+        filters=FILTERS, active_filter=f,
         found_count=sum(1 for card in cards if card.item.code in found)))
 
 
@@ -349,16 +400,23 @@ async def quote_api(request: Request, c: ContainerDep, items: str = "") -> Respo
 # ---------------------------------------------------------------- checkout
 
 def _checkout_page(request: Request, c: Container, *, values: dict[str, str] | None = None,
-                   errors: dict[str, str] | None = None, status_code: int = 200) -> Response:
+                   errors: dict[str, str] | None = None, status_code: int = 200,
+                   account: Account | None = None) -> Response:
     s = c.settings
     methods = [m for m in c.payments.available_methods() if m in PAYMENT_LABELS]
     values = values or {}
+    if account is not None and not values.get("phone"):
+        first = account.addresses[0] if account.addresses else None
+        values.update({"name": values.get("name") or account.name, "phone": account.phone,
+                       "address": values.get("address") or (first.address if first else ""),
+                       "landmark": values.get("landmark") or (first.landmark if first else "")})
     values.setdefault("method", (PaymentMethod.COD if PaymentMethod.COD in methods
                                  else methods[0] if methods else PaymentMethod.COD).value)
     return _render(request, c, "store_checkout.html", _ctx(
         request, c, "checkout", form_token=make_form_token(s, clock.utcnow()),
         methods=[(m.value, PAYMENT_LABELS[m]) for m in methods], values=values,
-        errors=errors or {}, max_landmark=MAX_LANDMARK), headers=PRIVATE,
+        errors=errors or {}, max_landmark=MAX_LANDMARK, account=account,
+        slots=delivery_slots(clock.utcnow(), s)), headers=PRIVATE,
         status_code=status_code)
 
 
@@ -366,11 +424,12 @@ def _checkout_page(request: Request, c: Container, *, values: dict[str, str] | N
 async def checkout_page(request: Request, c: ContainerDep) -> Response:
     if not c.settings.web_store_enabled:
         return RedirectResponse("/", status_code=303)
-    return _checkout_page(request, c)
+    return _checkout_page(request, c, account=current_account(request, c))
 
 
 def _form_values(form: Any) -> dict[str, str]:
-    keys = ("name", "phone", "address", "landmark", "note", "method", "cart", "age")
+    keys = ("name", "phone", "address", "landmark", "note", "method", "cart", "age", "slot",
+            "when")
     return {k: str(form.get(k) or "")[:1200 if k == "cart" else 400] for k in keys}
 
 
@@ -394,16 +453,17 @@ async def place_order(request: Request, c: ContainerDep,
             headers=PRIVATE, status_code=403)
     form = await request.form(max_fields=20, max_files=0)
     values = _form_values(form)
+    account = current_account(request, c)
     if str(form.get("website") or "").strip():          # honeypot: people never fill it
         log.warning("store checkout: honeypot field filled, order refused")
-        return _checkout_page(request, c, values=values, status_code=400,
+        return _checkout_page(request, c, values=values, status_code=400, account=account,
                               errors={"form": "The order could not be placed. Please try "
                                               "again."})
     nonce = read_form_token(s, str(form.get("k") or ""), clock.utcnow())
     if nonce is None:
-        return _checkout_page(request, c, values=values, status_code=400, errors={
-            "form": "This checkout page was open too long. Check your details and press "
-                    "Place order again."})
+        return _checkout_page(request, c, values=values, status_code=400, account=account,
+                              errors={"form": "This checkout page was open too long. Check "
+                                              "your details and press Place order again."})
     quantities, cart_ok = parse_cart(values["cart"])
     errors: dict[str, str] = {}
     if not cart_ok:
@@ -425,21 +485,29 @@ async def place_order(request: Request, c: ContainerDep,
         method = None
         errors["method"] = "Choose how you will pay."
     if errors:
-        return _checkout_page(request, c, values=values, errors=errors, status_code=422)
+        return _checkout_page(request, c, values=values, errors=errors, status_code=422,
+                              account=account)
     assert name and phone and address and method
     if not limits.phones.allow(phone):
         return _too_many(request, c, "place the order")
     co = Checkout(nonce=nonce, quantities=quantities, name=name, phone=phone,
                   address=address, landmark=landmark,
                   note=clean_note(values["note"]) if values["note"].strip() else None,
-                  method=method, age_confirmed=values["age"] == "yes")
+                  method=method, age_confirmed=values["age"] == "yes",
+                  slot=values["slot"] if values["when"] == "later" else "asap")
     store = _store(c)
     try:
         order, created = await store.place(co)
     except StoreError as exc:
-        return _checkout_page(request, c, values=values, errors=exc.errors, status_code=422)
+        return _checkout_page(request, c, values=values, errors=exc.errors, status_code=422,
+                              account=account)
     if created:
         background.add_task(store.notify_placed, order)
+        if account is not None and phone == account.phone:
+            accounts = _accounts(c)
+            if not account.name:
+                accounts.set_name(account.customer_id, name)
+            accounts.add_address(account.customer_id, address, landmark)
     return RedirectResponse(track_path(s, order.order_ref) + "&placed=1", status_code=303)
 
 
@@ -478,7 +546,9 @@ def _track_ctx(request: Request, c: Container, order: OrderView, placed: bool) -
                 refresh=0 if final else 20,
                 track_url=track_path(s, order.order_ref),
                 token=track_token(s, order.order_ref),
-                min_age=s.liquor_min_age)
+                min_age=s.liquor_min_age,
+                deliver_at=clock.format_time(clock.to_local(order.deliver_at, s.timezone).time())
+                if order.deliver_at else "")
 
 
 @router.get("/track/{order_ref}", include_in_schema=False)
@@ -516,10 +586,34 @@ async def claim_paid(order_ref: str, request: Request, c: ContainerDep,
 
 # ---------------------------------------------------------------- orders and profile
 
+@dataclass(frozen=True, slots=True)
+class OrderRow:
+    order: OrderView
+    url: str
+    status: str
+    when: str
+    final: bool
+
+
+def _order_rows(c: Container, account: Account) -> list[OrderRow]:
+    s = c.settings
+    rows = []
+    for o in c.orders.list_for_phone(account.phone):
+        local = clock.to_local(o.created_at, s.timezone)
+        rows.append(OrderRow(o, track_path(s, o.order_ref),
+                             STATUS_TEXT.get(o.status, o.status.value),
+                             f"{local:%d %b}, {clock.format_time(local.time())}",
+                             o.status in (OrderStatus.DELIVERED, OrderStatus.CANCELLED)))
+    return rows
+
+
 @router.get("/orders", include_in_schema=False)
 async def orders_page(request: Request, c: ContainerDep) -> Response:
-    return _render(request, c, "store_orders.html", _ctx(request, c, "orders", values={},
-                                                         errors={}), headers=PRIVATE)
+    account = current_account(request, c)
+    rows = _order_rows(c, account) if account else []
+    return _render(request, c, "store_orders.html", _ctx(
+        request, c, "orders", values={}, errors={}, account=account, rows=rows,
+        refresh=20 if any(not r.final for r in rows) else 0), headers=PRIVATE)
 
 
 @router.post("/orders/lookup", include_in_schema=False)
@@ -541,9 +635,152 @@ async def lookup(request: Request, c: ContainerDep) -> Response:
 
 
 @router.get("/profile", include_in_schema=False)
-async def profile(request: Request, c: ContainerDep) -> Response:
-    return _render(request, c, "store_profile.html", _ctx(request, c, "profile"),
-                   headers=PRIVATE)
+async def profile(request: Request, c: ContainerDep, saved: str = "") -> Response:
+    return _render(request, c, "store_profile.html", _ctx(
+        request, c, "profile", account=current_account(request, c), saved=saved,
+        errors={}, values={}), headers=PRIVATE)
+
+
+async def _signed_in_post(request: Request, c: Container) -> tuple[Account, Any]:
+    if not _limits(c).pages.allow(client_address(request)):
+        raise HTTPException(status_code=429)
+    if not same_site(request, c):
+        raise HTTPException(status_code=403)
+    account = current_account(request, c)
+    if account is None:
+        raise HTTPException(status_code=401)
+    return account, await request.form(max_fields=8, max_files=0)
+
+
+@router.post("/profile/name", include_in_schema=False)
+async def profile_name(request: Request, c: ContainerDep) -> Response:
+    account, form = await _signed_in_post(request, c)
+    name = clean_name(str(form.get("name") or "")[:80])
+    if name is None:
+        return _render(request, c, "store_profile.html", _ctx(
+            request, c, "profile", account=account, saved="",
+            errors={"name": "Type your name (letters only)."},
+            values={"name": str(form.get("name") or "")[:80]}),
+            headers=PRIVATE, status_code=422)
+    _accounts(c).set_name(account.customer_id, name)
+    return RedirectResponse("/profile?saved=name", status_code=303)
+
+
+@router.post("/profile/addresses", include_in_schema=False)
+async def profile_add_address(request: Request, c: ContainerDep) -> Response:
+    account, form = await _signed_in_post(request, c)
+    address = clean_address(str(form.get("address") or "")[:400])
+    landmark = " ".join(str(form.get("landmark") or "").split())[:MAX_LANDMARK]
+    label = " ".join(str(form.get("label") or "").split())[:30]
+    error = ""
+    if address is None:
+        error = "Type the full address: area, street, house (8 characters or more)."
+    elif not _accounts(c).add_address(account.customer_id, address, landmark, label):
+        error = "You can save up to 5 addresses. Delete one first."
+    if error:
+        return _render(request, c, "store_profile.html", _ctx(
+            request, c, "profile", account=account, saved="", errors={"address": error},
+            values={"address": str(form.get("address") or "")[:400], "landmark": landmark,
+                    "label": label}), headers=PRIVATE, status_code=422)
+    return RedirectResponse("/profile?saved=address", status_code=303)
+
+
+@router.post("/profile/addresses/{address_id}/delete", include_in_schema=False)
+async def profile_delete_address(address_id: int, request: Request,
+                                 c: ContainerDep) -> Response:
+    account, _form = await _signed_in_post(request, c)
+    _accounts(c).delete_address(account.customer_id, address_id)
+    return RedirectResponse("/profile?saved=deleted", status_code=303)
+
+
+# ---------------------------------------------------------------- login (phone + code)
+
+_NEXT_OK = ("/", "/checkout", "/cart", "/orders", "/profile")
+
+
+def _safe_next(value: str) -> str:
+    return value if value in _NEXT_OK else "/profile"
+
+
+def _login_page(request: Request, c: Container, *, step: str, phone: str = "",
+                next_url: str = "/profile", error: str = "", status_code: int = 200,
+                sent: bool = False) -> Response:
+    return _render(request, c, "store_login.html", _ctx(
+        request, c, "login", step=step, phone=phone, next_url=_safe_next(next_url),
+        error=error, sent=sent, test_code=c.settings.test_otp_code
+        if _accounts(c).test_mode else "", code_len=len(c.settings.test_otp_code)
+        if _accounts(c).test_mode else 6), headers=PRIVATE, status_code=status_code)
+
+
+@router.get("/login", include_in_schema=False)
+async def login_page(request: Request, c: ContainerDep, next: str = "/profile") -> Response:
+    if current_account(request, c) is not None:
+        return RedirectResponse(_safe_next(next), status_code=303)
+    return _login_page(request, c, step="phone", next_url=next)
+
+
+@router.post("/login", include_in_schema=False)
+async def login_send_code(request: Request, c: ContainerDep) -> Response:
+    if not same_site(request, c):
+        raise HTTPException(status_code=403)
+    form = await request.form(max_fields=5, max_files=0)
+    raw = str(form.get("phone") or "")[:30]
+    next_url = str(form.get("next") or "")[:40]
+    phone = normalize_np_phone(raw)
+    if phone is None:
+        return _login_page(request, c, step="phone", phone=raw, next_url=next_url,
+                           error="Type a Nepali mobile number, like 98XXXXXXXX.",
+                           status_code=422)
+    if not _limits(c).codes.allow(client_address(request)):
+        return _login_page(request, c, step="phone", phone=raw, next_url=next_url,
+                           error="Too many codes asked from this connection. Wait a few "
+                                 "minutes and try again.", status_code=429)
+    result = await _accounts(c).request_code(phone)
+    if not result.ok:
+        return _login_page(request, c, step="phone", phone=raw, next_url=next_url,
+                           error=result.error, status_code=429)
+    return _login_page(request, c, step="code", phone=phone, next_url=next_url, sent=True)
+
+
+@router.post("/login/verify", include_in_schema=False)
+async def login_verify(request: Request, c: ContainerDep) -> Response:
+    if not same_site(request, c):
+        raise HTTPException(status_code=403)
+    form = await request.form(max_fields=5, max_files=0)
+    phone = normalize_np_phone(str(form.get("phone") or "")[:30])
+    next_url = str(form.get("next") or "")[:40]
+    code = str(form.get("code") or "")[:20]
+    if phone is None:
+        return _login_page(request, c, step="phone", next_url=next_url,
+                           error="Type your mobile number again.", status_code=422)
+    if not _limits(c).logins.allow(client_address(request)):
+        return _login_page(request, c, step="code", phone=phone, next_url=next_url,
+                           error="Too many tries from this connection. Wait a few minutes.",
+                           status_code=429)
+    accounts = _accounts(c)
+    result = accounts.verify_code(phone, code)
+    if result.customer_id is None:
+        return _login_page(request, c, step="phone" if result.locked else "code",
+                           phone=phone, next_url=next_url, error=result.error,
+                           status_code=429 if result.locked else 422)
+    response = RedirectResponse(_safe_next(next_url), status_code=303)
+    s = c.settings
+    response.set_cookie(COOKIE, accounts.start_session(result.customer_id),
+                        max_age=s.customer_session_days * 86400, httponly=True,
+                        samesite="lax", path="/",
+                        secure=s.app_env == "prod" or s.public_base_url.startswith("https://"))
+    log.info("web customer %s logged in", result.customer_id)
+    return response
+
+
+@router.post("/logout", include_in_schema=False)
+async def logout(request: Request, c: ContainerDep) -> Response:
+    if not same_site(request, c):
+        raise HTTPException(status_code=403)
+    _accounts(c).end_session(request.cookies.get(COOKIE))
+    response = RedirectResponse("/profile", status_code=303)
+    response.delete_cookie(COOKIE, path="/")
+    return response
 
 
 # ---------------------------------------------------------------- PWA

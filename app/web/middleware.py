@@ -9,11 +9,13 @@ from starlette.responses import PlainTextResponse, Response
 # /shop/<section>, /p/<item>, /track/<order>, the cart quote API and its own static folders
 # (store CSS/JS, app icons, menu photos). Nothing else under /static is public.
 PUBLIC_PREFIXES = ("/webhooks/", "/pay/", "/o/", "/shop/", "/p/", "/track/", "/api/store/",
-                   "/static/store/", "/static/icons/", "/static/menu/")
+                   "/profile/", "/static/store/", "/static/icons/", "/static/menu/")
 # "/" is the store home (menu, cart, WhatsApp button), "/privacy" the privacy policy and
-# /static/og.png the link-preview image; the rest are store pages and the installable-app files
+# /static/og.png the link-preview image; the rest are store pages, phone login and the
+# installable-app files
 PUBLIC_EXACT = ("/", "/privacy", "/static/og.png", "/healthz", "/search", "/cart", "/checkout",
-                "/orders", "/orders/lookup", "/profile", "/manifest.webmanifest", "/sw.js")
+                "/orders", "/orders/lookup", "/profile", "/manifest.webmanifest", "/sw.js",
+                "/login", "/login/verify", "/logout")
 
 
 def is_public_path(path: str) -> bool:

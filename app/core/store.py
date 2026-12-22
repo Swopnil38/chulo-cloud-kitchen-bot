@@ -158,7 +158,7 @@ class Quote:
             "discount": self.discount,
             "offers": [{"id": d.offer_id, "label": d.label, "amount": d.amount}
                        for d in self.offers.discounts],
-            "free_delivery_offer": (self.offers.free_delivery.title
+            "free_delivery_offer": (self.offers.free_delivery.free_label
                                     if self.offers.free_delivery else ""),
             "count": self.item_count, "min_order": self.min_order,
             "below_minimum": self.below_minimum if self.lines else 0,

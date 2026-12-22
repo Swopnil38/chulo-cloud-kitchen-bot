@@ -136,7 +136,8 @@ def test_quote_shows_discount_lines_and_free_delivery(settings, menu) -> None:
     assert body["discount"] == 44 and body["offers"][0]["label"] == "10% off Momo"
     q = quote(menu, settings, {"THAK-MUT": 2}, NOON, [FREE])
     assert q.delivery_fee == 0 and q.total == 1300 and q.to_free_delivery == 0
-    assert q.as_json()["free_delivery_offer"] == FREE.title
+    assert q.as_json()["free_delivery_offer"] == "Free delivery over Rs 1,200"
+    assert q.offers.note == "Free delivery over Rs 1,200"
 
 
 def test_quote_without_offers_is_unchanged(settings, menu) -> None:

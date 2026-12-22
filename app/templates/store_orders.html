@@ -1,13 +1,32 @@
 {% extends "store_base.html" %}
 {% block title %}Your orders - {{ kitchen_name }}{% endblock %}
+{% block extra_head %}{% if refresh %}<meta http-equiv="refresh" content="{{ refresh }}">{% endif %}{% endblock %}
 {% block searchbar %}{% endblock %}
 {% block main %}
 <h1 class="page-h">Your orders</h1>
+{% if account %}
+<section class="panel" aria-labelledby="recent-h">
+  <h2 id="recent-h">Orders for {{ account.phone }}</h2>
+  {% if rows %}
+  <ul class="orderlist mine">
+    {% for r in rows %}
+    <li><a href="{{ r.url }}"><span><b>{{ r.order.order_ref }}</b><small>{{ r.when }}, {{ r.order.lines | length }} {{ 'item' if r.order.lines | length == 1 else 'items' }}{% if r.order.channel.value != 'web' %}, on {{ r.order.channel.value | capitalize }}{% endif %}</small></span>
+      <span class="r"><span class="price">{{ money(r.order.total) }}</span><span class="st st-{{ r.order.status.value }}">{{ r.status }}</span></span></a></li>
+    {% endfor %}
+  </ul>
+  {% if refresh %}<p class="area">Updates by itself every {{ refresh }} seconds.</p>{% endif %}
+  {% else %}
+  <p class="lede">No orders with this number yet. <a href="/">Start an order</a>.</p>
+  {% endif %}
+</section>
+{% else %}
 <section class="panel" aria-labelledby="recent-h">
   <h2 id="recent-h">On this phone</h2>
   <ul class="orderlist" data-orders></ul>
   <p class="lede" data-orders-empty>Orders you place on this phone show up here. <a href="/">Start an order</a>.</p>
+  <p class="area"><a href="/login?next=/orders">Log in</a> to see all orders placed with your number.</p>
 </section>
+{% endif %}
 <section class="panel" aria-labelledby="find-h">
   <h2 id="find-h">Find an order</h2>
   <p class="lede">Ordered on another phone or on WhatsApp? Type the order number and the mobile number you used.</p>

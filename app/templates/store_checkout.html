@@ -18,6 +18,16 @@
 
   <section class="panel" aria-labelledby="to-h">
     <h2 id="to-h">Deliver to</h2>
+    {% if account %}
+    <p class="lede">Logged in as {{ account.phone }}. <a href="/profile">Manage addresses</a></p>
+    {% if account.addresses | length > 1 %}
+    <div class="saved" role="group" aria-label="Saved addresses">
+      {% for a in account.addresses %}<button type="button" class="chip-btn" data-fill-address="{{ a.address }}" data-fill-landmark="{{ a.landmark }}"{% if a.address == values.address %} aria-pressed="true"{% else %} aria-pressed="false"{% endif %}>{{ a.label or a.address[:28] }}</button>{% endfor %}
+    </div>
+    {% endif %}
+    {% else %}
+    <p class="lede">Ordering as a guest. <a href="/login?next=/checkout">Log in</a> to save your address for next time.</p>
+    {% endif %}
     <div class="field{{ ' bad' if errors.name }}"><label for="name">Name</label>
       <input id="name" name="name" type="text" autocomplete="name" required maxlength="60" value="{{ values.name }}"{% if errors.name %} aria-invalid="true" aria-describedby="name-err"{% endif %}>{{ field_error('name') }}</div>
     <div class="field{{ ' bad' if errors.phone }}"><label for="phone">Mobile number <span class="hint">for the rider and your WhatsApp receipt</span></label>
@@ -28,6 +38,20 @@
       <input id="landmark" name="landmark" type="text" maxlength="{{ max_landmark }}" value="{{ values.landmark }}"></div>
     <div class="field"><label for="note">Note for the kitchen <span class="hint">optional, e.g. less spicy</span></label>
       <input id="note" name="note" type="text" maxlength="200" value="{{ values.note }}"></div>
+  </section>
+
+  <section class="panel" aria-labelledby="when-h">
+    <h2 id="when-h">When</h2>
+    <fieldset class="field{{ ' bad' if errors.slot }}"><legend class="sr-only">Delivery time</legend>
+      <label class="choice"><input type="radio" name="when" value="asap"{% if values.when != 'later' %} checked{% endif %}><span>As soon as possible<br><small class="hint">Usually 30 to 45 minutes</small></span></label>
+      {% if slots %}
+      <label class="choice"><input type="radio" name="when" value="later" data-slot-later{% if values.when == 'later' %} checked{% endif %}><span>Later today</span>
+        <select name="slot" aria-label="Delivery time later today" data-slot-select>
+          {% for sl in slots %}<option value="{{ sl.value }}"{% if values.slot == sl.value %} selected{% endif %}>{{ sl.label }}</option>{% endfor %}
+        </select></label>
+      {% endif %}
+      {{ field_error('slot') }}
+    </fieldset>
   </section>
 
   <section class="panel" aria-labelledby="pay-h">

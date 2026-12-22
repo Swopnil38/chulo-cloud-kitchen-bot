@@ -13,12 +13,26 @@
 {%- endmacro %}
 
 {% macro card(cd, money, ordering, hidden=false) -%}
-<article class="card{{ ' off' if cd.blocked else '' }}" data-code="{{ cd.item.code }}" data-search="{{ cd.search_text }}"{% if hidden %} hidden{% endif %}>
-  <a class="card-link" href="/p/{{ cd.item.code }}" data-sheet="{{ cd.item.code }}">{{ art(cd) }}<span class="card-name">{{ cd.item.name }}</span></a>
+<article class="card{{ ' off' if cd.blocked else '' }}" data-code="{{ cd.item.code }}" data-search="{{ cd.search_text }}" data-price="{{ cd.item.price }}"{% if cd.offer %} data-offer{% endif %}{% if hidden %} hidden{% endif %}>
+  <a class="card-link" href="/p/{{ cd.item.code }}" data-sheet="{{ cd.item.code }}">{{ art(cd) }}{% if cd.offer %}<span class="tag-offer">{{ cd.offer }}</span>{% endif %}<span class="card-name">{{ cd.item.name }}</span></a>
   {{ meta(cd.item) }}
   <div class="card-foot"><span class="price">{{ money(cd.item.price) }}</span>{{ buy(cd, ordering) }}</div>
   {% if cd.blocked %}<p class="card-note">{{ cd.blocked }}</p>{% endif %}
 </article>
+{%- endmacro %}
+
+{# An offer from data/offers.yaml as a kitchen chit: where its link goes depends on the rule. #}
+{% macro offer_chit(o, sections) -%}
+{%- set ns = namespace(href="/shop/food") -%}
+{%- if o.kind == "percent_off" -%}
+  {%- for sec, groups in sections.items() -%}{%- for cat, cards in groups -%}{%- if cat.id == o.category -%}{%- set ns.href = "/shop/" ~ sec ~ "#" ~ cat.id -%}{%- endif -%}{%- endfor -%}{%- endfor -%}
+{%- elif o.kind == "buy_x_get_y" -%}{%- set ns.href = "/p/" ~ o.item -%}{%- endif -%}
+<a class="chit chit-{{ o.kind }}" href="{{ ns.href }}">
+  <span class="chit-badge">{{ o.badge }}</span>
+  <b>{{ o.title }}</b>
+  {% if o.description %}<span class="chit-desc">{{ o.description }}</span>{% endif %}
+  <span class="chit-go">{{ 'Order now' if o.kind != 'free_delivery_over' else 'Start an order' }}</span>
+</a>
 {%- endmacro %}
 
 {% macro search_glyph() -%}

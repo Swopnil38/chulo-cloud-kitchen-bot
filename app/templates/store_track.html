@@ -8,6 +8,7 @@
 {% if placed %}<p class="note ok" role="status"><b>Order placed.</b> {% if cod %}Keep {{ money(order.total) }} ready for the rider.{% elif awaiting %}One step left: pay below.{% endif %} This page updates by itself.</p>{% endif %}
 <div class="track-h"><h1 class="num">{{ order.order_ref }}</h1></div>
 <p class="state" data-status="{{ order.status.value }}">{{ status_text }}</p>
+{% if deliver_at and not cancelled %}<p class="when">Scheduled for <b>{{ deliver_at }}</b> today.</p>{% endif %}
 
 {% if cancelled %}
 <p class="note err">This order was cancelled.{% if kitchen_phone %} Questions? Call <a href="tel:{{ kitchen_phone }}">{{ kitchen_phone }}</a>.{% endif %}</p>
@@ -42,6 +43,7 @@
   </ul>
   <dl class="sum">
     <dt>Items</dt><dd>{{ money(order.subtotal) }}</dd>
+    {% if order.discount %}<dt>Offers</dt><dd class="save">-{{ money(order.discount) }}</dd>{% endif %}
     <dt>Delivery</dt><dd>{{ money(order.delivery_fee) if order.delivery_fee else 'Free' }}</dd>
     <dt>Total</dt><dd class="total">{{ money(order.total) }}</dd>
     <dt>Payment</dt><dd>{{ method }}{{ ', paid' if paid else '' }}</dd>

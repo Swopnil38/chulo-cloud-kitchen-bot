@@ -2,27 +2,82 @@
 {% from "_macros.html" import wa_glyph %}
 {% block title %}Profile - {{ kitchen_name }}{% endblock %}
 {% block searchbar %}{% endblock %}
+{% macro field_error(name) %}{% if errors[name] %}<p class="err" id="{{ name }}-err">{{ errors[name] }}</p>{% endif %}{% endmacro %}
 {% block main %}
 <h1 class="page-h">Profile</h1>
-<p class="lede">Saved only on this phone, to fill in checkout for you. We keep your order details as described in the <a href="/privacy">privacy policy</a>.</p>
+{% if account %}
+<div class="who">
+  <span class="avatar" aria-hidden="true">{{ (account.name or 'C')[:1] | upper }}</span>
+  <p><b>{{ account.name or 'Name not set' }}</b><span>+977 {{ account.phone }}</span></p>
+</div>
+{% if saved %}<p class="note ok" role="status">{{ {'name': 'Name saved.', 'address': 'Address saved.', 'deleted': 'Address deleted.'}.get(saved, 'Saved.') }}</p>{% endif %}
+
+<form class="panel" method="post" action="/profile/name">
+  <h2>Your name</h2>
+  <div class="field{{ ' bad' if errors.name }}"><label for="pname">Name <span class="hint">for the rider</span></label>
+    <input id="pname" name="name" type="text" autocomplete="name" maxlength="60" required value="{{ values.name or account.name }}"{% if errors.name %} aria-invalid="true" aria-describedby="name-err"{% endif %}>{{ field_error('name') }}</div>
+  <button class="btn ghost wide" type="submit">Save name</button>
+</form>
+
+<section class="panel" aria-labelledby="addr-h">
+  <h2 id="addr-h">Saved addresses</h2>
+  {% if account.addresses %}
+  <ul class="addrs">
+    {% for a in account.addresses %}
+    <li><p>{% if a.label %}<b>{{ a.label }}</b>{% endif %}{{ a.address }}{% if a.landmark %}<small>Near {{ a.landmark }}</small>{% endif %}</p>
+      <form method="post" action="/profile/addresses/{{ a.id }}/delete"><button class="linkish" type="submit" aria-label="Delete {{ a.label or a.address }}">Delete</button></form></li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="lede">No saved addresses yet. The address of your next order is saved here, or add one now.</p>
+  {% endif %}
+  {% if account.addresses | length < 5 %}
+  <details class="addnew"{% if errors.address %} open{% endif %}>
+    <summary>Add an address</summary>
+    <form method="post" action="/profile/addresses">
+      <div class="field"><label for="alabel">Name it <span class="hint">optional, e.g. Home, Office</span></label><input id="alabel" name="label" type="text" maxlength="30" value="{{ values.label or '' }}"></div>
+      <div class="field{{ ' bad' if errors.address }}"><label for="aaddress">Address <span class="hint">area, street, house or flat</span></label>
+        <textarea id="aaddress" name="address" maxlength="300" rows="2" required{% if errors.address %} aria-invalid="true" aria-describedby="address-err"{% endif %}>{{ values.address or '' }}</textarea>{{ field_error('address') }}</div>
+      <div class="field"><label for="alandmark">Landmark <span class="hint">optional</span></label><input id="alandmark" name="landmark" type="text" maxlength="80" value="{{ values.landmark or '' }}"></div>
+      <button class="btn ghost wide" type="submit">Save address</button>
+    </form>
+  </details>
+  {% endif %}
+</section>
+{% else %}
+<section class="panel login-cta" aria-labelledby="in-h">
+  <h2 id="in-h">Log in with your mobile number</h2>
+  <p class="lede">Keep your name and addresses, and see every order you placed, also on WhatsApp.</p>
+  <a class="btn wide" href="/login?next=/profile">Log in</a>
+</section>
 <form class="panel" data-profile>
-  <h2>Your details</h2>
+  <h2>Or keep details on this phone</h2>
+  <p class="lede">Saved only in this browser, to fill in checkout for you.</p>
   <div class="field"><label for="pname">Name</label><input id="pname" name="name" type="text" autocomplete="name" maxlength="60"></div>
   <div class="field"><label for="pphone">Mobile number</label><input id="pphone" name="phone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="20" placeholder="98XXXXXXXX"></div>
   <div class="field"><label for="paddress">Address</label><textarea id="paddress" name="address" maxlength="300" rows="2"></textarea></div>
   <div class="field"><label for="plandmark">Landmark</label><input id="plandmark" name="landmark" type="text" maxlength="80"></div>
-  <button class="btn wide" type="submit">Save details</button>
+  <button class="btn ghost wide" type="submit">Save on this phone</button>
   <p class="note ok" data-saved hidden role="status">Saved on this phone.</p>
 </form>
+{% endif %}
 <section class="panel" aria-labelledby="help-h">
   <h2 id="help-h">Help</h2>
   {% if chat_url %}<p><a class="btn wa wide" href="{{ chat_url }}" rel="noopener">{{ wa_glyph() }}Chat on WhatsApp</a></p>{% endif %}
   {% if kitchen_phone %}<p><a class="btn ghost wide" href="tel:{{ kitchen_phone }}">Call {{ kitchen_phone }}</a></p>{% endif %}
   <p><a href="/privacy">Privacy policy</a></p>
 </section>
+{% if account %}
+<form method="post" action="/logout" class="panel">
+  <h2>Log out</h2>
+  <p class="lede">Your orders and addresses stay saved for when you log in again.</p>
+  <button class="btn ghost wide" type="submit">Log out</button>
+</form>
+{% else %}
 <section class="panel" aria-labelledby="clear-h">
   <h2 id="clear-h">Clear this phone</h2>
   <p class="lede">Removes your saved details, cart and order list from this phone. Orders already placed are not cancelled.</p>
   <button class="btn ghost wide" type="button" data-clear>Clear my data</button>
 </section>
+{% endif %}
 {% endblock %}

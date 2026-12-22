@@ -267,6 +267,100 @@ fieldset.field { border: 0; padding: 0; }
 .buyrow .add { min-height: 48px; padding: 0 26px; font-size: 1.05rem; }
 .buyrow .step button { min-height: 48px; width: 48px; }
 
+/* ---------- greeting ---------- */
+.hello { margin: 18px 0 0; font-size: 1.05rem; color: var(--ink-soft); text-wrap: pretty; }
+.hello span { display: block; font-family: var(--cond); font-stretch: condensed; font-weight: 700;
+              font-size: 2.1rem; line-height: 1; color: var(--ink); margin-bottom: 4px; }
+.hello + .status { margin-top: 8px; }
+
+/* ---------- offers: kitchen chits torn off the pad ---------- */
+.chits { display: grid; grid-auto-flow: column; grid-auto-columns: 78%; gap: 12px; overflow-x: auto;
+         margin: 0 -16px; padding: 2px 16px 10px; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.chits::-webkit-scrollbar { display: none; }
+.chit { position: relative; scroll-snap-align: start; display: flex; flex-direction: column; gap: 4px;
+        padding: 14px 16px 14px 26px; min-height: 148px; color: var(--ink); text-decoration: none;
+        background: var(--turmeric-wash); border-radius: 0 var(--radius-m) var(--radius-m) 0; }
+/* the perforated edge where the chit was torn from the pad */
+.chit::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 10px;
+  background: radial-gradient(circle at 0 7px, var(--slip) 4.5px, transparent 5px) 0 0 / 10px 14px repeat-y; }
+.chit::after { content: ""; position: absolute; left: 14px; top: 12px; bottom: 12px;
+               border-left: 2px dashed rgba(138, 90, 0, .25); }
+.chit-badge { font-family: var(--cond); font-stretch: condensed; font-weight: 700; font-size: 1.9rem;
+              line-height: 1; color: var(--clay-deep); }
+.chit b { font-weight: 700; font-size: 1.02rem; line-height: 1.25; }
+.chit-desc { font-size: .88rem; color: var(--ink-soft); line-height: 1.35; text-wrap: pretty; }
+.chit-go { margin-top: auto; padding-top: 6px; font-weight: 700; color: var(--clay-deep);
+           text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 2px; }
+.chit-free_delivery_over { background: var(--leaf-wash); }
+.chit-free_delivery_over .chit-badge, .chit-free_delivery_over .chit-go { color: #1d5a37; }
+.chit:hover .chit-go { color: var(--clay); }
+.chit:focus-visible { outline-offset: 3px; }
+
+/* offer badge on a product photo */
+.card-link { position: relative; }
+.tag-offer { position: absolute; left: 6px; top: 6px; padding: 3px 8px; border-radius: 6px;
+             background: var(--turmeric); color: var(--soot); font-size: .76rem; font-weight: 800;
+             line-height: 1.2; }
+.tag-offer.in-sheet { position: static; display: inline-block; margin-top: 12px; }
+
+/* ---------- search filter pills ---------- */
+.pills { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 12px; }
+.pills a { padding: 7px 14px; border-radius: 999px; border: 2px solid var(--paper-edge);
+           background: var(--paper); color: var(--ink); font-weight: 650; font-size: .92rem;
+           text-decoration: none; }
+.pills a[aria-current="true"] { background: var(--soot); border-color: var(--soot); color: var(--paper); }
+
+/* ---------- cart extras ---------- */
+.sum .save { color: var(--leaf); font-weight: 650; }
+.saved-line { margin: 8px 0 0; font-size: .9rem; color: #1d5a37; font-weight: 600; }
+.when { margin: 4px 0 0; color: var(--ink-soft); }
+.choice select { margin-left: auto; min-height: 40px; padding: 0 10px; border: 2px solid var(--paper-edge);
+                 border-radius: var(--radius-s); background: #fff; color: var(--ink); font: inherit;
+                 font-weight: 650; }
+.saved { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.chip-btn { min-height: 40px; padding: 0 14px; border-radius: 999px; border: 2px solid var(--paper-edge);
+            background: #fff; color: var(--ink); font-weight: 650; cursor: pointer; }
+.chip-btn[aria-pressed="true"] { border-color: var(--clay); background: var(--clay-wash); color: var(--clay-deep); }
+
+/* ---------- login and profile ---------- */
+.login { max-width: 440px; }
+.login .panel { padding-top: 16px; }
+.prefixed { display: flex; align-items: stretch; }
+.prefixed span { display: grid; place-items: center; padding: 0 12px; border: 2px solid var(--paper-edge);
+                 border-right: 0; border-radius: var(--radius-s) 0 0 var(--radius-s); background: var(--slip);
+                 font-weight: 700; color: var(--ink-soft); }
+.field .prefixed input { border-radius: 0 var(--radius-s) var(--radius-s) 0; }
+.field input.otp { font-family: var(--cond); font-size: 1.9rem; letter-spacing: .3em; text-align: center;
+                   font-variant-numeric: tabular-nums; }
+.testcode { background: var(--soot); color: var(--paper); }
+.testcode .code { font-family: var(--cond); font-size: 1.3rem; letter-spacing: .12em; color: var(--turmeric); }
+.again { margin: 0; font-size: .95rem; color: var(--ink-soft); }
+.linkish { border: 0; background: none; padding: 0; color: var(--clay-deep); font: inherit; font-weight: 650;
+           text-decoration: underline; cursor: pointer; min-height: 32px; }
+.who { display: flex; align-items: center; gap: 14px; margin: 8px 0 4px; }
+.who p { margin: 0; }
+.who b { display: block; font-family: var(--cond); font-size: 1.5rem; line-height: 1.1; }
+.who span:not(.avatar) { color: var(--ink-soft); }
+.avatar { flex: none; width: 56px; height: 56px; border-radius: 50% 50% 10px 10px / 60% 60% 10px 10px;
+          display: grid; place-items: center; background: var(--clay); color: #fff;
+          font-family: var(--cond); font-weight: 700; font-size: 1.7rem; }
+.addrs { list-style: none; margin: 0 0 8px; padding: 0; }
+.addrs li { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
+            padding: 12px 0; border-bottom: 1px dashed var(--paper-edge); }
+.addrs p { margin: 0; }
+.addrs b { display: block; }
+.addrs small { display: block; color: var(--ink-soft); }
+.addnew summary { cursor: pointer; font-weight: 700; color: var(--clay-deep); padding: 10px 0; }
+.addnew form { margin-top: 8px; }
+.login-cta { background: var(--soot); color: var(--paper); }
+.login-cta .lede { color: var(--smoke); }
+.orderlist.mine .r { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.st { font-size: .78rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--turmeric-wash);
+      color: #5c3f00; white-space: nowrap; }
+.st-delivered { background: var(--leaf-wash); color: #1d5a37; }
+.st-cancelled { background: var(--red-wash); color: #8e1d0c; }
+.st-out_for_delivery, .st-preparing { background: var(--clay-wash); color: var(--clay-deep); }
+
 /* ---------- bottom tab bar ---------- */
 .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: grid;
         grid-template-columns: repeat(5, 1fr); background: var(--paper); border-top: 1px solid var(--paper-edge);
@@ -320,6 +414,7 @@ footer.foot .made { display: inline-flex; align-items: center; gap: 6px; }
 
 @media (min-width: 560px) {
   .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .chits { grid-auto-columns: 46%; }
   .row { grid-auto-columns: 30%; }
   .door { min-height: 220px; padding: 20px; }
   .door svg { width: 124px; height: 124px; margin-left: -62px; }
@@ -357,6 +452,8 @@ footer.foot .made { display: inline-flex; align-items: center; gap: 6px; }
   .chips { top: 72px; margin: 10px 0 0; padding: 10px 0; }
   .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
   .row { grid-auto-columns: calc((100% - 48px) / 4); gap: 16px; margin: 0; padding: 2px 0 8px; }
+  .chits { grid-auto-columns: calc((100% - 32px) / 3); gap: 16px; margin: 0; padding: 2px 0 10px; }
+  .hello span { font-size: 2.6rem; }
   .doors { gap: 16px; }
   .door { min-height: 250px; }
   .door svg { width: 120px; height: 120px; margin-left: -60px; }

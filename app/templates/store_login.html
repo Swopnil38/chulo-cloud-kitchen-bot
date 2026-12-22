@@ -1,0 +1,41 @@
+{% extends "store_base.html" %}
+{% block title %}Log in - {{ kitchen_name }}{% endblock %}
+{% block searchbar %}{% endblock %}
+{% block main %}
+<div class="login">
+  <h1 class="page-h">{{ 'Log in' if step == 'phone' else 'Enter the code' }}</h1>
+  {% if step == 'phone' %}
+  <p class="lede">Use your mobile number. Your name, addresses and orders are kept for next time. You can also order without logging in.</p>
+  {% else %}
+  <p class="lede">{% if test_code %}Type the login code for <b>+977 {{ phone }}</b>.{% else %}We sent a {{ code_len }}-digit code by SMS to <b>+977 {{ phone }}</b>. It works for a few minutes.{% endif %}</p>
+  {% endif %}
+
+  {% if test_code %}
+  <p class="note testcode" role="note"><b>Test mode.</b> The login code is <b class="code">{{ test_code }}</b> for every number. No SMS is sent.</p>
+  {% endif %}
+  {% if error %}<p class="note err" role="alert">{{ error }}</p>{% endif %}
+
+  {% if step == 'phone' %}
+  <form method="post" action="/login" class="panel" novalidate>
+    <input type="hidden" name="next" value="{{ next_url }}">
+    <div class="field{{ ' bad' if error }}"><label for="lphone">Mobile number</label>
+      <div class="prefixed"><span aria-hidden="true">+977</span><input id="lphone" name="phone" type="tel" inputmode="numeric" autocomplete="tel-national" required maxlength="20" placeholder="98XXXXXXXX" value="{{ phone }}" autofocus{% if error %} aria-invalid="true"{% endif %}></div></div>
+    <button class="btn wide" type="submit">Get code</button>
+  </form>
+  {% else %}
+  <form method="post" action="/login/verify" class="panel" novalidate>
+    <input type="hidden" name="next" value="{{ next_url }}">
+    <input type="hidden" name="phone" value="{{ phone }}">
+    <div class="field{{ ' bad' if error }}"><label for="code">Login code</label>
+      <input id="code" class="otp" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" required maxlength="8" autofocus{% if error %} aria-invalid="true"{% endif %}></div>
+    <button class="btn wide" type="submit">Log in</button>
+  </form>
+  <form method="post" action="/login" class="again">
+    <input type="hidden" name="next" value="{{ next_url }}">
+    <input type="hidden" name="phone" value="{{ phone }}">
+    <button class="linkish" type="submit">Send a new code</button> or <a href="/login?next={{ next_url | urlencode }}">use another number</a>
+  </form>
+  {% endif %}
+  <p class="area"><a href="{{ '/checkout' if next_url == '/checkout' else '/' }}">{{ 'Continue as a guest' if next_url == '/checkout' else 'Back to the menu' }}</a></p>
+</div>
+{% endblock %}

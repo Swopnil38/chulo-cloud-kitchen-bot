@@ -75,6 +75,11 @@ class Offer:
             return f"Buy {self.buy} get {self.get}"
         return "Free delivery"
 
+    @property
+    def free_label(self) -> str:
+        """'Free delivery over Rs 1,200' (free_delivery_over offers)."""
+        return f"Free delivery over Rs {self.amount:,}"
+
 
 @dataclass(frozen=True, slots=True)
 class Discount:
@@ -97,7 +102,7 @@ class Applied:
         """One line for the ticket / Excel ("" when nothing applied)."""
         parts = [f"{d.label} -{d.amount}" for d in self.discounts]
         if self.free_delivery is not None:
-            parts.append(self.free_delivery.title)
+            parts.append(self.free_delivery.free_label)
         return "; ".join(parts)
 
 

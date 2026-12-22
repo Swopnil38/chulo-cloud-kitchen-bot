@@ -150,13 +150,20 @@
   }
 
   function sumHtml(q) {
-    var s = '<dl class="sum"><dt>Items</dt><dd>' + money(q.subtotal) + '</dd><dt>Delivery</dt><dd>' +
-      (q.delivery_fee ? money(q.delivery_fee) : 'Free') + '</dd><dt>Total</dt><dd class="total">' +
-      money(q.total) + '</dd></dl>';
-    if (q.free_above && q.subtotal > 0) {
-      var pct = Math.min(100, Math.round(q.subtotal * 100 / q.free_above));
+    var s = '<dl class="sum"><dt>Items</dt><dd>' + money(q.subtotal) + '</dd>';
+    (q.offers || []).forEach(function (o) {
+      s += '<dt class="save">' + esc(o.label) + '</dt><dd class="save">&minus;' + money(o.amount) + '</dd>';
+    });
+    s += '<dt>Delivery</dt><dd>' + (q.delivery_fee ? money(q.delivery_fee) : 'Free') + '</dd>' +
+      '<dt>Total</dt><dd class="total">' + money(q.total) + '</dd></dl>';
+    if (q.discount) s += '<p class="saved-line">You save ' + money(q.discount) + ' with offers.</p>';
+    var items = q.subtotal - (q.discount || 0);
+    if (items > 0 && (q.free_above || q.free_delivery_offer || q.to_free_delivery)) {
+      var goal = items + (q.to_free_delivery || 0);
+      var pct = q.to_free_delivery ? Math.min(100, Math.round(items * 100 / goal)) : 100;
       s += '<div class="progress">' + (q.to_free_delivery ? 'Add ' + money(q.to_free_delivery) + ' more for free delivery.'
-        : 'Free delivery unlocked.') + '<div class="bar" aria-hidden="true"><i style="width:' + pct + '%"></i></div></div>';
+        : 'Free delivery unlocked.') +
+        '<div class="bar" aria-hidden="true"><i style="width:' + pct + '%"></i></div></div>';
     }
     return s;
   }
@@ -226,6 +233,18 @@
       var el = form.elements[k];
       if (el && !el.value && p[k]) el.value = p[k];
     });
+    form.addEventListener('click', function (e) {
+      var chip = e.target.closest('[data-fill-address]');
+      if (!chip) return;
+      form.elements.address.value = chip.getAttribute('data-fill-address');
+      form.elements.landmark.value = chip.getAttribute('data-fill-landmark') || '';
+      $$('[data-fill-address]', form).forEach(function (c) { c.setAttribute('aria-pressed', c === chip ? 'true' : 'false'); });
+    });
+    var later = $('[data-slot-later]', form), select = $('[data-slot-select]', form);
+    if (later && select) {
+      select.addEventListener('change', function () { later.checked = true; });
+      select.addEventListener('focus', function () { later.checked = true; });
+    }
     form.addEventListener('submit', function (e) {
       $('[data-cart-field]', form).value = cartString(getCart());
       var age = $('[data-age-field]', form);
@@ -268,6 +287,7 @@
     var diet = item.l ? '' : '<i class="diet ' + (item.v ? 'veg' : 'nonveg') + '"></i><span class="sr-only">' +
       (item.v ? 'Vegetarian.' : 'Non-vegetarian.') + '</span>';
     $('[data-sheet-body]', dlg).innerHTML = artHtml(item) +
+      (item.o ? '<span class="tag-offer in-sheet">' + esc(item.o) + '</span>' : '') +
       '<h2 id="sheet-h">' + esc(item.n) + '</h2><p class="card-meta">' + diet + meta.join('') + '</p>' +
       (item.d ? '<p class="desc">' + esc(item.d) + '</p>' : '') +
       (item.t && item.t.length ? '<ul class="tags">' + item.t.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' : '') +
@@ -284,14 +304,23 @@
   // ---------------------------------------------------------------- search
   function norm(s) { return String(s || '').toLowerCase().replace(/[^\w\s]+/g, ' ').replace(/\s+/g, ' ').trim(); }
 
-  function filterCards(query) {
+  var FILTER_LABEL = { '': '', under500: ' under Rs 500', offers: ' on offer' };
+  function pillOk(card, f) {
+    if (f === 'under500') return +card.getAttribute('data-price') < 500;
+    if (f === 'offers') return card.hasAttribute('data-offer');
+    return true;
+  }
+
+  function filterCards(query, f) {
+    f = f || '';
     var words = norm(query).split(' ').filter(Boolean);
+    var narrowing = words.length > 0 || f !== '';
     var shown = 0;
     $$('[data-filterable]').forEach(function (grid) {
       var visible = 0;
       $$('.card', grid).forEach(function (card) {
         var hay = card.getAttribute('data-search') || '';
-        var ok = words.every(function (w) { return hay.indexOf(w) !== -1; });
+        var ok = words.every(function (w) { return hay.indexOf(w) !== -1; }) && pillOk(card, f);
         card.hidden = !ok;
         if (ok) visible++;
       });
@@ -299,15 +328,15 @@
       var section = grid.closest('section');
       if (section) section.hidden = !visible;
       else if (grid.previousElementSibling && grid.previousElementSibling.tagName === 'H2') {
-        grid.previousElementSibling.hidden = !visible || words.length > 0;
-        grid.hidden = !visible || words.length > 0;   // the Popular row steps aside while searching
+        grid.previousElementSibling.hidden = !visible || narrowing;
+        grid.hidden = !visible || narrowing;   // the Popular row steps aside while searching
       }
     });
     var none = $('[data-no-results]');
     if (none) none.hidden = shown > 0;
     var countEl = $('[data-result-count]');
-    if (countEl) countEl.textContent = words.length ? shown + (shown === 1 ? ' result' : ' results') + ' for "' + query.trim() + '".'
-      : 'Everything on the menu. Type above to narrow it down.';
+    if (countEl) countEl.textContent = narrowing ? shown + (shown === 1 ? ' result' : ' results') + FILTER_LABEL[f] +
+      (words.length ? ' for "' + query.trim() + '"' : '') + '.' : 'Everything on the menu. Type above to narrow it down.';
     var chips = $('.chips');
     if (chips) chips.hidden = words.length > 0;
   }
@@ -315,15 +344,31 @@
   function initSearch() {
     var input = $('[data-search-input]');
     if (!input || !$('[data-filterable]')) return;
-    var onSearchPage = !!$('[data-search-page]');
-    input.addEventListener('input', function () {
-      filterCards(input.value);
-      if (onSearchPage && window.history.replaceState) {
-        var q = input.value.trim();
-        history.replaceState(null, '', q ? '/search?q=' + encodeURIComponent(q) : '/search');
-      }
+    var page = $('[data-search-page]');
+    var f = page ? page.getAttribute('data-active-filter') || '' : '';
+    function sync() {
+      if (!page || !window.history.replaceState) return;
+      var q = input.value.trim(), parts = [];
+      if (q) parts.push('q=' + encodeURIComponent(q));
+      if (f) parts.push('f=' + f);
+      history.replaceState(null, '', '/search' + (parts.length ? '?' + parts.join('&') : ''));
+      var hidden = $('[data-filter-field]');
+      if (hidden) hidden.value = f;
+    }
+    input.addEventListener('input', function () { filterCards(input.value, f); sync(); });
+    var pills = $('[data-filter-pills]');
+    if (pills) pills.addEventListener('click', function (e) {
+      var a = e.target.closest('[data-filter]');
+      if (!a || e.metaKey || e.ctrlKey) return;
+      e.preventDefault();
+      f = a.getAttribute('data-filter');
+      $$('[data-filter]', pills).forEach(function (p) {
+        if (p === a) p.setAttribute('aria-current', 'true'); else p.removeAttribute('aria-current');
+      });
+      filterCards(input.value, f);
+      sync();
     });
-    if (onSearchPage && !input.value) input.focus();
+    if (page && !input.value && !f) input.focus();
   }
 
   // ---------------------------------------------------------------- orders, tracking, profile

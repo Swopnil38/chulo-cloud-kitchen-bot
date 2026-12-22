@@ -50,6 +50,7 @@
     {{ search_glyph() }}
     <label class="sr-only" for="q">Search the menu</label>
     <input id="q" name="q" type="search" value="{{ q }}" placeholder="Search momo, thukpa{{ ', beer' if has_liquor else '' }}..." autocomplete="off" enterkeyhint="search" maxlength="60" data-search-input>
+    {% if active_filter %}<input type="hidden" name="f" value="{{ active_filter }}" data-filter-field>{% endif %}
   </form>
 </div>
 {% endblock %}

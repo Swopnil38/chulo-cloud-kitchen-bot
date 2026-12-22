@@ -1,11 +1,12 @@
 {% extends "store_base.html" %}
 {% from "_macros.html" import wa_glyph %}
-{% from "_store.html" import card %}
+{% from "_store.html" import card, offer_chit %}
 {% block title %}{{ kitchen_name }}: order online{% endblock %}
 {% block main %}
 {% set food_count = sections.food | map(attribute=1) | map("length") | sum %}
 {% set liquor_count = sections.liquor | map(attribute=1) | map("length") | sum %}
 <h1 class="sr-only">{{ kitchen_name }}</h1>
+<p class="hello" data-greeting><span>{{ greeting }}.</span> {{ 'What can we cook for you?' if state.is_open else 'We are closed right now, have a look around.' }}</p>
 <p class="status"><b>{{ 'Open now.' if state.is_open else 'Closed now.' }}</b> <span>{{ state.line }}</span></p>
 
 <nav class="doors{{ '' if has_liquor else ' one' }}" aria-label="Shop">
@@ -15,6 +16,15 @@
   {% endif %}
 </nav>
 <div data-a2hs hidden></div>
+
+{% if offers %}
+<section aria-labelledby="offers-h">
+  <h2 class="sec-h" id="offers-h">Offers</h2>
+  <div class="chits">
+    {% for o in offers %}{{ offer_chit(o, sections) }}{% endfor %}
+  </div>
+</section>
+{% endif %}
 
 {% if not ordering and order_url %}
 <p class="note">Online orders are paused. Order on WhatsApp instead: <a href="{{ order_url }}" rel="noopener">send "hi"</a>.</p>
