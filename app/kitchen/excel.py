@@ -14,11 +14,11 @@ from openpyxl.worksheet.worksheet import Worksheet
 
 from app.contracts import OrderView
 from app.core.clock import to_local
-from app.kitchen.ticket import METHOD_LABEL
+from app.kitchen.ticket import METHOD_LABEL, RIDER_LIQUOR_NOTE
 
 ORDERS_HEADERS = ["Order Ref", "Date", "Time", "Channel", "Customer", "Phone", "Address", "Items",
                   "Subtotal", "Delivery", "Total", "Payment Method", "Payment Status", "Status",
-                  "Note"]
+                  "Note", "Age Check"]
 ITEMS_HEADERS = ["Order Ref", "Item Code", "Item", "Qty", "Unit Price", "Line Total"]
 _WIDTHS = {"Order Ref": 16, "Date": 11, "Time": 7, "Customer": 20, "Phone": 12, "Address": 36,
            "Items": 44, "Note": 24, "Item": 24, "Item Code": 16, "Payment Method": 16,
@@ -72,6 +72,7 @@ class ExcelLog:
             _items_text(order), order.subtotal, order.delivery_fee, order.total,
             METHOD_LABEL[order.payment_method], order.payment_status.value,
             order.status.value, order.note or "",
+            RIDER_LIQUOR_NOTE if order.age_check else "",
         ]
         return [self.safe_cell(v) for v in values]
 
@@ -126,6 +127,11 @@ class ExcelLog:
                 if orders_ws is None:
                     orders_ws = wb.create_sheet("Orders", 0)
                     self._header(orders_ws, ORDERS_HEADERS)
+                elif orders_ws.max_column < len(ORDERS_HEADERS):
+                    # a file started by an older version: name the new trailing columns
+                    for i in range(orders_ws.max_column + 1, len(ORDERS_HEADERS) + 1):
+                        cell = orders_ws.cell(row=1, column=i, value=ORDERS_HEADERS[i - 1])
+                        cell.font = Font(bold=True)
                 if "Items" not in wb.sheetnames:
                     self._header(wb.create_sheet("Items"), ITEMS_HEADERS)
                 existing = {row[0] for row in orders_ws.iter_rows(min_row=2, max_col=1,

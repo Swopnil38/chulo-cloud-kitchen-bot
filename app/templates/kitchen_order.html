@@ -43,6 +43,7 @@
   .alert form { margin: 0; }
   .alert button { min-height: 44px; padding: 0 14px; border: 0; border-radius: var(--radius-s);
                   background: #fff; color: var(--red-hot); font-weight: 700; cursor: pointer; }
+  .alert.id-check { background: var(--soot); color: var(--turmeric); }
   .badge-handoff { display: inline-block; background: var(--clay); color: #fff; font-weight: 700;
                    font-size: .85rem; padding: 4px 10px; border-radius: 4px; margin: 0 0 12px; }
   table { width: 100%; border-collapse: collapse; margin: 8px 0 22px; }
@@ -84,6 +85,7 @@
     </div>
     <p class="sub">Placed {{ created }} via {{ channel_names.get(o.channel.value, o.channel.value) }}</p>
     {% if o.handoff %}<span class="badge-handoff">Wants to talk to staff</span>{% endif %}
+    {% if o.age_check %}<p class="alert id-check"><span>Liquor: rider checks ID, customer must be 18+</span></p>{% endif %}
     {% if o.payment_alert %}<div class="alert"><span>{{ o.payment_alert }}</span>
       <form method="post" action="/kitchen/orders/{{ o.id }}/clear-alert"><button type="submit">Clear alert</button></form></div>{% endif %}
     {% if o.print_error %}<div class="alert"><span>Print failed: {{ o.print_error }}</span>

@@ -102,7 +102,7 @@ NEXT_ACTIONS: dict[OrderStatus, list[tuple[OrderStatus, str]]] = {
 CANCELLABLE = {OrderStatus.AWAITING_PAYMENT, OrderStatus.CONFIRMED, OrderStatus.PREPARING,
                OrderStatus.READY}
 CHANNEL_NAMES = {"whatsapp": "WhatsApp", "messenger": "Messenger", "instagram": "Instagram",
-                 "cli": "Test chat"}
+                 "web": "Web", "cli": "Test chat"}
 LATE_MINUTES = 30
 _MONTH_RE = re.compile(r"^(\d{4})-(0[1-9]|1[0-2])$")
 

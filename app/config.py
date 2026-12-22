@@ -138,6 +138,19 @@ class Settings(BaseSettings):
     web_order_secret: str = ""
     web_order_link_minutes: int = 120
 
+    # ---- web store ("/": search, cart, checkout, order tracking) ----
+    web_store_enabled: bool = True
+    # status changes a web customer hears about on WhatsApp (needs WhatsApp linked)
+    notify_statuses_web: str = "preparing,out_for_delivery"
+    whatsapp_notify_web_orders: bool = True
+    store_max_orders_per_phone_hour: int = 5
+
+    # ---- liquor (menu categories with section: liquor) ----
+    liquor_enabled: bool = True
+    liquor_hours: str = "11:00-22:00"           # Kathmandu time; equal times = all day
+    liquor_min_age: int = 18
+    liquor_dry_days: str = ""                   # YYYY-MM-DD,YYYY-MM-DD: no liquor sales
+
     # ---- kitchen screen ----
     kitchen_username: str = "kitchen"
     kitchen_password: str = ""
@@ -165,6 +178,7 @@ class Settings(BaseSettings):
             Channel.MESSENGER: self.notify_statuses_messenger,
             Channel.INSTAGRAM: self.notify_statuses_instagram,
             Channel.WHATSAPP: self.notify_statuses_whatsapp,
+            Channel.WEB: self.notify_statuses_web,
         }.get(channel, self.notify_statuses_messenger)
         out: set[OrderStatus] = set()
         for name in _csv(raw):

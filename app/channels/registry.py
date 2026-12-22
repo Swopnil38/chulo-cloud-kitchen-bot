@@ -71,6 +71,8 @@ class ChannelRegistry:
                    messages: list[OutgoingMessage]) -> bool:
         if channel is Channel.CLI:
             return True
+        if channel is Channel.WEB:
+            return await self._send_web(user_id, messages)
         adapter = self.adapter(channel)
         if adapter is None or not adapter.enabled:
             log.warning("send to disabled channel %s refused", channel)
@@ -107,6 +109,27 @@ class ChannelRegistry:
                 all_ok = False
                 break          # keep the conversation order: do not send the next message
         return all_ok
+
+
+    async def _send_web(self, phone: str, messages: list[OutgoingMessage]) -> bool:
+        """Web store customers hear from us on WhatsApp, at the phone they typed at checkout.
+
+        Only when WHATSAPP_NOTIFY_WEB_ORDERS is on and WhatsApp is set up; chat buttons are
+        dropped (the customer has no chat session to answer them in). A Cloud API number can
+        only write inside the 24 h window, so a customer who never wrote to it gets nothing:
+        the tracking page is the source of truth either way.
+        """
+        if not self.settings.whatsapp_notify_web_orders or not self.settings.whatsapp_enabled:
+            return False
+        if not (len(phone) == 10 and phone.isdigit()):
+            return False
+        plain = [OutgoingMessage(text=m.text, url_button=m.url_button, optional=m.optional)
+                 for m in messages]
+        try:
+            return await self.send(Channel.WHATSAPP, "977" + phone, plain)
+        except Exception:
+            log.exception("WhatsApp notice for a web order failed")
+            return False
 
 
 def build_notifier(settings: Settings, http: httpx.AsyncClient,

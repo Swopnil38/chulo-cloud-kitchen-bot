@@ -48,6 +48,11 @@ def settings(tmp_path: Path) -> Settings:
         # the tap-to-order link message is covered by its own tests (tests/web/test_order_page.py
         # and tests/core/test_web_order.py); elsewhere chats keep one reply per message
         web_order_enabled=False,
+        # liquor rules have their own tests (tests/core/test_liquor.py, tests/web/test_store_*);
+        # elsewhere the chat menu stays food only and never depends on the clock
+        liquor_enabled=False,
+        liquor_hours="00:00-00:00",
+        whatsapp_notify_web_orders=False,
     )
 
 

@@ -84,6 +84,7 @@ class Order(Base):
     payment_alert: Mapped[str | None] = mapped_column(String(80), nullable=True)
     paid_ref: Mapped[str | None] = mapped_column(String(64), nullable=True)
     source_message_id: Mapped[str | None] = mapped_column(String(128), unique=True, nullable=True)
+    age_check: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     last_printed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_now)
     confirmed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
@@ -128,6 +129,7 @@ class Order(Base):
             payment_alert=self.payment_alert,
             print_error=self.print_error,
             paid_ref=self.paid_ref,
+            age_check=bool(self.age_check),
         )
 
 

@@ -172,6 +172,7 @@ class OrderService:
                         status=OrderStatus.AWAITING_PAYMENT.value, excel_written=False,
                         print_count=0, payment_claimed=False,
                         source_message_id=source_message_id, created_at=now, updated_at=now,
+                        age_check=any(p.item.is_liquor for p in priced.lines),
                     )
                     order.items = [
                         OrderItem(item_code=p.item.code, name=p.item.name,

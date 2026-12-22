@@ -5,46 +5,87 @@
 #   - category id: a-z, 0-9 and "_" (2-20 chars); title <= 20 chars
 #   - set `available: false` to hide an item without deleting it
 #   - aliases help the bot understand typed orders ("2 buff momo", "jhol momo dui plate")
+# Web store extras (all optional, see docs/WEB_STORE.md):
+#   - section: food | liquor on a category (default food). Liquor follows the LIQUOR_* settings:
+#     age check, selling hours and dry days, on the website and in the chat.
+#   - image: a photo under app/static/menu/ (e.g. momo/chicken-steam.webp); without one the
+#     store draws a placeholder for the category
+#   - size ("650 ml", <= 16 chars), abv (percent, liquor), tags (up to 5 words),
+#     popular: true (shown in the "Popular" row)
 currency: NPR
 categories:
   - id: momo
     title: Momo
     items:
-      - {code: MOMO-CHK-STEAM, name: Chicken Steam Momo, price: 220, description: "10 pcs with tomato achar", aliases: [chicken momo, kukhura momo, c steam, chicken steam]}
-      - {code: MOMO-BUFF-STEAM, name: Buff Steam Momo, price: 200, description: "10 pcs with tomato achar", aliases: [buff momo, buff steam, rango momo]}
-      - {code: MOMO-VEG-STEAM, name: Veg Steam Momo, price: 170, veg: true, description: "10 pcs, cabbage and paneer", aliases: [veg momo, veg steam]}
-      - {code: MOMO-CHK-FRY, name: Chicken Fried Momo, price: 250, description: "Deep fried, 10 pcs", aliases: [chicken fried momo, fried momo, fry momo]}
-      - {code: MOMO-VEG-FRY, name: Veg Fried Momo, price: 200, veg: true, description: "Deep fried, 10 pcs", aliases: [veg fried momo, veg fry momo]}
-      - {code: MOMO-CHK-JHOL, name: Chicken Jhol Momo, price: 260, description: "In spicy sesame-tomato soup", aliases: [chicken jhol momo, jhol momo, jhol]}
-      - {code: MOMO-BUFF-JHOL, name: Buff Jhol Momo, price: 240, description: "In spicy sesame-tomato soup", aliases: [buff jhol momo, buff jhol]}
-      - {code: MOMO-CHK-C, name: Chicken C-Momo, price: 280, description: "Chilli tossed, hot", aliases: [chicken c momo, c momo, chilli momo]}
-      - {code: MOMO-BUFF-C, name: Buff C-Momo, price: 260, description: "Chilli tossed, hot", aliases: [buff c momo, buff chilli momo]}
+      - {code: MOMO-CHK-STEAM, name: Chicken Steam Momo, price: 220, size: "10 pcs", popular: true, tags: [steamed], description: "10 pcs with tomato achar", aliases: [chicken momo, kukhura momo, c steam, chicken steam]}
+      - {code: MOMO-BUFF-STEAM, name: Buff Steam Momo, price: 200, size: "10 pcs", popular: true, tags: [steamed], description: "10 pcs with tomato achar", aliases: [buff momo, buff steam, rango momo]}
+      - {code: MOMO-VEG-STEAM, name: Veg Steam Momo, price: 170, veg: true, size: "10 pcs", tags: [steamed], description: "10 pcs, cabbage and paneer", aliases: [veg momo, veg steam]}
+      - {code: MOMO-CHK-FRY, name: Chicken Fried Momo, price: 250, size: "10 pcs", tags: [fried], description: "Deep fried, 10 pcs", aliases: [chicken fried momo, fried momo, fry momo]}
+      - {code: MOMO-VEG-FRY, name: Veg Fried Momo, price: 200, veg: true, size: "10 pcs", tags: [fried], description: "Deep fried, 10 pcs", aliases: [veg fried momo, veg fry momo]}
+      - {code: MOMO-CHK-JHOL, name: Chicken Jhol Momo, price: 260, size: "10 pcs", popular: true, tags: [soup, spicy], description: "In spicy sesame-tomato soup", aliases: [chicken jhol momo, jhol momo, jhol]}
+      - {code: MOMO-BUFF-JHOL, name: Buff Jhol Momo, price: 240, size: "10 pcs", tags: [soup, spicy], description: "In spicy sesame-tomato soup", aliases: [buff jhol momo, buff jhol]}
+      - {code: MOMO-CHK-C, name: Chicken C-Momo, price: 280, size: "10 pcs", tags: [spicy], description: "Chilli tossed, hot", aliases: [chicken c momo, c momo, chilli momo]}
+      - {code: MOMO-BUFF-C, name: Buff C-Momo, price: 260, size: "10 pcs", tags: [spicy], description: "Chilli tossed, hot", aliases: [buff c momo, buff chilli momo]}
   - id: noodles
     title: Chowmein & Thukpa
     items:
       - {code: CHOW-CHK, name: Chicken Chowmein, price: 200, description: "Stir-fried noodles with veg", aliases: [chicken chowmein, chicken chowmin, chowmein, chowmin]}
       - {code: CHOW-BUFF, name: Buff Chowmein, price: 190, aliases: [buff chowmein, buff chowmin]}
       - {code: CHOW-VEG, name: Veg Chowmein, price: 160, veg: true, aliases: [veg chowmein, veg chowmin]}
-      - {code: THUK-CHK, name: Chicken Thukpa, price: 230, description: "Hot noodle soup", aliases: [chicken thukpa, thukpa]}
-      - {code: THUK-VEG, name: Veg Thukpa, price: 190, veg: true, description: "Hot noodle soup", aliases: [veg thukpa]}
+      - {code: THUK-CHK, name: Chicken Thukpa, price: 230, tags: [soup], description: "Hot noodle soup", aliases: [chicken thukpa, thukpa]}
+      - {code: THUK-VEG, name: Veg Thukpa, price: 190, veg: true, tags: [soup], description: "Hot noodle soup", aliases: [veg thukpa]}
   - id: thakali
     title: Thakali Khana Set
     items:
       - {code: THAK-VEG, name: Veg Thakali Set, price: 350, veg: true, description: "Rice, dal, tarkari, saag, achar, papad", aliases: [veg thakali, veg khana, dal bhat, veg thali]}
-      - {code: THAK-CHK, name: Chicken Thakali Set, price: 480, description: "Full set with chicken curry", aliases: [chicken thakali, chicken khana, chicken thali]}
+      - {code: THAK-CHK, name: Chicken Thakali Set, price: 480, popular: true, description: "Full set with chicken curry", aliases: [chicken thakali, chicken khana, chicken thali]}
       - {code: THAK-MUT, name: Mutton Thakali Set, price: 650, description: "Full set with khasi curry", aliases: [mutton thakali, khasi set, mutton khana]}
   - id: grill
     title: Sekuwa & Newari
     items:
-      - {code: SEK-CHK, name: Chicken Sekuwa, price: 350, description: "Charcoal grilled, with bhuja and achar", aliases: [chicken sekuwa, kukhura sekuwa, sekuwa]}
-      - {code: SEK-MUT, name: Mutton Sekuwa, price: 550, description: "Charcoal grilled khasi", aliases: [mutton sekuwa, khasi sekuwa]}
+      - {code: SEK-CHK, name: Chicken Sekuwa, price: 350, popular: true, tags: [grill], description: "Charcoal grilled, with bhuja and achar", aliases: [chicken sekuwa, kukhura sekuwa, sekuwa]}
+      - {code: SEK-MUT, name: Mutton Sekuwa, price: 550, tags: [grill], description: "Charcoal grilled khasi", aliases: [mutton sekuwa, khasi sekuwa]}
       - {code: NEW-CHATAMARI, name: Chicken Chatamari, price: 250, description: "Newari rice crepe with minced chicken and egg", aliases: [chatamari, chicken chatamari, newari pizza]}
       - {code: NEW-SELROTI, name: Sel Roti (2 pcs), price: 80, veg: true, description: "Sweet rice ring bread", aliases: [sel roti, selroti]}
   - id: drinks
     title: Drinks
     items:
       - {code: DRK-CHIYA, name: Masala Chiya, price: 50, veg: true, description: "Spiced milk tea", aliases: [masala chiya, chiya, tea, masala tea, milk tea]}
-      - {code: DRK-LASSI, name: Sweet Lassi, price: 120, veg: true, description: "Chilled yoghurt drink", aliases: [lassi, sweet lassi]}
-      - {code: DRK-COKE, name: Coke 500ml, price: 80, veg: true, aliases: [coke, coca cola, cola]}
-      - {code: DRK-FANTA, name: Fanta 500ml, price: 80, veg: true, aliases: [fanta]}
-      - {code: DRK-WATER, name: Mineral Water 1L, price: 40, veg: true, aliases: [water, pani, mineral water]}
+      - {code: DRK-LASSI, name: Sweet Lassi, price: 120, veg: true, size: "300 ml", description: "Chilled yoghurt drink", aliases: [lassi, sweet lassi]}
+      - {code: DRK-COKE, name: Coke 500ml, price: 80, veg: true, size: "500 ml", aliases: [coke, coca cola, cola]}
+      - {code: DRK-FANTA, name: Fanta 500ml, price: 80, veg: true, size: "500 ml", aliases: [fanta]}
+      - {code: DRK-WATER, name: Mineral Water 1L, price: 40, veg: true, size: "1 litre", aliases: [water, pani, mineral water]}
+
+  # ---------------------------------------------------------------- liquor
+  # SAMPLE DATA: brands, sizes and prices below are placeholders for the demo. Replace them
+  # with your own licensed stock and prices before selling. Liquor is sold only to customers
+  # aged 18+ (ID checked at delivery), within LIQUOR_HOURS and never on LIQUOR_DRY_DAYS.
+  - id: beer
+    title: Beer
+    section: liquor
+    items:
+      - {code: BEER-GORKHA-650, name: Gorkha Beer, price: 450, size: "650 ml", abv: 5.0, popular: true, tags: [lager, nepali], description: "Crisp Nepali lager", aliases: [gorkha, gorkha beer]}
+      - {code: BEER-TUBORG-650, name: Tuborg Green, price: 480, size: "650 ml", abv: 4.6, popular: true, tags: [lager], description: "Light, easy lager", aliases: [tuborg, tuborg beer]}
+      - {code: BEER-TUBORG-CAN, name: Tuborg Green Can, price: 380, size: "500 ml", abv: 4.6, tags: [lager, can], aliases: [tuborg can]}
+      - {code: BEER-CARLS-650, name: Carlsberg, price: 520, size: "650 ml", abv: 5.0, tags: [lager], aliases: [carlsberg]}
+      - {code: BEER-BARAH-650, name: Barahsinghe Pilsner, price: 470, size: "650 ml", abv: 4.8, tags: [pilsner, nepali], aliases: [barahsinghe, barasinghe]}
+      - {code: BEER-NEPICE-650, name: Nepal Ice Premium, price: 440, size: "650 ml", abv: 5.5, tags: [strong, nepali], aliases: [nepal ice]}
+  - id: spirits
+    title: Whisky, Rum & Vodka
+    section: liquor
+    items:
+      - {code: WHSK-BLKCHIM-750, name: Old Durbar Black Chimney, price: 3200, size: "750 ml", abv: 42.8, popular: true, tags: [whisky, nepali], description: "Smooth Nepali blended whisky", aliases: [black chimney, old durbar black]}
+      - {code: WHSK-OLDDUR-375, name: Old Durbar, price: 1350, size: "375 ml", abv: 42.8, tags: [whisky, nepali], aliases: [old durbar]}
+      - {code: WHSK-GOLDOAK-750, name: Golden Oak, price: 1900, size: "750 ml", abv: 42.8, tags: [whisky, nepali], aliases: [golden oak]}
+      - {code: RUM-KHUKRI-750, name: Khukri XXX Rum, price: 1600, size: "750 ml", abv: 42.8, popular: true, tags: [rum, nepali], description: "Dark Nepali rum", aliases: [khukri, khukri rum, xxx rum]}
+      - {code: RUM-KHUKRI-375, name: Khukri XXX Rum (half), price: 850, size: "375 ml", abv: 42.8, tags: [rum, nepali], aliases: [khukri half, half khukri]}
+      - {code: VODKA-8848-750, name: 8848 Vodka, price: 2000, size: "750 ml", abv: 40.0, tags: [vodka, nepali], aliases: [8848, 8848 vodka]}
+      - {code: VODKA-RUSLAN-750, name: Ruslan Vodka, price: 1500, size: "750 ml", abv: 40.0, tags: [vodka, nepali], aliases: [ruslan]}
+  - id: wine
+    title: Wine
+    section: liquor
+    items:
+      - {code: WINE-DIVINE-RED, name: Divine Red Wine, price: 1450, size: "750 ml", abv: 12.0, tags: [red, nepali], aliases: [divine wine, divine]}
+      - {code: WINE-HINWA-RED, name: Hinwa Red Wine, price: 1500, size: "750 ml", abv: 12.0, tags: [red, nepali], aliases: [hinwa, hinwa wine]}
+      - {code: WINE-JACOB-SHZ, name: Jacob's Creek Shiraz, price: 3600, size: "750 ml", abv: 13.5, tags: [red], aliases: [jacobs creek, shiraz]}
+      - {code: WINE-SULA-SB, name: Sula Sauvignon Blanc, price: 3400, size: "750 ml", abv: 12.5, tags: [white], aliases: [sula, white wine]}

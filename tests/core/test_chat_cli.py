@@ -58,4 +58,4 @@ def test_whatsapp_call_count() -> None:
 
 
 def test_default_users() -> None:
-    assert set(chat_cli.DEFAULT_USERS) == set(Channel)
+    assert set(chat_cli.DEFAULT_USERS) == set(Channel) - {Channel.WEB}  # web is not a chat

@@ -130,6 +130,8 @@
   .badge-handoff { background: var(--clay); color: #fff; padding-left: 22px; position: relative; }
   .badge-handoff::before { content: ""; position: absolute; left: 8px; top: 50%; width: 8px;
                            height: 8px; margin-top: -4px; border-radius: 50%; background: #fff; }
+  /* liquor in the order: the rider must see ID at the door */
+  .badge-id { background: var(--soot); color: var(--turmeric); }
   .who { font-size: .95rem; margin: 0 0 12px; }
   .who a { font-weight: 600; }
   .who .addr { color: var(--ink-soft); }
@@ -280,6 +282,7 @@
       <div class="badges">
         <span class="badge b-{{ cd.badge.tone }}">{{ cd.badge.text }}</span>
         {% if o.handoff %}<span class="badge badge-handoff">Wants to talk to staff</span>{% endif %}
+        {% if o.age_check %}<span class="badge badge-id" title="Order has liquor: the rider checks the customer is 18 or older">Liquor: check ID</span>{% endif %}
       </div>
       <p class="who">{{ o.customer_name }}, <a href="tel:{{ o.phone }}">{{ o.phone }}</a><br><span class="addr">{{ o.address }}</span></p>
 

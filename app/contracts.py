@@ -14,6 +14,7 @@ class Channel(StrEnum):
     MESSENGER = "messenger"
     INSTAGRAM = "instagram"
     WHATSAPP = "whatsapp"
+    WEB = "web"        # the web store ("/"): customer id = their 10-digit phone
     CLI = "cli"
 
 
@@ -159,6 +160,7 @@ class OrderView:
     payment_alert: str | None = None  # e.g. "DOUBLE PAYMENT - refund"; shown in red on the board
     print_error: str | None = None    # last print failure; None after a successful print
     paid_ref: str | None = None       # provider_ref of the payment that paid the order
+    age_check: bool = False           # has liquor: the rider checks ID (18+) at the door
 
 
 @dataclass(frozen=True, slots=True)
