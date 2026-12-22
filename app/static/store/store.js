@@ -7,7 +7,7 @@
   if (!dataEl) return;
   var D = JSON.parse(dataEl.textContent);
   var ITEMS = D.items || {};
-  var KEY = { cart: 'chulo.cart', orders: 'chulo.orders', profile: 'chulo.profile', a2hs: 'chulo.a2hs' };
+  var KEY = { cart: 'chulo.cart', orders: 'chulo.orders', profile: 'chulo.profile', a2hs: 'chulo.a2hs', favs: 'chulo.favs' };
   var AGE_KEY = 'chulo.age';
 
   // ---------------------------------------------------------------- storage
@@ -488,6 +488,28 @@
   // pages behind the age check (the Liquor shop, a bottle's own page)
   if ($('[data-gate="liquor"]') && !ageOk()) askAge(null, function () { window.location.href = '/shop/food'; });
 
+  // ---------------------------------------------------------------- saved dishes (hearts)
+  function initFavs() {
+    var favs = load(KEY.favs, {});
+    function paint() {
+      $$('[data-fav]').forEach(function (b) {
+        var on = !!favs[b.getAttribute('data-fav')];
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    }
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-fav]');
+      if (!b) return;
+      e.preventDefault();
+      var code = b.getAttribute('data-fav');
+      if (favs[code]) delete favs[code]; else favs[code] = 1;
+      save(KEY.favs, favs);
+      paint();
+    });
+    paint();
+  }
+
+  initFavs();
   initSearch();
   initCheckout();
   initTrack();

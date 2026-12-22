@@ -13,8 +13,9 @@
 {%- endmacro %}
 
 {% macro card(cd, money, ordering, hidden=false) -%}
-<article class="card{{ ' off' if cd.blocked else '' }}" data-code="{{ cd.item.code }}" data-search="{{ cd.search_text }}" data-price="{{ cd.item.price }}"{% if cd.offer %} data-offer{% endif %}{% if hidden %} hidden{% endif %}>
+<article class="card{{ ' off' if cd.blocked else '' }}{{ ' dark' if cd.item.is_liquor else '' }}" data-code="{{ cd.item.code }}" data-search="{{ cd.search_text }}" data-price="{{ cd.item.price }}"{% if cd.offer %} data-offer{% endif %}{% if hidden %} hidden{% endif %}>
   <a class="card-link" href="/p/{{ cd.item.code }}" data-sheet="{{ cd.item.code }}">{{ art(cd) }}{% if cd.offer %}<span class="tag-offer">{{ cd.offer }}</span>{% endif %}<span class="card-name">{{ cd.item.name }}</span></a>
+  <button class="fav" type="button" data-fav="{{ cd.item.code }}" aria-pressed="false" aria-label="Save {{ cd.item.name }}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"/></svg></button>
   {{ meta(cd.item) }}
   <div class="card-foot"><span class="price">{{ money(cd.item.price) }}</span>{{ buy(cd, ordering) }}</div>
   {% if cd.blocked %}<p class="card-note">{{ cd.blocked }}</p>{% endif %}
@@ -33,6 +34,23 @@
   {% if o.description %}<span class="chit-desc">{{ o.description }}</span>{% endif %}
   <span class="chit-go">{{ 'Order now' if o.kind != 'free_delivery_over' else 'Start an order' }}</span>
 </a>
+{%- endmacro %}
+
+{# The search field: in the home hero card, otherwise under the header. #}
+{% macro search_form(q, has_liquor, active_filter) -%}
+<form class="search" action="/search" method="get" role="search">
+  {{ search_glyph() }}
+  <label class="sr-only" for="q">Search the menu</label>
+  <input id="q" name="q" type="search" value="{{ q or '' }}" placeholder="Search momo, thukpa{{ ', beer' if has_liquor else '' }}..." autocomplete="off" enterkeyhint="search" maxlength="60" data-search-input>
+  {% if active_filter %}<input type="hidden" name="f" value="{{ active_filter }}" data-filter-field>{% endif %}
+</form>
+{%- endmacro %}
+
+{# Category shortcuts as round pictures, each showing the category's first dish. #}
+{% macro cat_chips(groups, label) -%}
+<nav class="chips" aria-label="{{ label }}">
+  {% for cat, cards in groups %}<a href="#{{ cat.id }}">{% if cards %}{{ art(cards[0]) }}{% endif %}<span>{{ cat.title }}</span></a>{% endfor %}
+</nav>
 {%- endmacro %}
 
 {% macro search_glyph() -%}

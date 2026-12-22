@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from app.web.middleware import is_public_path
+from app.web.middleware import PUBLIC_EXACT, PUBLIC_PREFIXES, is_public_path
 from scripts import autostart, serve
 from scripts.autostart import Values
 
@@ -121,7 +121,12 @@ def _route(path: str) -> str:
 
 @pytest.mark.parametrize("path", ["/webhooks/whatsapp", "/webhooks/messenger", "/pay/esewa/abc",
                                   "/pay/fonepay/qr.png", "/healthz", "/", "/privacy",
-                                  "/static/og.png", "/o/abc.def"])
+                                  "/static/og.png", "/o/abc.def", "/shop/liquor", "/p/MOMO-VEG",
+                                  "/track/CK-1?t=x", "/api/store/quote", "/profile/addresses",
+                                  "/static/store/store.js", "/static/icons/192.png",
+                                  "/static/menu/momo.webp", "/search", "/cart", "/checkout",
+                                  "/orders", "/orders/lookup", "/profile", "/login",
+                                  "/login/verify", "/logout", "/manifest.webmanifest", "/sw.js"])
 def test_tunnel_exposes_public_paths(path):
     assert _route(path) == "http://127.0.0.1:8000"
     assert is_public_path(path)          # the app's own guard agrees
@@ -130,9 +135,18 @@ def test_tunnel_exposes_public_paths(path):
 @pytest.mark.parametrize("path", ["/kitchen", "/kitchen/orders/1", "/static/x.css",
                                   "/healthz/x", "/webhooks", "/payment", "/internal/x",
                                   "/privacy/x", "/static/og.png.bak", "//kitchen", "/o",
-                                  "/order"])
+                                  "/order", "/shop", "/cartx", "/sw.js.map", "/checkout/x",
+                                  "/static/storex/a.js"])
 def test_tunnel_hides_everything_else(path):
     assert _route(path) == "http_status:404"
+
+
+def test_tunnel_matches_the_app_public_paths():
+    # every path the app treats as public is also routed by the example tunnel config
+    for path in PUBLIC_EXACT:
+        assert _route(path) == "http://127.0.0.1:8000", path
+    for prefix in PUBLIC_PREFIXES:
+        assert _route(prefix + "x") == "http://127.0.0.1:8000", prefix
 
 
 def test_tunnel_last_rule_is_catch_all():
