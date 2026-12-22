@@ -5,6 +5,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.contracts import Channel, OrderStatus, PaymentMethod
@@ -155,6 +156,14 @@ class Settings(BaseSettings):
     kitchen_username: str = "kitchen"
     kitchen_password: str = ""
     kitchen_refresh_seconds: int = 10
+
+    @field_validator("liquor_hours")
+    @classmethod
+    def _hours_spec(cls, value: str) -> str:
+        from app.core.clock import parse_open_hours
+
+        parse_open_hours(value)   # ValueError -> a clear settings error at startup
+        return value
 
     # ------------------------------------------------------------------ helpers
 

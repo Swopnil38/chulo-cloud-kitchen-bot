@@ -206,6 +206,38 @@ def check_menu(settings) -> list[Check]:
     return rows
 
 
+def check_liquor(settings) -> Check:
+    from app.core.liquor import bad_dry_days, liquor_state
+    from app.core.menu import Menu, MenuError
+
+    try:
+        menu = Menu.load(settings.menu_file)
+    except (MenuError, OSError):
+        return Check("Liquor", SKIP, "menu not readable")
+    if not menu.has_liquor():
+        return Check("Liquor", SKIP, "no liquor categories in the menu")
+    if not settings.liquor_enabled:
+        return Check("Liquor", PASS, "LIQUOR_ENABLED=false: bottles hidden on the website and chat")
+    bad = bad_dry_days(settings)
+    if bad:
+        return Check("Liquor", WARN, f"LIQUOR_DRY_DAYS has entries that are not dates: "
+                     f"{', '.join(bad)[:120]}", "Write dry days as YYYY-MM-DD, comma separated")
+    state = liquor_state(clock_now(), settings)
+    raw = Path(settings.menu_file).read_text(encoding="utf-8")
+    if "SAMPLE DATA" in raw:
+        return Check("Liquor", WARN, "the liquor list and prices in the menu are still samples",
+                     "Put your own licensed stock and prices in data/menu.yaml "
+                     "(see docs/WEB_STORE.md), then remove the SAMPLE DATA comment")
+    return Check("Liquor", PASS, f"on sale {state.hours}, {settings.liquor_min_age}+ with ID "
+                 "(your excise licence is required)")
+
+
+def clock_now():
+    from app.core.clock import utcnow
+
+    return utcnow()
+
+
 def check_database(settings) -> list[Check]:
     from sqlalchemy import func, select, text
 
@@ -392,6 +424,7 @@ def run_checks(settings, *, env_path: Path, http: httpx.Client | None,
     sections: list[Callable[[], Check | list[Check]]] = [
         lambda: check_secrets(settings),
         lambda: check_menu(settings),
+        lambda: check_liquor(settings),
         lambda: check_database(settings),
         lambda: check_dir_writable("Excel folder", settings.excel_dir),
         lambda: check_dir_writable("Tickets folder", settings.tickets_dir),

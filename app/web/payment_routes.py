@@ -10,8 +10,9 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import FileResponse, RedirectResponse, Response
 
 from app.container import Container
-from app.contracts import OrderStatus, OrderView, PaymentMethod, PaymentStatus
+from app.contracts import Channel, OrderStatus, OrderView, PaymentMethod, PaymentStatus
 from app.core import text
+from app.core.store import track_path
 from app.payments import store
 from app.payments.base import PaymentError, ProviderCheck, link_secret, verify_link_token
 from app.payments.esewa import EsewaProvider
@@ -56,6 +57,13 @@ def chat_links(c: Container) -> dict[str, str | None]:
 
 def _page(request: Request, c: Container, *, title: str, message: str, tone: Tone,
           order: OrderView | None = None, status_code: int = 200) -> Response:
+    web = order is not None and order.channel is Channel.WEB
+    links = chat_links(c)
+    if web:   # a web store order: back to its tracking page, not to a chat
+        assert order is not None
+        message = message.replace("in the chat", "on your order page").replace(
+            "Go back to the chat", "Go back to your order page")
+        links["whatsapp_url"] = None
     return c.templates.TemplateResponse(request, "pay_result.html", {
         "kitchen_name": c.settings.kitchen_name,
         "title": title,
@@ -63,8 +71,9 @@ def _page(request: Request, c: Container, *, title: str, message: str, tone: Ton
         "tone": tone,
         "order_ref": order.order_ref if order else None,
         "amount": text.money(order.total) if order else None,
-        "footer": BACK_TO_CHAT,
-        **chat_links(c),
+        "footer": "You can close this page." if web else BACK_TO_CHAT,
+        "track_url": track_path(c.settings, order.order_ref) if web and order else None,
+        **links,
     }, status_code=status_code, headers={"Cache-Control": "no-store",
                                          "Referrer-Policy": "no-referrer"})
 
