@@ -5,6 +5,10 @@ How to use the **kitchen board** during service. No computer knowledge needed.
 Customers order on Messenger, Instagram or WhatsApp. The bot takes the order and payment, then the
 order appears on the board and a ticket prints. Staff move the order along until it is delivered.
 
+Customers can also open the kitchen's web address (for example `https://order.mykitchen.com`) to see
+the menu, prices, order hours and delivery charge, then tap **Order on WhatsApp**. That page updates by
+itself when the owner changes the menu and presses **Reload menu**; staff do not need to do anything.
+
 ---
 
 ## Opening the board
