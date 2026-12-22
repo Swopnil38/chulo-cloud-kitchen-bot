@@ -7,7 +7,7 @@
   {% for key, label in filters.items() %}<a href="/search?{{ {'q': q, 'f': key} | urlencode }}" data-filter="{{ key }}"{% if key == active_filter %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
 </nav>
 <p class="lede" data-result-count>{% if q or active_filter %}{{ found_count }} {{ 'result' if found_count == 1 else 'results' }}{% if q %} for "{{ q }}"{% endif %}.{% else %}Everything on the menu. Type above to narrow it down.{% endif %}</p>
-<div class="grid" data-filterable data-search-page data-active-filter="{{ active_filter }}">
+<div class="list" data-filterable data-search-page data-active-filter="{{ active_filter }}">
   {% for cd in cards %}{{ card(cd, money, ordering, hidden=cd.item.code not in found) }}{% endfor %}
 </div>
 <p class="empty" data-no-results{% if found_count %} hidden{% endif %}><b>Nothing matches</b>Try "momo", "veg", "soup"{{ ' or "beer"' if has_liquor else '' }}.</p>
