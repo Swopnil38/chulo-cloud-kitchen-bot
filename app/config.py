@@ -46,6 +46,8 @@ class Settings(BaseSettings):
     # ---- kitchen / business ----
     kitchen_name: str = "Himalayan Cloud Kitchen"
     kitchen_phone: str = ""
+    # one line under the kitchen name on the public home page ("/")
+    kitchen_tagline: str = "Momo, thakali and sekuwa, cooked fresh and delivered hot."
     # WhatsApp number customers chat with, in international form (9779812345678): the payment
     # pages show a "Return to WhatsApp" button (wa.me link) when it is set
     whatsapp_chat_number: str = ""

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "_macros.html" import chulo_mark, favicon %}
+{% block title %}{{ title }} - {{ kitchen_name }}{% endblock %}
+{% block robots %}index, follow{% endblock %}
+{% block head %}
+<meta name="description" content="How {{ kitchen_name }} collects, uses and deletes the details you share when you order.">
+<link rel="icon" href="{{ favicon() }}">
+{% endblock %}
+{% block body_class %}pay legal{% endblock %}
+{% block css %}
+  .kitchen a { color: #fff; text-decoration: none; display: flex; align-items: center; gap: 10px; }
+  .slip { max-width: 680px; }
+  .kitchen div { max-width: 680px; }
+  h1 { font-family: var(--cond); font-size: 2.2rem; line-height: 1.05; margin: 0 0 6px; }
+  .doc { font-size: 1.02rem; line-height: 1.6; max-width: 38em; }
+  .doc h2 { font-family: var(--cond); font-size: 1.4rem; margin: 28px 0 6px; color: var(--clay-deep); }
+  .doc p, .doc ul { margin: 0 0 12px; }
+  .doc ul { padding-left: 1.2em; }
+  .doc li { margin: 4px 0; }
+  .back { display: inline-block; margin-top: 18px; font-weight: 600; }
+{% endblock %}
+{% block body %}
+<header class="kitchen"><div><a href="/">{{ chulo_mark(36) }}<strong>{{ kitchen_name }}<small>Privacy policy</small></strong></a></div></header>
+<main class="slip">
+  <h1>{{ title }}</h1>
+  <div class="doc">{{ body | safe }}</div>
+  <a class="back" href="/">Back to the menu</a>
+</main>
+{% endblock %}

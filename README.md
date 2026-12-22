@@ -54,12 +54,18 @@ QR**, then adds the order to a monthly **Excel** file, **prints a kitchen ticket
   meter, Excel export, menu reload without restart.
 * **Keeps WhatsApp free**: counts every billable reply, goes lean near the free 1,000 per month, never
   sends paid templates or messages outside the 24-hour window.
-* **Safe by default**: webhook signatures checked, signed pay links, only `/webhooks`, `/pay` and
-  `/healthz` exposed through the tunnel, phone numbers masked in logs, PII purge script.
+* **Safe by default**: webhook signatures checked, signed pay links, only the customer home page, `/privacy`,
+  `/webhooks`, `/pay` and `/healthz` exposed through the tunnel, phone numbers masked in logs, PII purge script.
 * **Easy to run**: one-command setup, a doctor that checks everything, auto-start on macOS/Linux/Windows,
   daily backups, optional Docker.
 
 ## Screenshots
+
+<img src="docs/images/home-mobile.png" width="300" alt="Kitchen home page on a phone: clay header with a lit stove, kitchen name, Open now, a green Order on WhatsApp button, then delivery fee, free delivery, minimum order and payment methods on a paper slip">
+
+*The public home page (`/`) at your tunnel address, e.g. `https://order.mykitchen.com`: open or
+closed right now, delivery terms, the full menu with prices and veg marks, and an "Order on WhatsApp"
+button (set `WHATSAPP_CHAT_NUMBER`). The stove's flame is lit only during order hours.*
 
 ![Chulo kitchen board on a dark background: paper tickets in the Awaiting payment, New, Preparing, Ready and Out for delivery lanes, older tickets marked amber and red](docs/images/kitchen-board.png)
 
@@ -77,7 +83,7 @@ to show the "Return to WhatsApp" button.*
 ```mermaid
 flowchart LR
     C[Customers<br/>Messenger / Instagram / WhatsApp] --> M[Meta Graph API<br/>free]
-    M -- webhooks --> T[Cloudflare Tunnel<br/>free, /webhooks /pay /healthz only]
+    M -- webhooks --> T[Cloudflare Tunnel<br/>free, / /privacy /webhooks /pay /healthz only]
     P[eSewa / Khalti] -- payment return --> T
     subgraph PC[Kitchen computer]
         T --> A[FastAPI app<br/>one uvicorn worker]
