@@ -178,6 +178,10 @@ class Settings(BaseSettings):
     # ---- kitchen screen ----
     kitchen_username: str = "kitchen"
     kitchen_password: str = ""
+    # let the kitchen board (/kitchen) through the Cloudflare tunnel. Only requests that passed
+    # Cloudflare Access (they carry its Cf-Access-Jwt-Assertion header) get in, and the kitchen
+    # password is still asked. Set up Access first: docs/DEPLOYMENT.md, "Kitchen board online".
+    kitchen_public: bool = False
     kitchen_refresh_seconds: int = 10
 
     @field_validator("test_otp_code")

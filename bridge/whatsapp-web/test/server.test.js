@@ -19,6 +19,7 @@ const transport = {
   sendImage: async (jid, image, caption) => { calls.push(['image', jid, image.length, caption]); return 'OUT2' },
   sendPoll: async (jid, name, options) => { calls.push(['poll', jid, name, options]); return 'POLL1' },
   typing: async (jid, on) => { calls.push(['typing', jid, on]) },
+  logout: async () => { calls.push(['logout']); status.connected = false; status.qr = 'QR' },
 }
 const fetchImpl = async (url) => {
   calls.push(['fetch', url])
@@ -137,4 +138,26 @@ test('send-poll refuses bad polls', async () => {
 
 test('unknown paths 404', async () => {
   assert.equal((await fetch(base + '/nope')).status, 404)
+})
+
+test('status and logout need the token', async () => {
+  assert.equal((await fetch(base + '/status')).status, 403)
+  assert.equal((await post('/logout', {}, 'wrong')).status, 403)
+})
+
+test('status reports the link; logout unlinks and a QR follows', async () => {
+  const get = () => fetch(base + '/status', { headers: { 'X-Bridge-Token': TOKEN } }).then((r) => r.json())
+  status.connected = true
+  status.qr = null
+  let s = await get()
+  assert.equal(s.connected, true)
+  assert.equal(s.qr, null)
+  const r = await post('/logout', {})
+  assert.equal(r.status, 200)
+  assert.ok(calls.some((c) => c[0] === 'logout'))
+  s = await get()
+  assert.equal(s.connected, false)
+  assert.equal(s.qr, 'data:image/png;base64,AAAA')
+  status.connected = true
+  status.qr = null
 })

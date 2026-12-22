@@ -40,5 +40,10 @@ ingress:
   - hostname: bot.example.com.np
     path: ^/healthz$
     service: http://127.0.0.1:8000
+  # Kitchen board online: ONLY after Cloudflare Access protects /kitchen (docs/DEPLOYMENT.md 4.4)
+  # and KITCHEN_PUBLIC=true. Without Access the app still answers 404.
+  # - hostname: bot.example.com.np
+  #   path: ^/kitchen(/.*)?$
+  #   service: http://127.0.0.1:8000
   # Everything else: 404
   - service: http_status:404

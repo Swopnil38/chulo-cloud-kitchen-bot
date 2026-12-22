@@ -224,6 +224,21 @@ run it from a Terminal where `node --version` works. Force it on or off with
 `.venv/bin/python -m scripts.autostart install --bridge` or `--no-bridge`. Linux gets the systemd unit
 `kitchen-bot-whatsapp-bridge.service`. On Windows start it by hand: `node bridge\whatsapp-web\index.js`.
 
+## Link, check or disconnect from the kitchen board
+
+Click the **WhatsApp** pill on the kitchen board (or open `/kitchen/whatsapp`). The page shows:
+
+* **Connected as ...1234** and a **Disconnect WhatsApp** button (with a confirm step). Disconnecting
+  logs the computer out of WhatsApp's *Linked devices*, forgets the saved link and shows a new QR.
+* **Not linked**: the QR to scan (WhatsApp > Settings > Linked devices > Link a device). The page
+  refreshes every few seconds and turns to *Connected* once linked.
+* **Bridge not running**: start it (`make bridge`, or its LaunchAgent).
+
+The page talks to the bridge's token-protected `GET /status` and `POST /logout`; the bridge itself
+stays on 127.0.0.1. With the board online (docs/DEPLOYMENT.md 4.4) this works from your phone too,
+behind Cloudflare Access and the kitchen password. Never show the QR to anyone else: scanning it
+takes over the bot's number.
+
 ## Troubleshooting
 
 | Problem | Fix |
