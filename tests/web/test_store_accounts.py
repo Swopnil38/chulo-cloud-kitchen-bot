@@ -309,3 +309,9 @@ def test_kitchen_board_shows_the_offer_discount_of_a_web_order(web, container) -
     assert r.status_code == 303
     board = web.get("/kitchen", auth=("kitchen", "test")).text
     assert "Offer -Rs 44" in board
+
+
+def test_tracking_shows_the_discount_with_a_minus_sign_like_the_cart(web, container) -> None:
+    r = web.post("/checkout", data=checkout(container, cart="MOMO-CHK-STEAM:2"), headers=SAME)
+    track = web.get(r.headers["location"]).text
+    assert '<dd class="save">&minus;Rs 44</dd>' in track

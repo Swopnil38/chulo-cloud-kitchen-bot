@@ -43,7 +43,7 @@
   </ul>
   <dl class="sum">
     <dt>Items</dt><dd>{{ money(order.subtotal) }}</dd>
-    {% if order.discount %}<dt>Offers</dt><dd class="save">-{{ money(order.discount) }}</dd>{% endif %}
+    {% if order.discount %}<dt>Offers</dt><dd class="save">&minus;{{ money(order.discount) }}</dd>{% endif %}
     <dt>Delivery</dt><dd>{{ money(order.delivery_fee) if order.delivery_fee else 'Free' }}</dd>
     <dt>Total</dt><dd class="total">{{ money(order.total) }}</dd>
     <dt>Payment</dt><dd>{{ method }}{{ ', paid' if paid else '' }}</dd>
