@@ -17,13 +17,15 @@ from typing import Any
 
 from app.channels.base import ChannelAdapter, truncate
 from app.contracts import Channel, IncomingMessage, Option, OutgoingMessage
+from app.core.messages import t
 
 log = logging.getLogger(__name__)
 
 TEXT_LIMIT = 4096
 CAPTION_LIMIT = 1024
 MAX_INBOUND_TEXT = 4096
-NUMBER_HINT = "Reply with a number."
+BACK_ID = "NAV:back"
+DETAIL_INDENT = "    "   # lines a description up under its title
 _PHONE = re.compile(r"^\d{6,15}$")
 _USER_JID = re.compile(r"^\d{1,32}@(s\.whatsapp\.net|lid)$")
 
@@ -56,27 +58,37 @@ def token_ok(expected: str, received: str | None) -> bool:
 def _qty_hint(options: list[Option]) -> str:
     """Quantity choices: typed numbers are quantities there, so never number the options."""
     numbers = [o.title for o in options if o.id != "QTY:0"]
-    hint = "Reply with a number"
-    if numbers:
-        hint += " (" + ", ".join(numbers[:-1]) + (" or " if len(numbers) > 1 else "") \
-            + numbers[-1] + ")"
-    if any(o.id == "QTY:0" for o in options):
-        hint += ", or 0 to remove"
-    return hint + "."
+    choices = ", ".join(numbers[:-1])
+    if len(numbers) > 1:
+        choices += f" {t('or_word')} "
+    choices += numbers[-1] if numbers else ""
+    key = "qty_hint_remove" if any(o.id == "QTY:0" for o in options) else "qty_hint"
+    return t(key, choices=choices)
 
 
 def numbered_menu(options: list[Option]) -> str:
-    """'1. Title - description' rows followed by the reply hint."""
+    """'1. Title' rows (description on an indented second line), '0. Back', then the hint.
+
+    The back option is numbered 0, so the others keep the numbers 1..9 the engine expects
+    (it always puts back last, and maps a typed 0 to back).
+    """
     if options and all(o.id.startswith("QTY:") for o in options):
         return _qty_hint(options)
     rows = []
-    for i, opt in enumerate(options, start=1):
-        row = f"{i}. {opt.title}"
+    back: Option | None = None
+    n = 0
+    for opt in options:
+        if opt.id == BACK_ID:
+            back = opt
+            continue
+        n += 1
+        rows.append(f"{n}. {opt.title}")
         if opt.description:
-            row += f" - {opt.description}"
-        rows.append(row)
-    rows.append(NUMBER_HINT)
-    return "\n".join(rows)
+            rows.append(f"{DETAIL_INDENT}{opt.description}")
+    if back is not None:
+        rows.append(f"0. {back.title}")
+    menu = "\n".join(rows)
+    return f"{menu}\n\n{t('reply_hint_back' if back else 'reply_hint')}"
 
 
 def render_text(msg: OutgoingMessage) -> str:

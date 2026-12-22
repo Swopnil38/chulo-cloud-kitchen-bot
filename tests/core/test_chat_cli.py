@@ -31,10 +31,10 @@ def test_full_order_through_cli(settings) -> None:
     text = out.getvalue()
     assert code == 0
     assert "you> namaste" in text
-    assert "bot> Namaste!" in text
-    assert "Added 2 x Chicken Steam Momo." in text
+    assert "bot> Namaste 🙏" in text
+    assert "Added 2 × Chicken Steam Momo." in text
     assert "Order *CK-" in text
-    assert "Please pay Rs 540 on delivery" in text
+    assert "please keep *Rs 540* ready" in text
     assert "[would send 1 WhatsApp API call]" in text
     assert "state=order_placed" in text
     assert "] total=0" in text

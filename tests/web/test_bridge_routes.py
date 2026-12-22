@@ -139,7 +139,7 @@ def test_reply_and_idempotency(local_client, bridge, web_container) -> None:
     assert len(bridge.sent) == 1
     path, sent = bridge.sent[0]
     assert path == "/send" and sent["to"] == "9779800000001"
-    assert "1. View Menu" in sent["text"] and "Reply with a number." in sent["text"]
+    assert "1. View menu" in sent["text"] and "Reply with a number" in sent["text"]
     with web_container.session_factory() as db:
         assert db.scalar(select(OutboundLog.billable)) is False
 
@@ -163,10 +163,10 @@ def test_per_customer_rate_limit(make_container, bridge, monkeypatch) -> None:
 def test_full_cod_order_with_typed_numbers_only(local_client, bridge, web_container) -> None:
     sita = Customer(local_client)
     sita.say("hi")
-    sita.say(number_for(bridge.last_text, "View Menu"))
+    sita.say(number_for(bridge.last_text, "View menu"))
     sita.say(number_for(bridge.last_text, "Momo"))
     sita.say("1")                                    # first momo on the list
-    assert "Reply with a number (1, 2 or 3)." in bridge.last_text
+    assert "Reply with a number (1, 2 or 3)" in bridge.last_text
     sita.say("2")                                    # quantity, not an option index
     sita.say(number_for(bridge.last_text, "Checkout"))
     sita.say("Sita Sharma")
@@ -186,12 +186,12 @@ def test_full_cod_order_with_typed_numbers_only(local_client, bridge, web_contai
         assert order.total == 540            # 2 x Rs 220 + Rs 100 delivery
         assert db.scalar(select(OutboundLog).where(OutboundLog.billable.is_(True))) is None
     assert all(p == "/send" for p, _ in bridge.sent)
-    assert "on delivery" in bridge.last_text
+    assert "Cash on Delivery" in bridge.last_text and "Order confirmed" in bridge.last_text
 
 
 def test_fonepay_qr_goes_through_send_image(local_client, bridge) -> None:
     sita = Customer(local_client, phone="9779800000007")
-    for step in ("hi", "View Menu", "Momo"):
+    for step in ("hi", "View menu", "Momo"):
         sita.say(step if step == "hi" else number_for(bridge.last_text, step))
     sita.say("1")
     sita.say("2")

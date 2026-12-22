@@ -130,8 +130,8 @@ def test_buttons_become_a_numbered_menu(web_settings: Settings) -> None:
     msg = OutgoingMessage(text="Hi! What would you like?", style="buttons",
                           options=[Option("MENU", "View Menu"), Option("STATUS", "Order Status")])
     [body] = adapter_for(web_settings).render("u", msg)
-    assert body["text"] == ("Hi! What would you like?\n\n1. View Menu\n2. Order Status\n"
-                            "Reply with a number.")
+    assert body["text"] == ("Hi! What would you like?\n\n1. View Menu\n2. Order Status\n\n"
+                            "_Reply with a number_")
 
 
 def test_list_with_header_descriptions_and_footer(web_settings: Settings) -> None:
@@ -141,8 +141,14 @@ def test_list_with_header_descriptions_and_footer(web_settings: Settings) -> Non
                                    Option("NAV:back", "Back", "Back to categories")])
     [body] = adapter_for(web_settings).render("u", msg)
     assert body["text"].splitlines() == [
-        "*Momo*", "", "Choose an item", "", "1. Chicken Momo - Rs 250 · steamed",
-        "2. Back - Back to categories", "Reply with a number.", "", "_Prices include VAT_"]
+        "*Momo*", "", "Choose an item", "", "1. Chicken Momo", "    Rs 250 · steamed",
+        "0. Back", "", "_Reply with a number, or 0 to go back_", "", "_Prices include VAT_"]
+
+
+def test_back_is_zero_and_others_keep_their_engine_index() -> None:
+    opts = [Option("CAT:a", "A"), Option("CAT:b", "B"), Option("NAV:back", "Back")]
+    lines = numbered_menu(opts).splitlines()
+    assert lines[:3] == ["1. A", "2. B", "0. Back"]
 
 
 def test_header_already_in_text_is_not_repeated() -> None:
@@ -151,9 +157,9 @@ def test_header_already_in_text_is_not_repeated() -> None:
 
 def test_quantity_choices_are_not_numbered() -> None:
     add = [Option("QTY:1", "1"), Option("QTY:2", "2"), Option("QTY:3", "3")]
-    assert numbered_menu(add) == "Reply with a number (1, 2 or 3)."
+    assert numbered_menu(add) == "_Reply with a number (1, 2 or 3)_"
     change = [Option("QTY:1", "1"), Option("QTY:2", "2"), Option("QTY:0", "Remove")]
-    assert numbered_menu(change) == "Reply with a number (1 or 2), or 0 to remove."
+    assert numbered_menu(change) == "_Reply with a number (1 or 2), or 0 to remove_"
 
 
 def test_url_button_is_a_plain_link(web_settings: Settings) -> None:
@@ -162,7 +168,7 @@ def test_url_button_is_a_plain_link(web_settings: Settings) -> None:
                           options=[Option("PAY:change", "Other method")])
     [body] = adapter_for(web_settings).render("u", msg)
     assert "Pay with eSewa: https://pay.example/x" in body["text"]
-    assert body["text"].endswith("1. Other method\nReply with a number.")
+    assert body["text"].endswith("1. Other method\n\n_Reply with a number_")
 
 
 def test_image_with_short_caption(web_settings: Settings) -> None:
