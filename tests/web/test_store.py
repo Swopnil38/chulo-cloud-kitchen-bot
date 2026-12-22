@@ -106,8 +106,8 @@ def test_liquor_outside_hours_shown_but_not_addable(make_container) -> None:
 def test_search_is_server_side_too(web) -> None:
     html = web.get("/search", params={"q": "veg momo"}).text
     assert "results for &#34;veg momo&#34;" in html or 'results for "veg momo"' in html
-    assert re.search(r'data-code="MOMO-VEG-STEAM" data-search="[^"]*" data-price="\d+">',
-                     html)                                                          # shown
+    assert re.search(r'data-code="MOMO-VEG-STEAM" data-search="[^"]*" '
+                     r'data-price="\d+"( data-veg)?>', html)                         # shown
     assert re.search(r'data-code="MOMO-CHK-STEAM" data-search="[^"]*" data-price="\d+" hidden>',
                      html)
     empty = web.get("/search", params={"q": "burger"}).text
