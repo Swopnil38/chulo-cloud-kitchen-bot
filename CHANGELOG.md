@@ -5,6 +5,17 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Web store redesign** in a clean delivery-app style: white cards with soft shadows on a light
+  page, one bright accent, a system sans at heavy weights. The home page opens with a top card that
+  holds the greeting and the search box, then Food and Liquor tiles with badges, offer cards, round
+  category pictures, *All / Under Rs 500 / Offers* filters and sideways rows of dishes with *See all*.
+  The Food, Liquor and search pages list dishes as rows (text left, picture right) with a round **+**
+  over the picture that turns into - 1 +. Dishes can be saved with a heart (kept on the phone). The
+  *View cart* bar, cart, checkout (delivery time as two cards), tracking, orders, profile and login
+  pages follow the same look; liquor cards use a dark variant. Behaviour, routes and forms are unchanged.
+
 ### Added
 
 - **Web store** at `/` ([docs/WEB_STORE.md](docs/WEB_STORE.md)): an app-like shop for one kitchen with a

@@ -1,10 +1,10 @@
 {% extends "store_base.html" %}
-{% from "_store.html" import card %}
+{% from "_store.html" import card, cat_chips %}
 {% set liquor_page = section == 'liquor' %}
 {% block title %}{{ 'Liquor' if liquor_page else 'Food' }} - {{ kitchen_name }}{% endblock %}
 {% block og_title %}{{ 'Liquor' if liquor_page else 'Food' }} from {{ kitchen_name }}{% endblock %}
 {% block main %}
-<div{% if liquor_page %} data-gate="liquor"{% endif %}>
+<div{% if liquor_page %} data-gate="liquor" class="liquor-page"{% endif %}>
 <h1 class="page-h">{{ 'Liquor' if liquor_page else 'Food' }}</h1>
 {% if liquor_page %}
 <p class="note dark"><b>{{ liquor.min_age }}+ only.</b> Sold {{ liquor.hours }}. The rider checks ID at the door and keeps the bottles if the customer can't show it. Please drink responsibly.</p>
@@ -12,13 +12,11 @@
 {% else %}
 <p class="lede">{{ tagline }}</p>
 {% endif %}
-<nav class="chips" aria-label="Categories">
-  {% for cat, cards in sections[section] %}<a href="#{{ cat.id }}">{{ cat.title }}</a>{% endfor %}
-</nav>
+{{ cat_chips(sections[section], "Categories") }}
 {% for cat, cards in sections[section] %}
 <section aria-labelledby="{{ cat.id }}">
   <h2 class="sec-h" id="{{ cat.id }}">{{ cat.title }}</h2>
-  <div class="grid" data-filterable>
+  <div class="list" data-filterable>
     {% for cd in cards %}{{ card(cd, money, ordering) }}{% endfor %}
   </div>
 </section>
