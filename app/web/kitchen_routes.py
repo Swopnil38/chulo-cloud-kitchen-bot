@@ -51,6 +51,9 @@ def require_staff(request: Request,
     """HTTP Basic auth; never disabled (an empty password locks everyone out)."""
     s = get_container(request).settings
     challenge = {"WWW-Authenticate": 'Basic realm="Kitchen", charset="UTF-8"'}
+    who = request.headers.get("cf-connecting-ip") or (request.client.host if request.client else "")
+    if _too_many_failures(who):
+        raise HTTPException(status_code=429, detail="Too many wrong passwords. Wait 10 minutes.")
     if credentials is None or not s.kitchen_password:
         raise HTTPException(status_code=401, detail="Login required", headers=challenge)
     user_ok = secrets.compare_digest(credentials.username.encode("utf-8"),
@@ -58,9 +61,35 @@ def require_staff(request: Request,
     pass_ok = secrets.compare_digest(credentials.password.encode("utf-8"),
                                      s.kitchen_password.encode("utf-8"))
     if not (user_ok and pass_ok):
+        _failed(who)
         raise HTTPException(status_code=401, detail="Wrong username or password",
                             headers=challenge)
     return credentials.username
+
+
+# wrong kitchen passwords per visitor: 10 in 10 minutes locks that visitor out for a while
+_FAILS: dict[str, list[float]] = {}
+_FAIL_LIMIT, _FAIL_WINDOW = 10, 600.0
+
+
+def _recent_failures(who: str) -> list[float]:
+    now = time.monotonic()
+    fails = [t for t in _FAILS.get(who, []) if now - t < _FAIL_WINDOW]
+    if fails:
+        _FAILS[who] = fails
+    else:
+        _FAILS.pop(who, None)
+    return fails
+
+
+def _too_many_failures(who: str) -> bool:
+    return len(_recent_failures(who)) >= _FAIL_LIMIT
+
+
+def _failed(who: str) -> None:
+    if len(_FAILS) > 5000:          # never grow without bound
+        _FAILS.clear()
+    _FAILS.setdefault(who, []).append(time.monotonic())
 
 
 def require_same_origin(request: Request) -> None:
@@ -485,3 +514,63 @@ async def export_excel(c: ContainerDep, month: str | None = None) -> Response:
     return FileResponse(path, filename=path.name, headers={"Cache-Control": "no-store"},
                         media_type="application/vnd.openxmlformats-officedocument."
                                    "spreadsheetml.sheet")
+
+
+# ------------------------------------------------------------------ WhatsApp link (web bridge)
+
+@dataclass(frozen=True, slots=True)
+class BridgeView:
+    state: str            # connected | qr | starting | down
+    me: str = ""
+    qr: str = ""          # data: URL of the QR image while not linked
+
+
+async def _bridge_view(c: Container) -> BridgeView:
+    s = c.settings
+    try:
+        resp = await c.http.get(f"{s.bridge_url.rstrip('/')}/status", timeout=3,
+                                headers={"X-Bridge-Token": s.bridge_token})
+    except Exception:  # bridge stopped or unreachable
+        return BridgeView("down")
+    if resp.status_code != 200:
+        return BridgeView("down")
+    data = resp.json()
+    if data.get("connected"):
+        return BridgeView("connected", me=str(data.get("me") or ""))
+    qr = str(data.get("qr") or "")
+    if qr.startswith("data:image/png;base64,"):
+        return BridgeView("qr", qr=qr)
+    return BridgeView("starting")
+
+
+@router.get("/whatsapp")
+async def whatsapp_page(request: Request, c: ContainerDep, msg: str | None = None,
+                        err: str | None = None) -> Response:
+    """Link or unlink the bot's WhatsApp number: status, QR to scan, disconnect button."""
+    bridge = c.settings.whatsapp_web_bridge
+    wa = await _bridge_view(c) if bridge else BridgeView("down")
+    _cache.pop(f"bridge:{c.settings.bridge_url.rstrip('/')}", None)   # board pill follows
+    return c.templates.TemplateResponse(request, "kitchen_whatsapp.html", {
+        "kitchen_name": c.settings.kitchen_name, "bridge": bridge, "wa": wa,
+        "refresh": 5 if bridge and wa.state in ("qr", "starting", "down") else None,
+        "msg": msg, "err": err,
+    }, headers=PAGE_HEADERS)
+
+
+@router.post("/whatsapp/disconnect", dependencies=csrf)
+async def whatsapp_disconnect(c: ContainerDep) -> Response:
+    s = c.settings
+    if not s.whatsapp_web_bridge:
+        return _redirect(err="This kitchen does not use the QR link.", to="/kitchen/whatsapp")
+    try:
+        resp = await c.http.post(f"{s.bridge_url.rstrip('/')}/logout", timeout=15,
+                                 headers={"X-Bridge-Token": s.bridge_token})
+    except Exception:
+        return _redirect(err="The WhatsApp bridge is not running.", to="/kitchen/whatsapp")
+    if resp.status_code != 200:
+        return _redirect(err=f"The bridge refused ({resp.status_code}). Check BRIDGE_TOKEN.",
+                         to="/kitchen/whatsapp")
+    log.warning("WhatsApp unlinked from the kitchen board")
+    return _redirect(msg="WhatsApp disconnected. Scan the new QR to link a number again.",
+                     to="/kitchen/whatsapp")
+

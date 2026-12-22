@@ -64,6 +64,19 @@ const transport = {
     if (!sock || !state.connected) return
     await sock.sendPresenceUpdate(on ? 'composing' : 'paused', jid)
   },
+  // unlink this device: WhatsApp removes it from Linked devices, the close handler clears the
+  // saved link and a fresh QR appears for the next link
+  async logout() {
+    if (sock && state.connected) {
+      await sock.logout()
+      return
+    }
+    // not linked (or the socket is down): forget any saved link and start over with a new QR
+    state.connected = false
+    state.me = null
+    await rm(config.authDir, { recursive: true, force: true })
+    scheduleReconnect(500)
+  },
 }
 
 async function forward(payload, key) {

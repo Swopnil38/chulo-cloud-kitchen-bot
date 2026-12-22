@@ -19,3 +19,12 @@ def container(make_container: Callable[..., Container]) -> Container:
 def client(container: Container) -> Iterator[TestClient]:
     with TestClient(create_app(container)) as c:
         yield c
+
+
+@pytest.fixture(autouse=True)
+def _fresh_kitchen_lockout() -> Iterator[None]:
+    """Wrong-password counts live in the process; each test starts with none."""
+    from app.web import kitchen_routes
+    kitchen_routes._FAILS.clear()
+    yield
+    kitchen_routes._FAILS.clear()

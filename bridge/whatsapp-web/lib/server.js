@@ -108,6 +108,7 @@ async function loadImage(body, config, fetchImpl) {
  *   sendImage(jid, buffer, caption) -> Promise<messageId>,
  *   sendPoll(jid, name, options [{name, id}]) -> Promise<messageId>,
  *   typing(jid, on) -> Promise<void>,
+ *   logout() -> Promise<void>,
  * }
  */
 export function createBridgeServer({ config, transport, qrToDataUrl, log = console,
@@ -145,6 +146,21 @@ export function createBridgeServer({ config, transport, qrToDataUrl, log = conso
       const s = transport.status()
       const dataUrl = !s.connected && s.qr ? await qrToDataUrl(s.qr) : null
       return send(res, 200, qrPage(s, dataUrl), 'text/html; charset=utf-8')
+    }
+    // for the kitchen board's WhatsApp page (the app proxies these; the bridge stays local)
+    if ((req.method === 'GET' && url.pathname === '/status') ||
+        (req.method === 'POST' && url.pathname === '/logout')) {
+      if (!tokenMatches(config.token, req.headers['x-bridge-token'])) {
+        return send(res, 403, { ok: false, error: 'bad or missing X-Bridge-Token' })
+      }
+      if (url.pathname === '/logout') {
+        await transport.logout()
+        return send(res, 200, { ok: true })
+      }
+      const s = transport.status()
+      const qr = !s.connected && s.qr ? await qrToDataUrl(s.qr) : null
+      return send(res, 200, { connected: Boolean(s.connected), me: s.me ?? null, qr,
+        lastError: s.lastError ?? null })
     }
     if (req.method === 'POST' && SEND_PATHS.has(url.pathname)) {
       if (!tokenMatches(config.token, req.headers['x-bridge-token'])) {

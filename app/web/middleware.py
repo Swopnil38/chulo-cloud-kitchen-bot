@@ -24,8 +24,25 @@ def is_public_path(path: str) -> bool:
     return path in PUBLIC_EXACT or path.startswith(PUBLIC_PREFIXES)
 
 
+def is_kitchen_path(path: str) -> bool:
+    if ".." in path or "//" in path:
+        return False
+    return path == "/kitchen" or path.startswith("/kitchen/")
+
+
 class TunnelGuardMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
-        if "cf-connecting-ip" in request.headers and not is_public_path(request.url.path):
-            return PlainTextResponse("Not Found", status_code=404)
+        path = request.url.path
+        if "cf-connecting-ip" in request.headers and not is_public_path(path):
+            # the kitchen board may come through the tunnel when the owner turned it on, and
+            # only behind Cloudflare Access (its signed header proves the visitor logged in)
+            if not (is_kitchen_path(path) and _kitchen_public(request)
+                    and request.headers.get("cf-access-jwt-assertion")):
+                return PlainTextResponse("Not Found", status_code=404)
         return await call_next(request)
+
+
+def _kitchen_public(request: Request) -> bool:
+    container = getattr(request.app.state, "container", None)
+    settings = getattr(container, "settings", None)
+    return bool(getattr(settings, "kitchen_public", False))
