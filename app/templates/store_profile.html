@@ -24,7 +24,7 @@
   {% if account.addresses %}
   <ul class="addrs">
     {% for a in account.addresses %}
-    <li><p>{% if a.label %}<b>{{ a.label }}</b>{% endif %}{{ a.address }}{% if a.landmark %}<small>Near {{ a.landmark }}</small>{% endif %}</p>
+    <li><p>{% if a.label %}<b>{{ a.label }}</b>{% endif %}{{ a.address }}{% if a.landmark %}<small>Landmark: {{ a.landmark }}</small>{% endif %}</p>
       <form method="post" action="/profile/addresses/{{ a.id }}/delete"><button class="linkish" type="submit" aria-label="Delete {{ a.label or a.address }}">Delete</button></form></li>
     {% endfor %}
   </ul>
