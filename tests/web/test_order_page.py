@@ -62,7 +62,9 @@ def test_menu_page(web, container) -> None:
     assert r.status_code == 200
     assert r.headers["cache-control"] == "no-store"
     assert r.headers["x-frame-options"] == "DENY"
-    assert r.headers["referrer-policy"] == "no-referrer"
+    # same-origin, not no-referrer: browsers would post the form with "Origin: null"
+    assert r.headers["referrer-policy"] == "same-origin"
+    assert '<meta name="referrer" content="same-origin">' in html
     assert "Pick your food" in html and container.settings.kitchen_name in html
     for cat in container.menu.available_categories():
         assert f'href="#c-{cat.id}"' in html

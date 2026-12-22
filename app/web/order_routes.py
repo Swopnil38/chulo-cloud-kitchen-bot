@@ -64,7 +64,10 @@ MAX_FORM_BYTES = 16_000
 MAX_FIELDS = 80
 PAGE_HEADERS = {"Cache-Control": "no-store", "X-Frame-Options": "DENY",
                 "Content-Security-Policy": "frame-ancestors 'none'",
-                "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer"}
+                "X-Content-Type-Options": "nosniff",
+                # not no-referrer: with it browsers post the form with "Origin: null", which the
+                # same-site check must refuse; same-origin sends nothing to other sites
+                "Referrer-Policy": "same-origin"}
 STATUS_LABELS = {
     OrderStatus.AWAITING_PAYMENT: "Waiting for payment",
     OrderStatus.CONFIRMED: "Confirmed, the kitchen has it",

@@ -5,6 +5,7 @@
 <link rel="icon" href="{{ favicon() }}">
 <script>document.documentElement.className += ' js';</script>
 {% endblock %}
+{% block referrer %}same-origin{% endblock %}
 {% block body_class %}order{% endblock %}
 {% block css %}
   /* Tap-to-order page. The menu is the kitchen's paper ticket, the same as on the home page;
@@ -108,7 +109,8 @@
   /* checkout */
   .checkout { margin: 18px 0 0; scroll-margin-top: 12px; }
   .js body:not(.step-checkout) .checkout { display: none; }
-  .js .step-checkout #menu-step { display: none; }
+  .js .step-checkout #menu-step, .js .step-checkout .band h1,
+  .js .step-checkout .band .sub { display: none; }
   .back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin: 0 0 4px;
           padding: 0; border: 0; background: none; color: var(--clay-deep); font-weight: 650;
           font-size: 1rem; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }

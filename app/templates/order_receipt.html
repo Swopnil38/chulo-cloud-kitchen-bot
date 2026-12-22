@@ -25,10 +25,10 @@
   .totals .grand { font-family: var(--cond); font-size: 1.7rem; font-weight: 700; }
   .to { margin: 18px 0 0; font-size: .98rem; }
   .to b { display: block; font-family: var(--cond); font-size: 1.2rem; }
-  .pay { margin: 20px 0 0; padding: 14px 16px; border-radius: var(--radius-s);
+  .payment { margin: 20px 0 0; padding: 14px 16px; border-radius: var(--radius-s);
          background: var(--slip); }
-  .pay p { margin: 0; }
-  .pay img { display: block; width: 220px; height: auto; margin: 12px auto 4px;
+  .payment p { margin: 0; }
+  .payment img { display: block; width: 220px; height: auto; margin: 12px auto 4px;
              border: 8px solid #fff; border-radius: var(--radius-s); }
   .cta { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%;
          min-height: 56px; border-radius: var(--radius-s); background: var(--leaf); color: #fff;
@@ -54,7 +54,7 @@
   </dl>
   <p class="to"><b>{{ order.customer_name }}, {{ order.phone }}</b>{{ order.address }}{% if order.note %}<br>Note: {{ order.note }}{% endif %}</p>
   {% if not cancelled %}
-  <div class="pay">
+  <div class="payment">
     {% if cod %}<p>Pay <strong class="num">{{ money(order.total) }}</strong> in cash to the rider. {{ eta }}</p>
     {% elif pay_url %}<p>Pay <strong class="num">{{ money(order.total) }}</strong> with {{ method }} to send the order to the kitchen.</p>
     <a class="cta clay" href="{{ pay_url }}" rel="noopener">Pay with {{ method }}</a>
