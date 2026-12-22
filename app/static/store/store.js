@@ -93,8 +93,9 @@
     var bar = $('[data-cartbar]');
     if (bar) {
       bar.hidden = !n;
-      $('[data-cart-total]', bar).textContent = money(localTotal(cart));
-      $('[data-cart-items]', bar).textContent = n + (n === 1 ? ' item' : ' items');
+      // the count only: offers and delivery are worked out by the server in the cart
+      $('[data-cart-total]', bar).textContent = n + (n === 1 ? ' item' : ' items');
+      $('[data-cart-items]', bar).textContent = 'in your cart';
     }
   }
 
