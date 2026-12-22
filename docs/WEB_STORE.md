@@ -1,9 +1,10 @@
 # Web store
 
 Your tunnel address (for example `https://order.mykitchen.com`) opens an ordering website that works
-like a delivery app on the phone: a bright top card with the greeting and search, two big tiles
-(**Food** and **Liquor**), your **Offers**, round category pictures, *All / Under Rs 500 / Offers*
-filters, a *Popular* row and dish rows with a heart and a round **+** that turns into - 1 +, a
+like a delivery app on the phone: an orange top card with the greeting and search, two big tiles
+(**Food** and **Liquor**), round category bubbles (each opens like a restaurant page with a banner
+and sticky tabs), your **Offers**, a *Trending* list, *All / Under Rs 500 / Veg / Offers* filters and
+dish rows with a heart and a round **+** that turns into - 1 +, a
 cart, checkout, order tracking, an *Orders* list and a *Profile* page with an optional phone login,
 with a tab bar at the bottom. On a laptop the cart stays open on
 the right. Customers can add it to their home screen like an app.
@@ -11,7 +12,7 @@ the right. Customers can add it to their home screen like an app.
 Web orders land on the same kitchen board, ticket printer and Excel file as chat orders, marked
 **Web**. WhatsApp ordering keeps working next to it.
 
-<img src="images/store-home-mobile.png" width="300" alt="Store home on a phone: a red top card with Good afternoon and the search box, a white Food tile with a Hot deals badge, a dark Liquor tile with an 18+ badge, and the start of the offer cards">
+<img src="images/store-home-mobile.png" width="300" alt="Store home on a phone: an orange top card with Craving something? and the search box, a white Food tile with a Hot deals badge, a dark Liquor tile with an 18+ badge, and the start of the offer cards">
 <img src="images/store-cart-mobile.png" width="300" alt="Cart on a phone: veg momo and beer in white cards with - and + buttons, the items total, offer discounts in green and the total">
 <img src="images/store-login-mobile.png" width="300" alt="Login on a phone in test mode for an allowed test number: Enter the code, a dark note saying the login code is 123456 and no SMS is sent, a code box and a Log in button">
 

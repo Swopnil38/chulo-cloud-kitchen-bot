@@ -7,6 +7,14 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **Store look follows the reference app more closely**: orange theme on an off-white page. Home has
+  an orange top card ("Craving something?" and search), Food and Liquor tiles with solid icon squares,
+  category shortcuts, round category bubbles, offer cards with a picture, a *Trending in our kitchen*
+  list with + buttons and a *Log in to reorder* card. Food and Liquor pages look like a restaurant page:
+  a sliding banner, category bubbles (`/shop/food?c=momo` opens one category), *All / Under Rs 500 /
+  Veg / Offers* filters (Veg is new, also on `/search?f=veg`), a notice strip, a kitchen card and
+  sticky category tabs. Adding a dish shows an *Added to cart · View cart* bar. On wide screens the
+  store is one centred phone-width column.
 - **Web store redesign** in a clean delivery-app style: white cards with soft shadows on a light
   page, one bright accent, a system sans at heavy weights. The home page opens with a top card that
   holds the greeting and the search box, then Food and Liquor tiles with badges, offer cards, round

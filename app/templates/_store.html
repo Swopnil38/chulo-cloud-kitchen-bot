@@ -13,7 +13,7 @@
 {%- endmacro %}
 
 {% macro card(cd, money, ordering, hidden=false) -%}
-<article class="card{{ ' off' if cd.blocked else '' }}{{ ' dark' if cd.item.is_liquor else '' }}" data-code="{{ cd.item.code }}" data-search="{{ cd.search_text }}" data-price="{{ cd.item.price }}"{% if cd.offer %} data-offer{% endif %}{% if hidden %} hidden{% endif %}>
+<article class="card{{ ' off' if cd.blocked else '' }}{{ ' dark' if cd.item.is_liquor else '' }}" data-code="{{ cd.item.code }}" data-search="{{ cd.search_text }}" data-price="{{ cd.item.price }}"{% if cd.offer %} data-offer{% endif %}{% if cd.item.veg and not cd.item.is_liquor %} data-veg{% endif %}{% if hidden %} hidden{% endif %}>
   <a class="card-link" href="/p/{{ cd.item.code }}" data-sheet="{{ cd.item.code }}">{{ art(cd) }}{% if cd.offer %}<span class="tag-offer">{{ cd.offer }}</span>{% endif %}<span class="card-name">{{ cd.item.name }}</span></a>
   <button class="fav" type="button" data-fav="{{ cd.item.code }}" aria-pressed="false" aria-label="Save {{ cd.item.name }}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"/></svg></button>
   {{ meta(cd.item) }}
@@ -24,15 +24,20 @@
 
 {# An offer from data/offers.yaml as a kitchen chit: where its link goes depends on the rule. #}
 {% macro offer_chit(o, sections) -%}
-{%- set ns = namespace(href="/shop/food") -%}
+{%- set ns = namespace(href="/shop/food", pic=none, n=0) -%}
 {%- if o.kind == "percent_off" -%}
-  {%- for sec, groups in sections.items() -%}{%- for cat, cards in groups -%}{%- if cat.id == o.category -%}{%- set ns.href = "/shop/" ~ sec ~ "#" ~ cat.id -%}{%- endif -%}{%- endfor -%}{%- endfor -%}
-{%- elif o.kind == "buy_x_get_y" -%}{%- set ns.href = "/p/" ~ o.item -%}{%- endif -%}
+  {%- for sec, groups in sections.items() -%}{%- for cat, cards in groups -%}{%- if cat.id == o.category -%}{%- set ns.href = "/shop/" ~ sec ~ "#" ~ cat.id -%}{%- set ns.n = cards | length -%}{%- if cards -%}{%- set ns.pic = cards[0] -%}{%- endif -%}{%- endif -%}{%- endfor -%}{%- endfor -%}
+{%- elif o.kind == "buy_x_get_y" -%}{%- set ns.href = "/p/" ~ o.item -%}
+  {%- for sec, groups in sections.items() -%}{%- for cat, cards in groups -%}{%- for cd in cards -%}{%- if cd.item.code == o.item -%}{%- set ns.pic = cd -%}{%- set ns.n = 1 -%}{%- endif -%}{%- endfor -%}{%- endfor -%}{%- endfor -%}
+{%- endif -%}
 <a class="chit chit-{{ o.kind }}" href="{{ ns.href }}">
-  <span class="chit-badge">{{ o.badge }}</span>
-  <b>{{ o.title }}</b>
-  {% if o.description %}<span class="chit-desc">{{ o.description }}</span>{% endif %}
-  <span class="chit-go">{{ 'Order now' if o.kind != 'free_delivery_over' else 'Start an order' }}</span>
+  <span class="chit-txt">
+    <span class="chit-badge">{{ o.badge }}</span>
+    <b>{{ o.title }}</b>
+    {% if o.description %}<span class="chit-desc">{{ o.description }}</span>{% endif %}
+    <span class="chit-go">{{ 'Order now' if o.kind != 'free_delivery_over' else 'Start an order' }}</span>
+  </span>
+  {% if ns.pic %}<span class="chit-pic">{{ art(ns.pic) }}{% if ns.n > 1 %}<small>{{ ns.n }} items</small>{% endif %}</span>{% endif %}
 </a>
 {%- endmacro %}
 
@@ -47,9 +52,9 @@
 {%- endmacro %}
 
 {# Category shortcuts as round pictures, each showing the category's first dish. #}
-{% macro cat_chips(groups, label) -%}
+{% macro cat_chips(groups, label, section="", current="") -%}
 <nav class="chips" aria-label="{{ label }}">
-  {% for cat, cards in groups %}<a href="#{{ cat.id }}">{% if cards %}{{ art(cards[0]) }}{% endif %}<span>{{ cat.title }}</span></a>{% endfor %}
+  {% for cat, cards in groups %}<a href="{{ '/shop/' ~ section ~ '?c=' ~ cat.id if section else '#' ~ cat.id }}"{% if cat.id == current %} aria-current="true"{% endif %}>{% if cards %}{{ art(cards[0]) }}{% endif %}<span>{{ cat.title }}</span></a>{% endfor %}
 </nav>
 {%- endmacro %}
 
