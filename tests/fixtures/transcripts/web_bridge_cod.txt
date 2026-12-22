@@ -1,0 +1,276 @@
+customer: namaste
+bot:
+  Namaste 🙏
+  Welcome to *Himalayan Cloud Kitchen*.
+
+  🕙 Open today 10:00 AM - 9:30 PM
+  🛵 Delivery Rs 100, free above Rs 2,000
+
+  What would you like today? Pick an option or type your order, e.g. *2 chicken momo*.
+
+  1. View menu
+  2. Talk to staff
+
+  _Reply with a number_
+customer: 1
+bot:
+  *Our menu*
+
+  Choose a category:
+
+  1. Momo
+      9 items, from Rs 170
+  2. Chowmein & Thukpa
+      5 items, from Rs 160
+  3. Thakali Khana Set
+      3 items, from Rs 350
+  4. Sekuwa & Newari
+      4 items, from Rs 80
+  5. Drinks
+      5 items, from Rs 40
+
+  _Reply with a number_
+customer: 1
+bot:
+  *Momo*
+
+  Choose an item (🟢 veg, 🔴 non-veg):
+
+  1. Chicken Steam Momo
+      🔴 Rs 220 · 10 pcs with tomato achar
+  2. Buff Steam Momo
+      🔴 Rs 200 · 10 pcs with tomato achar
+  3. Veg Steam Momo
+      🟢 Rs 170 · 10 pcs, cabbage and paneer
+  4. Chicken Fried Momo
+      🔴 Rs 250 · Deep fried, 10 pcs
+  5. Veg Fried Momo
+      🟢 Rs 200 · Deep fried, 10 pcs
+  6. Chicken Jhol Momo
+      🔴 Rs 260 · In spicy sesame-tomato soup
+  7. Buff Jhol Momo
+      🔴 Rs 240 · In spicy sesame-tomato soup
+  8. Chicken C-Momo
+      🔴 Rs 280 · Chilli tossed, hot
+  9. Buff C-Momo
+      🔴 Rs 260 · Chilli tossed, hot
+  0. Back
+
+  _Reply with a number, or 0 to go back_
+customer: 1
+bot:
+  How many *Chicken Steam Momo*? (Rs 220 each)
+
+  _Reply with a number (1, 2 or 3)_
+customer: 2
+bot:
+  ✅ Added 2 × Chicken Steam Momo.
+
+  🛒 *Your cart*
+  2 × Chicken Steam Momo — Rs 440
+
+  Subtotal: Rs 440
+  Delivery: Rs 100
+  *Total: Rs 540*
+  Add Rs 1,560 more for free delivery.
+
+  1. Checkout
+  2. Add more
+  3. Edit cart
+  4. Clear cart
+
+  _Reply with a number_
+customer: 2
+bot:
+  *Our menu*
+
+  Choose a category:
+
+  1. Momo
+      9 items, from Rs 170
+  2. Chowmein & Thukpa
+      5 items, from Rs 160
+  3. Thakali Khana Set
+      3 items, from Rs 350
+  4. Sekuwa & Newari
+      4 items, from Rs 80
+  5. Drinks
+      5 items, from Rs 40
+  6. View cart
+      2 items · Rs 440
+
+  _Reply with a number_
+customer: 5
+bot:
+  *Drinks*
+
+  Choose an item (🟢 veg, 🔴 non-veg):
+
+  1. Masala Chiya
+      🟢 Rs 50 · Spiced milk tea
+  2. Sweet Lassi
+      🟢 Rs 120 · Chilled yoghurt drink
+  3. Coke 500ml
+      🟢 Rs 80
+  4. Fanta 500ml
+      🟢 Rs 80
+  5. Mineral Water 1L
+      🟢 Rs 40
+  0. Back
+
+  _Reply with a number, or 0 to go back_
+customer: 1
+bot:
+  How many *Masala Chiya*? (Rs 50 each)
+
+  _Reply with a number (1, 2 or 3)_
+customer: 1
+bot:
+  ✅ Added 1 × Masala Chiya.
+
+  🛒 *Your cart*
+  2 × Chicken Steam Momo — Rs 440
+  1 × Masala Chiya — Rs 50
+
+  Subtotal: Rs 490
+  Delivery: Rs 100
+  *Total: Rs 590*
+  Add Rs 1,510 more for free delivery.
+
+  1. Checkout
+  2. Add more
+  3. Edit cart
+  4. Clear cart
+
+  _Reply with a number_
+customer: help
+bot:
+  *How to order*
+  • Reply with the *number* of an option
+  • Or type your order, e.g. *2 chicken momo, 1 coke*
+
+  *Type anytime:* *menu* · *cart* · *status* · *cancel* · *staff* · *help*
+  Reply *0* to go back.
+
+  🛒 *Your cart*
+  2 × Chicken Steam Momo — Rs 440
+  1 × Masala Chiya — Rs 50
+
+  Subtotal: Rs 490
+  Delivery: Rs 100
+  *Total: Rs 590*
+  Add Rs 1,510 more for free delivery.
+
+  1. Checkout
+  2. Add more
+  3. Edit cart
+  4. Clear cart
+
+  _Reply with a number_
+customer: 1
+bot:
+  👤 Please type your *name* for the delivery.
+customer: Sita Sharma
+bot:
+  Thanks Sita!
+  📞 Which *mobile number* should the rider call?
+  Type it (98XXXXXXXX), or use this WhatsApp number (98******01).
+
+  1. Use this number
+
+  _Reply with a number_
+customer: 1
+bot:
+  📍 Please send your full *delivery address* with a landmark, e.g. *Baneshwor, near Everest Bank*.
+customer: Baneshwor, near Everest Bank
+bot:
+  💳 How would you like to pay? Total *Rs 590*
+
+  1. Cash on Delivery
+  2. eSewa
+  3. Fonepay QR
+
+  _Reply with a number_
+customer: 1
+bot:
+  📝 *Please check your order*
+  2 × Chicken Steam Momo — Rs 440
+  1 × Masala Chiya — Rs 50
+
+  Subtotal: Rs 490
+  Delivery: Rs 100
+  *Total: Rs 590*
+
+  💳 Cash on Delivery
+  📍 Sita Sharma · 9800000001
+  Baneshwor, near Everest Bank
+
+  Need something special? Type a note for the kitchen (e.g. *less spicy*). Otherwise, confirm below.
+
+  1. Confirm order
+  2. Edit cart
+  3. Change payment
+
+  _Reply with a number_
+customer: less spicy please
+bot:
+  ✅ Note added: less spicy please
+
+  📝 *Please check your order*
+  2 × Chicken Steam Momo — Rs 440
+  1 × Masala Chiya — Rs 50
+
+  Subtotal: Rs 490
+  Delivery: Rs 100
+  *Total: Rs 590*
+
+  💳 Cash on Delivery
+  📍 Sita Sharma · 9800000001
+  Baneshwor, near Everest Bank
+  🗒️ Note: less spicy please
+
+  Need something special? Type a note for the kitchen (e.g. *less spicy*). Otherwise, confirm below.
+
+  1. Confirm order
+  2. Edit cart
+  3. Change payment
+
+  _Reply with a number_
+customer: 1
+bot:
+  ✅ *Order confirmed!* Dhanyabad Sita 🙏
+
+  🧾 *Order CK-261219-001*
+  2 × Chicken Steam Momo — Rs 440
+  1 × Masala Chiya — Rs 50
+
+  Subtotal: Rs 490
+  Delivery: Rs 100
+  *Total: Rs 590*
+
+  📍 Sita Sharma · 9800000001
+  Baneshwor, near Everest Bank
+  🗒️ Note: less spicy please
+
+  💵 Cash on Delivery: please keep *Rs 590* ready for the rider.
+  ⏱️ Delivery in about 30–45 minutes.
+
+  Type *status* anytime to track your order.
+customer: status
+bot:
+  ✅ Order *CK-261219-001* is confirmed. Our kitchen will start cooking soon.
+
+  1. View menu
+  2. Talk to staff
+
+  _Reply with a number_
+-- kitchen: preparing
+bot (update):
+  👩‍🍳 Your order *CK-261219-001* is being prepared.
+-- kitchen: ready
+-- kitchen: out for delivery
+bot (update):
+  🛵 Your order *CK-261219-001* is on the way! Please keep *Rs 590* ready for the rider.
+-- kitchen: delivered
+bot (update):
+  🎉 Order *CK-261219-001* delivered. Dhanyabad, enjoy your meal! Type *menu* to order again.
