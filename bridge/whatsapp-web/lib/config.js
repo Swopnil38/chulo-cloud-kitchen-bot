@@ -48,5 +48,8 @@ export function loadConfig(env = process.env, root = REPO_ROOT) {
     perChatPerMinute: intOr(get('BRIDGE_PER_CHAT_PER_MINUTE'), 20),
     markRead: get('BRIDGE_MARK_READ', 'true').toLowerCase() !== 'false',
     logLevel: get('BRIDGE_LOG_LEVEL', 'info'),
+    // polls the bridge sent (options + secret), so taps on them can be read after a restart
+    pollFile: resolve(root, get('BRIDGE_POLL_FILE', 'data/wa-polls.json')),
+    pollTtlMs: Math.max(1, intOr(get('BRIDGE_POLL_TTL_HOURS'), 24)) * 60 * 60 * 1000,
   }
 }

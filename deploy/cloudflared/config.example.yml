@@ -4,8 +4,8 @@
 # 2. Replace <TUNNEL_ID>, the credentials path and bot.example.com.np (docs/DEPLOYMENT.md).
 # config.yml and the <TUNNEL_ID>.json credentials file are git-ignored: never commit them.
 #
-# Only the customer home page, the privacy policy and the paths Meta and the payment
-# providers need are public. Everything else,
+# Only the customer home page, the privacy policy, the tap-to-order page (/o/...) and the
+# paths Meta and the payment providers need are public. Everything else,
 # including the kitchen screen (/kitchen), gets a 404 from Cloudflare. The app also
 # refuses non-public paths that arrive through the tunnel (defence in depth).
 
@@ -16,9 +16,10 @@ tunnel: <TUNNEL_ID>
 credentials-file: /Users/<you>/.cloudflared/<TUNNEL_ID>.json
 
 ingress:
-  # Meta webhooks (Messenger, Instagram, WhatsApp) and payment pages / callbacks
+  # Meta webhooks (Messenger, Instagram, WhatsApp), payment pages / callbacks and the
+  # tap-to-order page (/o/<personal link>)
   - hostname: bot.example.com.np
-    path: ^/(webhooks|pay)/.*
+    path: ^/(webhooks|pay|o)/.*
     service: http://127.0.0.1:8000
   # Customer home page (menu + "Order on WhatsApp"), privacy policy, link-preview image
   - hostname: bot.example.com.np

@@ -12,7 +12,7 @@
   "scripts": {
     "start": "node index.js",
     "test": "node --test",
-    "check": "node --check index.js && node --check lib/config.js && node --check lib/filter.js && node --check lib/limits.js && node --check lib/server.js"
+    "check": "node --check index.js && node --check lib/config.js && node --check lib/filter.js && node --check lib/limits.js && node --check lib/polls.js && node --check lib/server.js"
   },
   "dependencies": {
     "@whiskeysockets/baileys": "7.2.4",

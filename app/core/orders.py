@@ -202,6 +202,13 @@ class OrderService:
             order = db.scalar(select(Order).where(Order.order_ref == order_ref))
             return order.to_view() if order else None
 
+    def get_by_source(self, source_message_id: str) -> OrderView | None:
+        """The order created from one inbound message (or one tap-to-order link)."""
+        with self.session_factory() as db:
+            order = db.scalar(select(Order).where(
+                Order.source_message_id == source_message_id))
+            return order.to_view() if order else None
+
     def latest_for_user(self, channel: Channel, user_id: str) -> OrderView | None:
         with self.session_factory() as db:
             order = db.scalar(select(Order).where(

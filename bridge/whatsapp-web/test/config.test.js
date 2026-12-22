@@ -20,4 +20,6 @@ test('config reads .env and lets the environment win', () => {
   assert.equal(cfg.host, '127.0.0.1')
   assert.equal(cfg.chuloUrl, 'http://127.0.0.1:8100')
   assert.equal(cfg.authDir, join(root, 'data', 'wa-auth'))
+  assert.equal(cfg.pollFile, join(root, 'data', 'wa-polls.json'))
+  assert.equal(cfg.pollTtlMs, 24 * 60 * 60 * 1000)
 })

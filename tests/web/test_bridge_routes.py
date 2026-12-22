@@ -18,7 +18,9 @@ from app.web.bridge_routes import INBOUND_PATH
 
 TOKEN = "bridge-secret"
 LOCAL = ("127.0.0.1", 50123)
-WEB = {"whatsapp_enabled": True, "whatsapp_provider": "web_bridge", "bridge_token": TOKEN}
+# typed-number flows: polls off (the poll flow below turns them on)
+WEB = {"whatsapp_enabled": True, "whatsapp_provider": "web_bridge", "bridge_token": TOKEN,
+       "whatsapp_web_polls": False}
 
 
 class FakeBridge:
@@ -208,3 +210,56 @@ def test_fonepay_qr_goes_through_send_image(local_client, bridge) -> None:
     with local_client.app.state.container.session_factory() as db:
         [order] = db.scalars(select(Order)).all()
         assert order.payment_claimed is True
+
+
+# ---------------------------------------------------------------- polls
+
+class PollBridge(FakeBridge):
+    """Also answers /send-poll and remembers the polls, like the Node bridge's poll store."""
+
+    @property
+    def last_poll(self) -> dict:
+        return next(b for p, b in reversed(self.sent) if p == "/send-poll")
+
+
+def tap(client: TestClient, poll: dict, label: str, n: int, phone: str = "9779800000001"):
+    """What the bridge forwards when the customer taps the option that contains `label`."""
+    index, option = next((i, o) for i, o in enumerate(poll["options"]) if label in o["name"])
+    body = {"message_id": f"poll.V{n}", "from": f"{phone}@s.whatsapp.net", "phone": phone,
+            "name": None, "text": str(index + 1), "payload": option["id"],
+            "option": option["name"], "poll_id": "P", "timestamp": 1766400000 + n,
+            "type": "poll_vote"}
+    r = client.post(INBOUND_PATH, json=body, headers={"X-Bridge-Token": TOKEN})
+    assert r.status_code == 200 and r.json()["accepted"] == 1
+
+
+def test_full_cod_order_by_tapping_polls(make_container, monkeypatch) -> None:
+    monkeypatch.setattr(ChannelAdapter, "retry_delay", 0.0)
+    bridge = PollBridge()
+    http = httpx.AsyncClient(transport=httpx.MockTransport(bridge))
+    c = make_container(**{**WEB, "whatsapp_web_polls": True}, payment_methods="cod,esewa",
+                       http=http)
+    c.notifier = ChannelRegistry(c.settings, c.http, c.session_factory, c.budget)
+    c.orders.notifier = c.notifier
+    with TestClient(create_app(c), client=LOCAL) as client:
+        sita = Customer(client)
+        sita.say("hi")
+        assert bridge.sent[-1][0] == "/send-poll"
+        tap(client, bridge.last_poll, "View menu", 1)
+        tap(client, bridge.last_poll, "Momo", 2)
+        assert bridge.last_poll["options"][-1] == {"name": "0. Back", "id": "NAV:back"}
+        tap(client, bridge.last_poll, "1. ", 3)                  # first momo on the list
+        assert [o["name"] for o in bridge.last_poll["options"]] == ["1", "2", "3"]
+        tap(client, bridge.last_poll, "2", 4)                    # quantity 2
+        tap(client, bridge.last_poll, "Checkout", 5)
+        sita.say("Sita Sharma")
+        sita.say("1")                    # typed number still works: "Use this number"
+        sita.say("Baneshwor, near Everest Bank")
+        tap(client, bridge.last_poll, "Cash on Delivery", 6)
+        tap(client, bridge.last_poll, "Confirm order", 7)
+        tap(client, bridge.last_poll, "Confirm order", 7)        # same vote again: ignored
+    with c.session_factory() as db:
+        [order] = db.scalars(select(Order)).all()
+        assert order.status == OrderStatus.CONFIRMED.value and order.total == 540
+    assert "Order confirmed" in bridge.last_text
+    assert all(len(b["options"]) <= 12 for p, b in bridge.sent if p == "/send-poll")

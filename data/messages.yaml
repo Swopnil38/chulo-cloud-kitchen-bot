@@ -45,6 +45,8 @@ reply_hint_back: "_Reply with a number, or 0 to go back_"
 qty_hint: "_Reply with a number ({choices})_"
 qty_hint_remove: "_Reply with a number ({choices}), or 0 to remove_"
 or_word: "or"
+# question of a tap-to-choose poll when the message has no short last line to use
+poll_question: "Tap your choice:"
 
 # ---------- menu ----------
 menu_header: "Our menu"
@@ -194,3 +196,16 @@ handoff_cancel: "Your order *{ref}* is already confirmed. To change or cancel it
 handoff_cancel_claimed: "You told us you paid for order *{ref}*, so our staff are checking it. To cancel it, {contact}."
 contact_call: "please call {phone}"
 contact_staff: "please type *staff*"
+
+# ---------- tap-to-order page (/o/...) ----------
+# sent before the welcome and the menu: the customer's own link to a page with + / - buttons
+web_order_link: |-
+  🛒 *Order in a few taps:* {url}
+  _Your personal link, valid for {valid}. Or keep chatting here. Type *link* for a new one._
+web_order_hours: "{hours} hours"
+web_order_minutes: "{minutes} minutes"
+# shown on the page
+web_order_empty: "Your cart is empty. Tap + next to a dish to add it."
+web_order_failed: "Sorry, the order could not be placed. Please try again, or order here in the WhatsApp chat."
+web_order_expired: "This order link has expired. Send *menu* on WhatsApp and we'll send you a new one."
+web_order_placed: "Order {ref} placed. The receipt is on its way to your WhatsApp too."

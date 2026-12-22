@@ -91,6 +91,9 @@ class Settings(BaseSettings):
     bridge_token: str = ""
     bridge_port: int = 3001
     bridge_max_inbound_per_minute: int = 12
+    # web bridge: send a choice of 2-12 options as a WhatsApp poll the customer taps (typed
+    # numbers keep working); false = numbered text menus only
+    whatsapp_web_polls: bool = True
 
     notify_statuses_messenger: str = "confirmed,ready,out_for_delivery"
     notify_statuses_instagram: str = "confirmed,ready,out_for_delivery"
@@ -127,6 +130,14 @@ class Settings(BaseSettings):
     printer_columns: int = 48
     print_copies: int = 1
 
+    # ---- tap-to-order web page (/o/<token>) ----
+    # the bot sends WhatsApp customers a personal link to a menu page with + / - buttons
+    web_order_enabled: bool = False
+    web_order_channels: str = "whatsapp"
+    # HMAC key for the links; empty = derived from APP_SECRET_KEY (setup scripts fill it in)
+    web_order_secret: str = ""
+    web_order_link_minutes: int = 120
+
     # ---- kitchen screen ----
     kitchen_username: str = "kitchen"
     kitchen_password: str = ""
@@ -162,6 +173,11 @@ class Settings(BaseSettings):
             except ValueError:
                 continue
         return out
+
+    def web_order_for(self, channel: Channel) -> bool:
+        """True when customers on `channel` get tap-to-order links (prod: https links only)."""
+        return (self.web_order_enabled and channel.value in _csv(self.web_order_channels)
+                and (self.app_env == "dev" or self.public_base_url.startswith("https://")))
 
     @property
     def whatsapp_web_bridge(self) -> bool:

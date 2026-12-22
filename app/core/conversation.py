@@ -43,6 +43,7 @@ from app.core.validators import (
     parse_quantity,
     phone_from_wa_id,
 )
+from app.core.weborder import WebOrderError, WebOrderRequest, link_url, make_token
 from app.db import repo
 
 log = logging.getLogger(__name__)
@@ -70,6 +71,8 @@ GLOBAL_COMMANDS: dict[str, str] = {
     "where is my order": "status",
     "staff": "handoff", "human": "handoff", "call": "handoff", "talk to staff": "handoff",
     "call me": "handoff", "agent": "handoff",
+    "link": "link", "order link": "link", "order page": "link", "order online": "link",
+    "web": "link", "website": "link",
 }
 GREETING_WORDS = {"hi", "hello", "hey", "hlo", "helo", "namaste", "namaskar", "k cha", "ke cha",
                   "good morning", "good afternoon", "good evening", "hii", "hiii"}
@@ -316,7 +319,9 @@ class ConversationEngine:
 
     async def _on_command(self, w: _Work, command: str) -> list[OutgoingMessage]:
         if command == "menu":
-            return self._show_categories(w)
+            return self._with_link(w, self._show_categories(w))
+        if command == "link" and self.settings.web_order_for(w.msg.channel):
+            return self._with_link(w, [], force=True)
         if command == "cart":
             return self._to_cart(w)
         if command == "cancel":
@@ -333,7 +338,7 @@ class ConversationEngine:
     async def _on_payload(self, w: _Work, payload: str) -> list[OutgoingMessage]:
         kind, _, arg = payload.partition(":")
         if kind == "MENU":
-            return self._show_categories(w)
+            return self._with_link(w, self._show_categories(w))
         if kind == "CAT":
             return self._open_category(w, arg)
         if kind == "ITEM":
@@ -387,7 +392,7 @@ class ConversationEngine:
         norm = normalize(body)
         s = w.state
         if s is ConvState.IDLE and norm in GREETING_WORDS:
-            return [self._greeting_msg(w)]
+            return self._with_link(w, [self._greeting_msg(w)])
         if s is ConvState.CHOOSE_QTY:
             raw = body.strip()
             qty = 0 if raw == "0" else parse_quantity(body)
@@ -456,10 +461,10 @@ class ConversationEngine:
         intent = result.intent
         if intent is Intent.GREET:
             if w.state is ConvState.IDLE:
-                return [self._greeting_msg(w)]
+                return self._with_link(w, [self._greeting_msg(w)])
             return [await self._prompt(w, t("hello"))]
         if intent is Intent.SHOW_MENU:
-            return self._show_categories(w)
+            return self._with_link(w, self._show_categories(w))
         if intent is Intent.ADD_ITEMS:
             handled = await self._add_items(w, result)
             if handled is not None:
@@ -490,6 +495,100 @@ class ConversationEngine:
             # a fresh hello gets the welcome; a reply to options we showed gets an apology
             return self._greeting_msg(w, text.not_understood() if w.last_options else None)
         return await self._prompt(w, hints.get(w.state, text.not_understood()))
+
+    # ================================================================== tap-to-order link
+
+    def _with_link(self, w: _Work, msgs: list[OutgoingMessage], *,
+                   force: bool = False) -> list[OutgoingMessage]:
+        """Put the personal order-page link before a welcome or menu (WEB_ORDER_ENABLED).
+
+        Sent again only when the last one is past half its life, so tapping "View menu" right
+        after the welcome does not repeat it; *link* always sends a fresh one.
+        """
+        if not self.settings.web_order_for(w.msg.channel) or len(msgs) >= MAX_MESSAGES:
+            return msgs
+        minutes = max(self.settings.web_order_link_minutes, 1)
+        if not force:
+            try:
+                last = datetime.fromisoformat(w.ctx.get("web_link_at", ""))
+            except (TypeError, ValueError):
+                last = None
+            if last is not None and w.now - last < timedelta(minutes=minutes / 2):
+                return msgs
+        token = make_token(self.settings, w.msg.channel, w.msg.user_id, w.now)
+        w.ctx["web_link_at"] = w.now.isoformat()
+        valid = (t("web_order_hours", hours=minutes // 60) if minutes % 60 == 0
+                 else t("web_order_minutes", minutes=minutes))
+        link = OutgoingMessage(text=t("web_order_link", url=link_url(self.settings, token),
+                                      valid=valid))
+        return [link, *msgs]
+
+    async def place_web_order(self, req: WebOrderRequest) -> tuple[OrderView, bool,
+                                                                    list[OutgoingMessage]]:
+        """Place the order a customer built on the tap-to-order page.
+
+        Runs the chat's own checkout under the caller's per-user lock: the same opening-hours,
+        minimum, availability and payment-method rules, the same confirm-once order creation
+        and payment start, and the customer's chat session ends where a chat order would
+        (ORDER_PLACED, or AWAITING_PAYMENT with the order pending), so *status* and *cancel*
+        work as usual. Returns (order, created_now, messages for the chat). One link places
+        one order: a repeat returns the first order with created_now False.
+        """
+        link = req.link
+        existing = self.orders.get_by_source(link.source_id)
+        if existing is not None:
+            return existing, False, []
+        now = self.clock()
+        msg = IncomingMessage(channel=link.channel, user_id=link.user_id,
+                              message_id=link.source_id, kind="payload", payload="WEB:order",
+                              timestamp=now)
+        w = self._load(msg, now)
+        if w is None:   # this link's attempt was handled already but made no order
+            raise WebOrderError({"form": t("web_order_failed")})
+        cart = Cart()
+        unavailable: list[str] = []
+        for code, qty in req.quantities.items():
+            item = self.menu.get_item(code)
+            if item is None or not item.available:
+                unavailable.append(item.name if item else code)
+                continue
+            if qty <= 0:
+                continue
+            try:
+                cart.add(code, min(qty, MAX_QTY))
+            except CartFullError:
+                raise WebOrderError({"form": t("cart_full", max=MAX_LINES)}) from None
+        if unavailable:
+            raise WebOrderError({"form": t("items_removed", items=", ".join(unavailable))})
+        if cart.is_empty():
+            raise WebOrderError({"form": t("web_order_empty")})
+        if not is_open(now, self.settings):
+            raise WebOrderError({"form": text.closed_now(self.settings)})
+        priced = cart.price(self.menu, self.settings)
+        if priced.subtotal < self.settings.min_order_npr:
+            raise WebOrderError({"form": text.below_minimum(self.settings.min_order_npr,
+                                                            priced.subtotal)})
+        if req.method not in self._methods():
+            raise WebOrderError({"method": t("pay_method_unavailable")})
+
+        await self._replace_pending_order(w)
+        w.cart = cart
+        w.clear_flow()
+        w.ctx.update(draft_name=req.name, draft_phone=req.phone, draft_address=req.address,
+                     method=req.method.value)
+        if req.note:
+            w.ctx["note"] = req.note
+        w.state = ConvState.CONFIRM_ORDER
+        msgs = await self._confirm_yes(w)
+        order = self.orders.get_by_source(link.source_id)
+        if order is None:   # a checkout rule changed between the checks above and now
+            log.warning("web order %s not placed for %s:%s", link.nonce, link.channel,
+                        link.user_id)
+            raise WebOrderError({"form": t("web_order_failed")})
+        self._check(msgs)
+        self._save(w, msgs)
+        log.info("order %s placed from the order page", order.order_ref)
+        return order, True, msgs
 
     # ================================================================== prompts
 

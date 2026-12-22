@@ -45,6 +45,9 @@ def settings(tmp_path: Path) -> Settings:
         app_secret_key="test",
         kitchen_phone="9800000000",
         open_hours="00:00-23:59",
+        # the tap-to-order link message is covered by its own tests (tests/web/test_order_page.py
+        # and tests/core/test_web_order.py); elsewhere chats keep one reply per message
+        web_order_enabled=False,
     )
 
 

@@ -19,7 +19,7 @@
                       color: var(--ink-soft); font-family: var(--cond); font-weight: 700; }
 {% endblock %}
 {% block body %}
-{% if not staff %}<header class="kitchen"><div>{{ chulo_mark(36) }}<strong>{{ kitchen_name }}<small>Order payment</small></strong></div></header>{% endif %}
+{% if not staff %}<header class="kitchen"><div>{{ chulo_mark(36) }}<strong>{{ kitchen_name }}<small>{{ subtitle or "Order payment" }}</small></strong></div></header>{% endif %}
 <main class="slip" data-status="{{ status }}">
   {% if staff %}<p class="brand">{{ chulo_mark(26) }}{{ kitchen_name }}</p>{% endif %}
   <p class="code">Error {{ status }}</p>
