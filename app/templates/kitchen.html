@@ -213,7 +213,7 @@
     <span class="pill {{ '' if printer.startswith('ok') else 'bad' }}" title="Printer ({{ printer_backend }})">Printer: {{ printer }}</span>
     <span class="pill {{ 'warn' if 'not reachable' in llm or llm.startswith('error') else ('off' if llm.startswith('off') else '') }}">Assistant: {{ llm }}</span>
     {% if whatsapp_link %}
-    <span class="pill pill-wa {{ '' if whatsapp_link.state == 'ok' else whatsapp_link.state }}" data-wa="{{ whatsapp_link.state }}" title="WhatsApp connection">WhatsApp: {{ whatsapp_link.text }}</span>
+    <a class="pill pill-wa {{ '' if whatsapp_link.state == 'ok' else whatsapp_link.state }}" data-wa="{{ whatsapp_link.state }}" title="WhatsApp connection: link or unlink" href="/kitchen/whatsapp">WhatsApp: {{ whatsapp_link.text }}</a>
     {% endif %}
     {% if budget and whatsapp_enabled and whatsapp_metered %}
     <span class="pill {{ 'bad' if budget.lean else ('warn' if budget.warn else '') }}"

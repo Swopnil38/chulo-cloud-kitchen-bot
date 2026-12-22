@@ -238,6 +238,29 @@ area* and *Delivery time* answers in `data/faq.md`, and `WHATSAPP_CHAT_NUMBER` f
 
 Press Ctrl+C to stop the foreground tunnel; section 6 makes it start by itself.
 
+### 4.4 Kitchen board online (optional)
+
+The board, with its **WhatsApp** page (status, QR to link, *Disconnect WhatsApp*), normally opens
+only on the kitchen computer. To use it from any phone or tablet, put it behind two locks:
+Cloudflare Access first (a one-time code to your email), then the kitchen password.
+
+1. Cloudflare dashboard, **Zero Trust** (free up to 50 people): pick a team name, choose the Free
+   plan.
+2. **Access > Applications > Add an application > Self-hosted**. Application domain: your store
+   host (for example `order.mykitchen.com.np`) with path `kitchen`. Add a second domain line with
+   path `kitchen/*`.
+3. Policy: **Allow**, *Include* > *Emails*: the owner's and staff emails. Login method: *One-time
+   PIN*. Save.
+4. In `deploy/cloudflared/config.yml` add the kitchen rule from the example (it sits above the
+   catch-all, commented out), then restart cloudflared.
+5. In `.env` set `KITCHEN_PUBLIC=true` and restart the app.
+6. Check from a phone on mobile data: `https://<your host>/kitchen` asks for the email code, then
+   the kitchen password. Without Access in front the app answers 404, so step 5 alone exposes
+   nothing.
+
+Ten wrong kitchen passwords from one visitor lock that visitor out for ten minutes. The WhatsApp
+QR is only ever shown behind both locks: whoever scans it takes over the bot's number.
+
 ---
 
 ## 5. Production settings

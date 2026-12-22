@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% from "_macros.html" import chulo_mark %}
+{# same-origin: under no-referrer browsers send `Origin: null` and the CSRF check fails #}
+{% block referrer %}same-origin{% endblock %}
+{% block color_scheme %}dark{% endblock %}
+{% block theme_color %}#1c1714{% endblock %}
+{% block title %}WhatsApp - {{ kitchen_name }}{% endblock %}
+{% block head %}{% if refresh %}<meta http-equiv="refresh" content="{{ refresh }}">{% endif %}{% endblock %}
+{% block body_class %}board detail{% endblock %}
+{% block css %}
+  body.detail { min-height: 100vh; background: var(--soot); color: var(--paper); }
+  .wrap { max-width: 560px; margin: 0 auto; padding: 16px 16px 40px; }
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-family: var(--cond);
+           font-weight: 700; font-size: 1.15rem; color: var(--smoke); }
+  .back { display: inline-flex; align-items: center; min-height: 48px; padding: 0 18px;
+          border-radius: var(--radius-s); border: 1px solid var(--smoke); color: var(--paper);
+          text-decoration: none; font-weight: 600; }
+  .card { background: var(--paper); color: var(--ink); border-radius: var(--radius-m);
+          padding: 22px 22px 24px; margin-top: 20px; text-align: center; }
+  .card h1 { font-family: var(--cond); font-size: 2rem; margin: 0 0 6px; }
+  .state { display: inline-block; margin: 6px 0 12px; padding: 6px 14px; border-radius: 999px;
+           font-weight: 700; }
+  .state.ok { background: var(--leaf-wash); color: #1d5a37; }
+  .state.warn { background: var(--turmeric-wash); color: #5c3f00; }
+  .state.bad { background: var(--red-wash); color: #8e1d0c; }
+  .qr { display: block; width: 280px; max-width: 100%; height: auto; margin: 10px auto; border: 10px solid #fff;
+        border-radius: var(--radius-s); }
+  .steps { text-align: left; margin: 12px auto 0; max-width: 380px; padding-left: 20px; }
+  .steps li { margin: 4px 0; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; width: 100%;
+         margin-top: 16px; border: 0; border-radius: var(--radius-s); font: inherit; font-weight: 700;
+         font-size: 1.05rem; cursor: pointer; background: var(--clay); color: #fff; }
+  .btn.danger { background: var(--red-hot); }
+  .note { margin: 14px 0 0; color: var(--ink-soft); font-size: .92rem; }
+  .flash { margin: 16px 0 0; padding: 12px 14px; border-radius: var(--radius-s); background: var(--leaf-wash); color: #1d5a37; }
+  .flash.err { background: var(--red-wash); color: #8e1d0c; }
+  details { margin-top: 14px; text-align: left; }
+  summary { cursor: pointer; font-weight: 700; }
+{% endblock %}
+{% block body %}
+<div class="wrap">
+  <div class="bar">
+    <span class="brand">{{ chulo_mark(30) }}{{ kitchen_name }}</span>
+    <a class="back" href="/kitchen">Back to board</a>
+  </div>
+  {% if msg %}<p class="flash" role="status">{{ msg }}</p>{% endif %}
+  {% if err %}<p class="flash err" role="alert">{{ err }}</p>{% endif %}
+  <section class="card" aria-labelledby="wa-h">
+    <h1 id="wa-h">WhatsApp</h1>
+    {% if not bridge %}
+    <p class="note">This kitchen uses the official WhatsApp Cloud API, which has no QR to scan. Nothing to do here.</p>
+    {% elif wa.state == "connected" %}
+    <span class="state ok">Connected{% if wa.me %} as ...{{ wa.me[-4:] }}{% endif %}</span>
+    <p class="note">The bot answers customers who message this number. Disconnect to stop it and remove this computer from WhatsApp's Linked devices.</p>
+    <form method="post" action="/kitchen/whatsapp/disconnect">
+      <details>
+        <summary>Disconnect WhatsApp</summary>
+        <p class="note">Customers who message the number will get no answer until someone scans a new QR here.</p>
+        <button class="btn danger" type="submit">Yes, disconnect WhatsApp</button>
+      </details>
+    </form>
+    {% elif wa.state == "qr" %}
+    <span class="state warn">Not linked: scan to connect</span>
+    <img class="qr" src="{{ wa.qr }}" alt="QR code to link WhatsApp" width="280" height="280">
+    <ol class="steps">
+      <li>On the kitchen's WhatsApp phone, open <b>Settings, Linked devices</b>.</li>
+      <li>Tap <b>Link a device</b> and scan this code.</li>
+      <li>This page updates by itself once it is linked.</li>
+    </ol>
+    <p class="note">Only scan with the number the bot should use. Never share this code: whoever scans it takes over the bot.</p>
+    {% elif wa.state == "starting" %}
+    <span class="state warn">Getting a QR code...</span>
+    <p class="note">This page refreshes by itself in a few seconds.</p>
+    <form method="post" action="/kitchen/whatsapp/disconnect"><button class="btn" type="submit">Start over with a new QR</button></form>
+    {% else %}
+    <span class="state bad">The WhatsApp bridge is not running</span>
+    <p class="note">Start it on the kitchen computer (<code>make bridge</code>, or turn its auto-start back on). This page shows the QR as soon as it runs.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
