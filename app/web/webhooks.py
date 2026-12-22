@@ -42,7 +42,9 @@ def _adapter(container: Container, channel: str) -> ChannelAdapter | None:
     if ch not in WEBHOOK_CHANNELS:
         return None
     adapter = adapters_for(container).get(ch)
-    return adapter if adapter is not None and adapter.enabled else None
+    if adapter is None or not adapter.enabled or not adapter.meta_webhook:
+        return None
+    return adapter
 
 
 async def process_message(container: Container, msg: IncomingMessage) -> None:

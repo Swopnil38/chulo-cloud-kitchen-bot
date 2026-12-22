@@ -10,6 +10,7 @@ from app.channels.base import ChannelAdapter
 from app.channels.instagram import InstagramAdapter
 from app.channels.messenger import MessengerAdapter
 from app.channels.whatsapp import WhatsAppAdapter
+from app.channels.whatsapp_web import WhatsAppWebAdapter
 from app.config import Settings
 from app.contracts import Channel, Notifier, OutgoingMessage
 from app.core.budget import MessageBudget
@@ -22,11 +23,17 @@ WEBHOOK_CHANNELS = (Channel.MESSENGER, Channel.INSTAGRAM, Channel.WHATSAPP)
 
 
 def build_adapters(settings: Settings, http: httpx.AsyncClient) -> dict[Channel, ChannelAdapter]:
-    """One adapter per Meta channel (enabled or not; callers check `.enabled`)."""
+    """One adapter per channel (enabled or not; callers check `.enabled`).
+
+    WhatsApp uses the official Cloud API unless WHATSAPP_PROVIDER=web_bridge.
+    """
+    whatsapp: ChannelAdapter = (WhatsAppWebAdapter(settings, http)
+                                if settings.whatsapp_web_bridge
+                                else WhatsAppAdapter(settings, http))
     return {
         Channel.MESSENGER: MessengerAdapter(settings, http),
         Channel.INSTAGRAM: InstagramAdapter(settings, http),
-        Channel.WHATSAPP: WhatsAppAdapter(settings, http),
+        Channel.WHATSAPP: whatsapp,
     }
 
 
@@ -50,8 +57,13 @@ class ChannelRegistry:
         with self.session_factory() as db:
             return repo.within_window(db, channel, user_id, self.clock())
 
+    def _metered(self, channel: Channel) -> bool:
+        """Meta channels have a 24 h window; the WhatsApp web bridge has none."""
+        return channel is not Channel.WHATSAPP or self.settings.whatsapp_metered
+
     def _hard_stopped(self, channel: Channel) -> bool:
-        if channel is not Channel.WHATSAPP or not self.settings.whatsapp_hard_stop:
+        if (channel is not Channel.WHATSAPP or not self.settings.whatsapp_hard_stop
+                or not self.settings.whatsapp_metered):
             return False
         return self.budget.used_this_month(channel) >= self.settings.whatsapp_monthly_free
 
@@ -75,7 +87,7 @@ class ChannelRegistry:
             log.error("WhatsApp monthly free quota used and WHATSAPP_HARD_STOP=true; not sending")
             return False
         try:
-            in_window = self._within_window(channel, user_id)
+            in_window = (not self._metered(channel)) or self._within_window(channel, user_id)
         except Exception:
             log.exception("24 h window check failed")
             in_window = False

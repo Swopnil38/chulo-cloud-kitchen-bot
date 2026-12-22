@@ -41,9 +41,9 @@ class MessageBudget:
 
     def record(self, channel: Channel, user_id: str, kind: str, ok: bool,
                error: str | None = None, api_calls: int = 1) -> None:
-        """One OutboundLog row per API call; billable = WhatsApp and ok."""
+        """One OutboundLog row per API call; billable = WhatsApp Cloud API and ok."""
         now = self.clock()
-        billable = channel == Channel.WHATSAPP and ok
+        billable = channel == Channel.WHATSAPP and ok and self.settings.whatsapp_metered
         with self.session_factory() as db, db.begin():
             for _ in range(max(api_calls, 1)):
                 db.add(OutboundLog(channel=str(channel), channel_user_id=user_id,
@@ -74,14 +74,14 @@ class MessageBudget:
         return self._count(channel, billable_only=True)
 
     def lean_mode(self, channel: Channel) -> bool:
-        if channel != Channel.WHATSAPP:
+        if channel != Channel.WHATSAPP or not self.settings.whatsapp_metered:
             return False
         return self.used_this_month(channel) >= self.settings.whatsapp_monthly_free
 
     def status(self) -> list[BudgetStatus]:
         out: list[BudgetStatus] = []
         for ch in STATUS_CHANNELS:
-            if ch == Channel.WHATSAPP:
+            if ch == Channel.WHATSAPP and self.settings.whatsapp_metered:
                 used = self.used_this_month(ch)
                 out.append(BudgetStatus(
                     channel=ch, used=used, free_quota=self.settings.whatsapp_monthly_free,

@@ -78,6 +78,13 @@ class Settings(BaseSettings):
     whatsapp_monthly_free: int = 1000
     whatsapp_budget_warn_at: int = 800
     whatsapp_hard_stop: bool = False
+    # cloud_api = official WhatsApp Cloud API (default); web_bridge = unofficial linked-device
+    # bridge (bridge/whatsapp-web), see docs/WHATSAPP_WEB_BRIDGE.md
+    whatsapp_provider: Literal["cloud_api", "web_bridge"] = "cloud_api"
+    bridge_url: str = "http://127.0.0.1:3001"
+    bridge_token: str = ""
+    bridge_port: int = 3001
+    bridge_max_inbound_per_minute: int = 12
 
     notify_statuses_messenger: str = "confirmed,ready,out_for_delivery"
     notify_statuses_instagram: str = "confirmed,ready,out_for_delivery"
@@ -150,6 +157,16 @@ class Settings(BaseSettings):
                 continue
         return out
 
+    @property
+    def whatsapp_web_bridge(self) -> bool:
+        """True when WhatsApp runs through the unofficial linked-device bridge."""
+        return self.whatsapp_provider == "web_bridge"
+
+    @property
+    def whatsapp_metered(self) -> bool:
+        """Cloud API messages count against Meta's quota and 24 h window; the bridge's do not."""
+        return not self.whatsapp_web_bridge
+
     def esewa_form_url_resolved(self) -> str:
         return self.esewa_form_url or _ESEWA_FORM[self.esewa_env]
 
@@ -181,7 +198,10 @@ class Settings(BaseSettings):
                 problems.append("INSTAGRAM_ACCESS_TOKEN is required (Instagram enabled)")
             if not self.instagram_app_secret_resolved():
                 problems.append("INSTAGRAM_APP_SECRET or META_APP_SECRET is required")
-        if self.whatsapp_enabled:
+        if self.whatsapp_enabled and self.whatsapp_web_bridge:
+            if not self.bridge_token:
+                problems.append("BRIDGE_TOKEN is required (WHATSAPP_PROVIDER=web_bridge)")
+        elif self.whatsapp_enabled:
             if not self.whatsapp_access_token:
                 problems.append("WHATSAPP_ACCESS_TOKEN is required (WhatsApp enabled)")
             if not self.whatsapp_phone_number_id:

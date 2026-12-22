@@ -4,7 +4,8 @@
 #   powershell -ExecutionPolicy Bypass -File scripts\setup.ps1 -NoSeed -Prod
 #
 # Steps: find Python 3.11+, create .venv, install packages, create .env (random secrets),
-# load demo data into a NEW database, validate the menu, run the doctor.
+# load demo data into a NEW database, validate the menu, install the WhatsApp web bridge's
+# Node packages when WHATSAPP_PROVIDER=web_bridge, run the doctor.
 # Safe to run again: it never overwrites .env values or an existing database.
 param(
     [switch]$NoSeed,
@@ -65,6 +66,23 @@ if ($DbFile -and (Test-Path $DbFile)) {
 } else {
     Invoke-Checked $VPy @("-c", "from app.config import get_settings; from app.db.base import init_db, make_engine; e = make_engine(get_settings().database_url); init_db(e); e.dispose()")
     Write-Host "Empty database created"
+}
+
+$Provider = & $VPy -c "from app.config import get_settings; print(get_settings().whatsapp_provider)"
+if ($Provider -eq "web_bridge") {
+    Step "WhatsApp web bridge (Node.js 20+)"
+    $NodeOk = $false
+    if (Get-Command node -ErrorAction SilentlyContinue) {
+        & node -e "process.exit(+process.versions.node.split('.')[0] >= 20 ? 0 : 1)"
+        $NodeOk = ($LASTEXITCODE -eq 0)
+    }
+    if ($NodeOk) {
+        Push-Location bridge\whatsapp-web
+        try { Invoke-Checked "npm" @("ci", "--omit=dev", "--no-audit", "--no-fund") } finally { Pop-Location }
+        Write-Host "Start it with: node bridge\whatsapp-web\index.js   (QR page: http://127.0.0.1:3001/qr)"
+    } else {
+        Write-Host "Node.js 20 or newer is needed for WHATSAPP_PROVIDER=web_bridge: https://nodejs.org/en/download (see docs\WHATSAPP_WEB_BRIDGE.md)" -ForegroundColor Yellow
+    }
 }
 
 Step "Doctor"

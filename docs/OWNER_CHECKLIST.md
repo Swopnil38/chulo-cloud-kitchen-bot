@@ -73,6 +73,9 @@ Cash on Delivery needs nothing.
 17. [ ] Create the **developer app** and copy the app secret. [Guide](META_SETUP.md#2-create-the-developer-app).
 18. [ ] Connect Messenger, WhatsApp (register the new SIM number) and Instagram, and copy the **tokens**.
     [Guide](META_SETUP.md#owner-checklist-follow-in-order-tick-each-box).
+    If Meta blocks WhatsApp for your account, appeal in Account quality and, meanwhile, you can link a
+    spare WhatsApp number by QR code instead (unofficial, the number may be banned):
+    [WhatsApp web bridge](WHATSAPP_WEB_BRIDGE.md).
 19. [ ] Submit **App Review** for Messenger and Instagram (needs a short screen recording; 1-7 days).
     [Guide](META_SETUP.md#8-going-live-app-review).
 

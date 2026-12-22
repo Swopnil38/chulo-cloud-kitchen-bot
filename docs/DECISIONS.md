@@ -217,3 +217,29 @@ Short records of choices made where the docs were silent or ambiguous. Newest at
 - **Link previews never start a payment** (release QA): `/pay/{esewa,khalti}/start` answers known
   preview fetchers (`facebookexternalhit`, `meta-externalagent`, `WhatsApp/`, Telegram, Slack ...)
   with a neutral page and creates no attempt and no Khalti session. In-app browsers are not matched.
+
+## WhatsApp web bridge
+
+- **Provider setting, not a new channel.** `WHATSAPP_PROVIDER=cloud_api|web_bridge` swaps the adapter
+  behind `Channel.WHATSAPP` (`build_adapters`). The engine's WhatsApp features ("Use this number",
+  `NOTIFY_STATUSES_WHATSAPP`, kitchen labels) keep working, and customers keep the same id (phone
+  digits, as the Cloud API's `wa_id`), so saved details survive a switch in either direction. A
+  separate `Channel` value would have needed changes in every per-channel table for no gain.
+- **Free means unmetered.** `Settings.whatsapp_metered` is false for the bridge: no billable rows,
+  no lean mode, no hard stop and no 24 hour window check in the registry. The kitchen board shows
+  WhatsApp like Messenger (count only).
+- **Meta's `/webhooks/whatsapp` answers 404 in bridge mode** (`ChannelAdapter.meta_webhook = False`);
+  inbound arrives at `/internal/whatsapp-web/inbound`, which needs `X-Bridge-Token`, a loopback client
+  address and no `CF-Connecting-IP` (the tunnel guard already hides `/internal`).
+- **Message ids are prefixed `waweb.`** before the idempotency check, so they can never collide with
+  Cloud API `wamid.` ids.
+- **Numbered menus everywhere, except quantities.** The engine maps typed `1`..`10` to the last options
+  shown, but in `CHOOSE_QTY` a typed number is a quantity. Quantity options are therefore rendered as a
+  hint ("Reply with a number (1, 2 or 3), or 0 to remove") instead of numbered rows.
+- **Images by app path.** `image_path` values like `/pay/fonepay/qr.png` are sent to the bridge as a URL
+  path; the bridge fetches them from `CHULO_URL` (default `http://127.0.0.1:APP_PORT`), so no public
+  URL is needed. Local `path` values must stay inside the repo folder.
+- **Bridge reads `.env` itself** (environment variables win), like the Python app, so the LaunchAgent
+  and systemd unit need no environment block. It always binds `127.0.0.1`; there is no host setting.
+- **Baileys pinned exactly** (7.2.4) with a committed `package-lock.json`; the doctor and the bridge
+  require Node.js 20+ (Baileys' own engine requirement).
