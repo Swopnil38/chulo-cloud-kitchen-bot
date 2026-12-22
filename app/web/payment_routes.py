@@ -46,6 +46,14 @@ def is_link_preview(request: Request) -> bool:
     return any(token in agent for token in _PREVIEW_AGENTS)
 
 
+def chat_links(c: Container) -> dict[str, str | None]:
+    """Where the customer goes next: the WhatsApp chat (wa.me) and/or the kitchen phone."""
+    digits = "".join(ch for ch in c.settings.whatsapp_chat_number if ch.isdigit())
+    phone = c.settings.kitchen_phone.strip()
+    return {"whatsapp_url": f"https://wa.me/{digits}" if len(digits) >= 8 else None,
+            "kitchen_phone": phone or None}
+
+
 def _page(request: Request, c: Container, *, title: str, message: str, tone: Tone,
           order: OrderView | None = None, status_code: int = 200) -> Response:
     return c.templates.TemplateResponse(request, "pay_result.html", {
@@ -56,6 +64,7 @@ def _page(request: Request, c: Container, *, title: str, message: str, tone: Ton
         "order_ref": order.order_ref if order else None,
         "amount": text.money(order.total) if order else None,
         "footer": BACK_TO_CHAT,
+        **chat_links(c),
     }, status_code=status_code, headers={"Cache-Control": "no-store",
                                          "Referrer-Policy": "no-referrer"})
 
@@ -146,6 +155,7 @@ async def esewa_start(c: ContainerDep, request: Request,
         "fields": fields,
         "order_ref": order.order_ref,
         "amount": text.money(order.total),
+        **chat_links(c),
     }, headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
 
 

@@ -1,26 +1,23 @@
 {% extends "base.html" %}
+{% from "_macros.html" import chulo_mark %}
 {% block title %}Pay with eSewa - {{ kitchen_name }}{% endblock %}
+{% block body_class %}pay{% endblock %}
 {% block css %}
-  body.pay { min-height: 100vh; display: grid; place-items: center; padding: 20px; }
-  .slip { width: 100%; max-width: 420px; background: var(--paper); border-radius: var(--radius-m);
-          padding: 28px 24px; border-top: 8px solid var(--leaf);
-          box-shadow: 0 18px 40px -24px rgba(28, 40, 51, .45); }
-  .from { margin: 0 0 18px; color: var(--ink-soft); }
-  h1 { font-family: var(--cond); font-size: 2rem; margin: 0 0 6px; line-height: 1.1; }
-  .amount { font-family: var(--cond); font-size: 2.6rem; margin: 0 0 4px; }
-  .ref { margin: 0 0 22px; color: var(--ink-soft); }
+  h1 { font-family: var(--cond); font-size: 2rem; margin: 0 0 16px; line-height: 1.05; }
+  .receipt dd.amt { font-size: 2rem; line-height: 1; }
   button { width: 100%; min-height: 56px; border: 0; border-radius: var(--radius-s);
            background: var(--leaf); color: #fff; font-size: 1.15rem; font-weight: 700;
-           cursor: pointer; }
-  .note { font-size: .9rem; color: var(--ink-soft); margin: 14px 0 0; }
+           cursor: pointer; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .18); }
+  .note { font-size: .92rem; color: var(--ink-soft); margin: 14px 0 0; }
 {% endblock %}
-{% block body_class %}pay{% endblock %}
 {% block body %}
+<header class="kitchen"><div>{{ chulo_mark(36) }}<strong>{{ kitchen_name }}<small>Order payment</small></strong></div></header>
 <main class="slip">
-  <p class="from">{{ kitchen_name }}</p>
   <h1>Opening eSewa</h1>
-  <p class="amount num">{{ amount }}</p>
-  <p class="ref">Order {{ order_ref }}</p>
+  <dl class="receipt">
+    <dt>Order</dt><dt class="amt">Amount</dt>
+    <dd class="ref">{{ order_ref }}</dd><dd class="amt num">{{ amount }}</dd>
+  </dl>
   <form id="esewa" method="post" action="{{ action }}">
     {% for name, value in fields.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">
     {% endfor %}

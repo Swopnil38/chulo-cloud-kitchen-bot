@@ -59,12 +59,18 @@ QR**, then adds the order to a monthly **Excel** file, **prints a kitchen ticket
 * **Easy to run**: one-command setup, a doctor that checks everything, auto-start on macOS/Linux/Windows,
   daily backups, optional Docker.
 
-## Screenshot
+## Screenshots
 
-![Chulo kitchen board with orders in the Awaiting payment, New, Preparing, Ready and Out for delivery lanes](docs/images/kitchen-board.png)
+![Chulo kitchen board on a dark background: paper tickets in the Awaiting payment, New, Preparing, Ready and Out for delivery lanes, older tickets marked amber and red](docs/images/kitchen-board.png)
 
 *The kitchen board (`/kitchen`) with demo orders from `make seed`. Staff tap one big button to move a
-ticket to the next lane; payment state, notes and the customer's phone are on every ticket.*
+ticket to the next lane. Each ticket heats up as it waits: amber after 15 minutes, red after 30. The
+header shows the printer, assistant and WhatsApp connection at a glance.*
+
+<img src="docs/images/payment-success-mobile.png" width="300" alt="Payment received page on a phone: kitchen name, a green check, order number, amount and a Return to WhatsApp button">
+
+*What the customer sees on their phone after paying with eSewa or Khalti. Set `WHATSAPP_CHAT_NUMBER`
+to show the "Return to WhatsApp" button.*
 
 ## Architecture
 
@@ -182,6 +188,7 @@ The most important ones:
 | `APP_SECRET_KEY` | generated | Signs pay links |
 | `APP_HOST` / `APP_PORT` | `127.0.0.1` / `8000` | `0.0.0.0` lets tablets on the Wi-Fi open the board |
 | `KITCHEN_NAME`, `KITCHEN_PHONE` | sample | Shown to customers and on tickets |
+| `WHATSAPP_CHAT_NUMBER` | empty | Adds a "Return to WhatsApp" button to the payment pages (e.g. 9779812345678) |
 | `OPEN_HOURS` | `10:00-21:30` | Kathmandu time |
 | `MIN_ORDER_NPR`, `DELIVERY_FEE_NPR`, `FREE_DELIVERY_ABOVE_NPR` | `300`, `100`, `2000` | Order rules |
 | `MESSENGER_ENABLED`, `INSTAGRAM_ENABLED`, `WHATSAPP_ENABLED` | `false` | Turn channels on |

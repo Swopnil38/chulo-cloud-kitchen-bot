@@ -18,7 +18,7 @@ from app import __version__
 from app.container import Container, build_container
 from app.db import repo
 from app.logging_setup import setup_logging
-from app.web import bridge_routes, health, kitchen_routes, payment_routes, webhooks
+from app.web import bridge_routes, errors, health, kitchen_routes, payment_routes, webhooks
 from app.web.middleware import TunnelGuardMiddleware
 
 log = logging.getLogger(__name__)
@@ -108,6 +108,7 @@ def create_app(container: Container | None = None) -> FastAPI:
     if container is not None:
         app.state.container = container
     app.add_middleware(TunnelGuardMiddleware)
+    errors.install(app)
     app.include_router(health.router)
     app.include_router(webhooks.router)
     app.include_router(bridge_routes.router)

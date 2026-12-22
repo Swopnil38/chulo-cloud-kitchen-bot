@@ -1,0 +1,10 @@
+{% macro chulo_mark(size=32) -%}
+{# a clay stove: dome, fire mouth, one flame #}
+<svg class="mark-svg" width="{{ size }}" height="{{ size }}" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+  <path d="M3 28 C3 14 9 7 16 7 C23 7 29 14 29 28 Z" fill="#c25a2c"/>
+  <path d="M3 28 C3 14 9 7 16 7 C23 7 29 14 29 28 Z" fill="none" stroke="#7e3313" stroke-width="1.5"/>
+  <path d="M10 28 C10 21 12.5 18 16 18 C19.5 18 22 21 22 28 Z" fill="#1c1714"/>
+  <path d="M16 27 C13 25.5 13.4 22.6 16 20.2 C16 22.2 18.6 22.8 18.6 24.8 C18.6 26.2 17.4 27 16 27 Z" fill="#f26b1d"/>
+  <rect x="1" y="27.2" width="30" height="2.4" rx="1.2" fill="#7e3313"/>
+</svg>
+{% endmacro %}

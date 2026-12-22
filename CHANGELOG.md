@@ -7,6 +7,13 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **New look for every page.** The kitchen board is a dark "hearth" with paper tickets that heat up
+  as they wait (amber at 15 minutes, red at 30), a status pill for the WhatsApp connection (Cloud API,
+  or the web bridge's live link state) and a `.badge-handoff` style for customers who asked for staff.
+  Payment pages are mobile-first with the kitchen name, order number and amount on a receipt slip.
+- Setting `WHATSAPP_CHAT_NUMBER`: payment pages show a "Return to WhatsApp" button (wa.me link).
+- Friendly HTML error pages (401, 403, 404, 500) on `/kitchen` and `/pay` for browsers; API clients
+  and webhooks still get the plain JSON errors.
 - **WhatsApp web bridge** (`WHATSAPP_PROVIDER=web_bridge`), an unofficial stopgap for when Meta blocks
   the WhatsApp Cloud API: `bridge/whatsapp-web/` is a Node.js 20+ program using Baileys 7.2.4 that links
   an ordinary WhatsApp number by QR code (terminal or <http://127.0.0.1:3001/qr>) and passes one-to-one

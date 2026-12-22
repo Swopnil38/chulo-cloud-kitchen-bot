@@ -199,6 +199,35 @@ async def llm_status(c: Container) -> str:
     return await _cached(f"llm:{id(llm)}", 60, probe)
 
 
+@dataclass(frozen=True, slots=True)
+class Link:
+    """WhatsApp link indicator on the board header."""
+    state: str   # ok | warn | bad | off
+    text: str
+
+
+async def whatsapp_link(c: Container) -> Link:
+    """Is WhatsApp reachable? For the web bridge, ask its local /health (cached 15 s)."""
+    s = c.settings
+    if not s.whatsapp_enabled:
+        return Link("off", "off")
+    if not s.whatsapp_web_bridge:
+        return Link("ok", "Cloud API")
+    base = s.bridge_url.rstrip("/")
+
+    async def probe() -> str:
+        resp = await c.http.get(f"{base}/health", timeout=2)
+        data = resp.json() if resp.status_code == 200 else {}
+        return "connected" if data.get("connected") else "not linked"
+
+    value = await _cached(f"bridge:{base}", 15, probe)
+    if value == "connected":
+        return Link("ok", "connected")
+    if value == "not linked":
+        return Link("warn", "not linked - scan the QR")
+    return Link("bad", "bridge not running")
+
+
 def _redirect(msg: str | None = None, err: str | None = None, to: str = "/kitchen") -> Response:
     params = []
     if msg:
@@ -248,6 +277,8 @@ async def board(c: ContainerDep, request: Request,
         "llm": await llm_status(c),
         "budget": budget[0] if budget else None,
         "whatsapp_enabled": s.whatsapp_enabled,
+        "whatsapp_link": await whatsapp_link(c),
+        "whatsapp_metered": s.whatsapp_metered,
         "menu_version": c.menu.version,
         "month": f"{today:%Y-%m}",
         "clock": to_local(now, s.timezone).strftime("%H:%M"),

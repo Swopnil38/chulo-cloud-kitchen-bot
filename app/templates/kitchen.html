@@ -1,146 +1,219 @@
 {% extends "base.html" %}
+{% from "_macros.html" import chulo_mark %}
 {# same-origin: under no-referrer browsers send `Origin: null` and the CSRF check fails #}
 {% block referrer %}same-origin{% endblock %}
+{% block color_scheme %}dark{% endblock %}
+{% block theme_color %}#1c1714{% endblock %}
 {% block head %}<meta http-equiv="refresh" content="{{ refresh }};url=/kitchen">{% endblock %}
 {% block title %}Kitchen board - {{ kitchen_name }}{% endblock %}
 {% block body_class %}board{% endblock %}
 {% block css %}
-  body.board { min-height: 100vh; }
+  /* The board is the hearth: soot-dark so the paper tickets glow, readable from 2 m.
+     Each ticket heats up as it waits: cool, warm, then red-hot at 30 minutes. */
+  body.board { min-height: 100vh; background: var(--soot); color: var(--paper); }
+  body.board a { color: inherit; }
+
   /* ---------- top bar ---------- */
-  .top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; padding: 10px 16px;
-         background: var(--flagblue); color: #fff; }
-  .top h1 { margin: 0; font-family: var(--cond); font-size: 1.45rem; font-weight: 700; }
-  .top .clock { font-family: var(--cond); font-size: 1.45rem; opacity: .8; margin-left: 6px; }
-  .stats { display: flex; gap: 22px; }
-  .stat b { display: block; font-family: var(--cond); font-size: 1.6rem; line-height: 1; }
-  .stat small { opacity: .8; font-size: .8rem; }
-  .health { display: flex; flex-wrap: wrap; gap: 6px; font-size: .85rem; }
-  .pill { background: rgba(255,255,255,.14); border-radius: 999px; padding: 4px 10px; }
-  .pill.bad { background: var(--crimson); }
-  .pill.warn { background: var(--marigold); color: var(--ink); }
-  .meter { display: inline-block; width: 70px; height: 7px; border-radius: 4px; margin-left: 6px;
-           background: rgba(255,255,255,.25); vertical-align: middle; overflow: hidden; }
-  .meter i { display: block; height: 100%; background: #fff; }
+  .top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px;
+         padding: 12px 18px; background: var(--hearth); border-bottom: 1px solid var(--ash); }
+  .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .brand h1 { margin: 0; font-family: var(--cond); font-size: 1.6rem; font-weight: 700;
+              line-height: 1.05; letter-spacing: .005em; }
+  .brand .clock { display: block; font-size: 1rem; font-weight: 600; color: var(--smoke); }
+  .stats { display: flex; gap: 26px; }
+  .stat b { display: block; font-family: var(--cond); font-size: 1.85rem; line-height: 1;
+            font-weight: 700; color: #fff; }
+  .stat small { color: var(--smoke); font-size: .82rem; }
+  .health { display: flex; flex-wrap: wrap; gap: 6px; font-size: .86rem; }
+  .pill { display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px 5px 9px;
+          border-radius: 999px; background: var(--hearth-2); color: var(--paper);
+          border: 1px solid var(--ash); white-space: nowrap; }
+  .pill::before { content: ""; width: 9px; height: 9px; border-radius: 50%; flex: none;
+                  background: var(--leaf); box-shadow: 0 0 0 2px rgba(46, 125, 79, .3); }
+  .pill.warn::before { background: var(--turmeric); box-shadow: 0 0 0 2px rgba(233, 163, 34, .3); }
+  .pill.bad { border-color: var(--red-hot); }
+  .pill.bad::before { background: var(--red-hot); box-shadow: 0 0 0 2px rgba(210, 50, 27, .35); }
+  .pill.off::before { background: var(--ash); box-shadow: none; }
+  .pill b { font-weight: 600; color: var(--smoke); }
+  .meter { display: inline-block; width: 64px; height: 6px; border-radius: 3px;
+           background: var(--ash); overflow: hidden; }
+  .meter i { display: block; height: 100%; background: var(--turmeric); }
   .tools { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .tools form { margin: 0; display: flex; gap: 6px; }
-  .tools input[type=month] { min-height: 44px; border-radius: var(--radius-s); border: 0;
-                             padding: 0 8px; font: inherit; }
-  .tbtn { min-height: 44px; padding: 0 14px; border-radius: var(--radius-s); cursor: pointer;
-          border: 2px solid rgba(255,255,255,.6); background: transparent; color: #fff;
+  .tools input[type=month] { min-height: 44px; border-radius: var(--radius-s); padding: 0 10px;
+                             background: var(--soot); color: var(--paper);
+                             border: 1px solid var(--ash); color-scheme: dark; }
+  .tbtn { min-height: 44px; padding: 0 16px; border-radius: var(--radius-s); cursor: pointer;
+          border: 1px solid var(--smoke); background: transparent; color: var(--paper);
           font-weight: 600; }
+  .tbtn:hover { background: var(--hearth-2); }
+
   /* ---------- flash + alerts ---------- */
-  .flash { margin: 10px 16px 0; padding: 10px 14px; border-radius: var(--radius-s);
-           position: sticky; top: 8px; z-index: 5; box-shadow: 0 6px 18px -10px rgba(28, 40, 51, .5);
-           background: var(--leaf-wash); border-left: 6px solid var(--leaf); font-weight: 600; }
-  .flash.err { background: var(--crimson-wash); border-color: var(--crimson); }
-  .alerts { margin: 10px 16px 0; display: flex; flex-wrap: wrap; gap: 8px; }
-  .alerts a { background: var(--crimson); color: #fff; text-decoration: none; font-weight: 700;
-              padding: 8px 12px; border-radius: var(--radius-s); }
-  .alerts a.claimed { background: var(--marigold); color: var(--ink); }
-  /* ---------- lanes: tickets hanging from a rail ---------- */
+  .flash { margin: 12px 18px 0; padding: 12px 16px; border-radius: var(--radius-s);
+           position: sticky; top: 8px; z-index: 5; background: var(--paper); color: var(--ink);
+           border-left: 8px solid var(--leaf); font-weight: 600;
+           box-shadow: 0 10px 30px -12px rgba(0, 0, 0, .7); }
+  .flash.err { border-color: var(--red-hot); background: var(--red-wash); }
+  .alerts { margin: 12px 18px 0; display: flex; flex-wrap: wrap; gap: 8px; }
+  .alerts a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px;
+              background: var(--red-hot); color: #fff; text-decoration: none; font-weight: 700;
+              border-radius: var(--radius-s); }
+  .alerts a.claimed { background: var(--turmeric); color: var(--ink); }
+
+  /* ---------- lanes ---------- */
   .lanes { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(236px, 1fr);
-           gap: 14px; padding: 14px 16px 24px; overflow-x: auto; align-items: start; }
-  .lane { --lane: var(--clay); min-width: 0; }
-  .lane[data-s=confirmed] { --lane: var(--flagblue); }
-  .lane[data-s=preparing] { --lane: var(--marigold); }
-  .lane[data-s=ready] { --lane: var(--leaf); }
-  .lane[data-s=out_for_delivery] { --lane: var(--dusk); }
-  .rail { display: flex; justify-content: space-between; align-items: baseline; gap: 6px;
-          padding: 8px 12px 10px; border-radius: var(--radius-s) var(--radius-s) 0 0;
-          background: linear-gradient(#f5f7f8, #b9c1c8); border-bottom: 5px solid var(--lane); }
-  .rail h2 { margin: 0; font-family: var(--cond); font-size: 1.2rem; }
-  .rail .n { font-family: var(--cond); font-size: 1.5rem; color: var(--lane);
-             filter: brightness(.85); }
-  .empty { padding: 18px 12px; color: var(--ink-soft); font-size: .95rem; }
-  /* ---------- ticket card ---------- */
-  .ticket { position: relative; background: var(--paper); margin-top: 12px; padding: 16px 14px 14px;
+           gap: 14px; padding: 16px 18px 28px; overflow-x: auto; align-items: start; }
+  .lane { --lane: var(--unfired); --on-lane: var(--ink); min-width: 0; }
+  .lane[data-s=confirmed] { --lane: var(--turmeric); }
+  .lane[data-s=preparing] { --lane: var(--ember); }
+  .lane[data-s=ready] { --lane: var(--leaf); --on-lane: #fff; }
+  .lane[data-s=out_for_delivery] { --lane: #5560b8; --on-lane: #fff; }
+  .rail { display: flex; justify-content: space-between; align-items: center; gap: 8px;
+          padding: 10px 12px; border-radius: var(--radius-s); background: var(--hearth);
+          border-top: 5px solid var(--lane); }
+  .rail h2 { margin: 0; font-family: var(--cond); font-size: 1.25rem; font-weight: 700;
+             color: var(--paper); }
+  .rail .n { font-family: var(--cond); font-size: 1.15rem; font-weight: 700; min-width: 2em;
+             text-align: center; padding: 1px 8px; border-radius: 999px;
+             background: var(--lane); color: var(--on-lane); }
+  .empty { margin: 12px 0 0; padding: 22px 12px; text-align: center; color: var(--smoke);
+           font-size: .95rem; border: 2px dashed var(--hearth-2); border-radius: var(--radius-s); }
+
+  /* ---------- ticket: thermal paper hanging on the rail ---------- */
+  .ticket { --heat: var(--paper-edge); --heat-ink: var(--ink);
+            position: relative; background: var(--paper); color: var(--ink);
+            margin-top: 16px; padding: 14px 14px 14px 18px;
             border-radius: 0 0 var(--radius-s) var(--radius-s);
-            box-shadow: 0 1px 0 var(--steel-deep), 0 10px 22px -18px rgba(28, 40, 51, .6); }
+            box-shadow: inset 6px 0 0 var(--heat), 0 14px 28px -18px rgba(0, 0, 0, .9); }
   .ticket::before { /* perforated top edge, like a torn thermal ticket */
     content: ""; position: absolute; left: 0; right: 0; top: -6px; height: 6px;
     background: radial-gradient(circle at 5px -1px, transparent 5px, var(--paper) 5.5px) 0 0 / 10px 6px repeat-x; }
-  .ticket.late .ref { color: var(--crimson); }
-  .ticket.late { box-shadow: inset 6px 0 0 var(--crimson), 0 10px 22px -18px rgba(28, 40, 51, .6); }
-  .ref { font-family: var(--cond); font-weight: 700; font-size: 2.3rem; line-height: 1;
-         color: var(--ink); text-decoration: none; white-space: nowrap; display: block; }
-  .ref small { font-size: .95rem; font-weight: 600; color: var(--ink-soft); margin-right: 1px; }
-  .age { font-family: var(--cond); font-size: 1rem; flex: none; color: var(--ink); padding: 3px 9px; border-radius: 999px;
-         background: var(--steel); white-space: nowrap; }
-  .late .age { background: var(--crimson); color: #fff; }
-  .meta { color: var(--ink-soft); font-size: .85rem; margin: 6px 0 10px; display: flex;
-          justify-content: space-between; align-items: center; gap: 8px; }
-  .banner { background: var(--crimson); color: #fff; border-radius: var(--radius-s);
+  .ticket a { color: var(--clay-deep); }
+  .ticket[data-heat=warm] { --heat: var(--turmeric); }
+  .ticket.late { --heat: var(--red-hot); --heat-ink: #fff;
+                 box-shadow: inset 6px 0 0 var(--heat), 0 0 30px -6px rgba(242, 107, 29, .6); }
+  .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .ref { font-family: var(--cond); font-weight: 700; font-size: 2.5rem; line-height: .95;
+         color: var(--ink) !important; text-decoration: none; white-space: nowrap; display: block;
+         letter-spacing: -.01em; }
+  .ref small { display: block; font-size: .8rem; font-weight: 600; color: var(--ink-soft);
+               letter-spacing: .02em; margin-bottom: 2px; }
+  .ticket.late .ref { color: var(--red-hot) !important; }
+  .age { font-family: var(--cond); font-size: 1.1rem; font-weight: 700; flex: none;
+         padding: 4px 10px; border-radius: 999px; white-space: nowrap;
+         background: var(--heat); color: var(--heat-ink); }
+  .late .age { animation: breathe 2.4s ease-in-out infinite; }
+  @keyframes breathe { 50% { box-shadow: 0 0 0 5px rgba(210, 50, 27, .25); } }
+  .meta { color: var(--ink-soft); font-size: .85rem; margin: 6px 0 10px; }
+  .banner { background: var(--red-hot); color: #fff; border-radius: var(--radius-s);
             padding: 8px 10px; margin: 0 0 10px; font-weight: 700;
-            display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+            display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+            gap: 8px; }
   .banner form { margin: 0; }
-  .banner button { min-height: 40px; padding: 0 12px; border-radius: var(--radius-s); border: 0;
-                   background: #fff; color: var(--crimson); font-weight: 700; cursor: pointer; }
-  .items { list-style: none; margin: 0 0 10px; padding: 0; font-size: 1.08rem; }
-  .items li { display: flex; gap: 8px; padding: 3px 0; border-bottom: 1px dashed var(--steel-deep); }
-  .items .q { font-family: var(--cond); font-weight: 700; min-width: 2.2em; }
-  .note { background: #fff4d6; border-left: 5px solid var(--marigold); padding: 6px 8px;
-          margin: 0 0 10px; font-weight: 600; }
-  .badge { display: inline-block; font-weight: 700; font-size: .85rem; padding: 4px 8px;
-           border-radius: var(--radius-s); margin-bottom: 8px; }
-  .b-paid { background: var(--leaf-wash); color: var(--leaf); }
-  .b-due { background: #fff4d6; color: #7a5300; }
-  .b-claimed { background: var(--marigold); color: var(--ink); }
-  .b-unpaid { background: var(--steel); color: var(--ink-soft); }
-  .b-failed { background: var(--crimson-wash); color: var(--crimson); }
+  .banner button { min-height: 44px; padding: 0 12px; border-radius: var(--radius-s); border: 0;
+                   background: #fff; color: var(--red-hot); font-weight: 700; cursor: pointer; }
+  .items { list-style: none; margin: 0 0 10px; padding: 0; font-size: 1.12rem; }
+  .items li { display: flex; gap: 8px; padding: 4px 0; border-bottom: 1px dashed var(--paper-edge);
+              font-weight: 500; }
+  .items .q { font-family: var(--cond); font-weight: 700; min-width: 2.1em; color: var(--clay); }
+  .note { background: var(--turmeric-wash); border-left: 5px solid var(--turmeric);
+          padding: 6px 9px; margin: 0 0 10px; font-weight: 600; border-radius: 0 4px 4px 0; }
+  .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .badge { display: inline-block; font-weight: 700; font-size: .82rem; padding: 4px 8px;
+           border-radius: 4px; }
+  .b-paid { background: var(--leaf-wash); color: #1f5c39; }
+  .b-due { background: var(--turmeric-wash); color: #6b4a00; }
+  .b-claimed { background: var(--turmeric); color: var(--ink); }
+  .b-unpaid { background: #efe7da; color: var(--ink-soft); }
+  .b-failed { background: var(--red-wash); color: #a1220f; }
+  /* customer asked for a person (set by the chat when it hands over) */
+  .badge-handoff { background: var(--clay); color: #fff; padding-left: 22px; position: relative; }
+  .badge-handoff::before { content: ""; position: absolute; left: 8px; top: 50%; width: 8px;
+                           height: 8px; margin-top: -4px; border-radius: 50%; background: #fff; }
   .who { font-size: .95rem; margin: 0 0 12px; }
   .who a { font-weight: 600; }
   .who .addr { color: var(--ink-soft); }
   .actions { display: grid; gap: 8px; }
   .actions form { margin: 0; }
-  .go { width: 100%; min-height: 54px; border: 0; border-radius: var(--radius-s); cursor: pointer;
-        background: var(--lane); color: #fff; font-size: 1.1rem; font-weight: 700; }
-  .lane[data-s=preparing] .go { color: var(--ink); }
+  .go { width: 100%; min-height: 56px; border: 0; border-radius: var(--radius-s); cursor: pointer;
+        background: var(--lane); color: var(--on-lane); font-size: 1.15rem; font-weight: 700;
+        line-height: 1.15; padding: 6px 10px; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .18); }
+  .go:active { transform: translateY(1px); box-shadow: none; }
   .go.pay { background: var(--leaf); color: #fff; }
   .minor { display: flex; gap: 8px; }
   .minor > * { flex: 1; }
   .ghost { width: 100%; min-height: 44px; border-radius: var(--radius-s); cursor: pointer;
-           border: 2px solid var(--steel-deep); background: var(--paper); color: var(--ink);
+           border: 1.5px solid var(--paper-edge); background: transparent; color: var(--ink);
            font-weight: 600; display: grid; place-items: center; text-decoration: none; }
-  .ghost.danger { color: var(--crimson); border-color: #e7b9bc; }
+  .ghost:hover { background: #f3ebdd; }
+  .ghost.danger { color: #a1220f; border-color: #ebc0b7; }
+
   /* ---------- finished today ---------- */
-  .done { margin: 0 16px 24px; background: var(--paper); border-radius: var(--radius-s); }
-  .done summary { padding: 12px 14px; cursor: pointer; font-weight: 700; min-height: 44px; }
+  .done { margin: 0 18px 28px; background: var(--hearth); border: 1px solid var(--ash);
+          border-radius: var(--radius-s); }
+  .done summary { padding: 12px 16px; cursor: pointer; font-weight: 700; min-height: 44px;
+                  display: flex; align-items: center; }
   .done table { width: 100%; border-collapse: collapse; font-size: .95rem; }
-  .done td, .done th { text-align: left; padding: 8px 14px; border-top: 1px solid var(--steel); }
-  .done .x { color: var(--crimson); font-weight: 600; }
+  .done td, .done th { text-align: left; padding: 9px 16px; border-top: 1px solid var(--ash); }
+  .done th { color: var(--smoke); font-weight: 600; }
+  .done a { color: var(--paper); font-weight: 600; }
+  .done .x { color: #ff8a73; font-weight: 600; }
+
   /* 10" tablets (1024 px landscape): all five lanes on screen without sideways scrolling */
   @media (max-width: 1180px) and (min-width: 701px) {
-    .lanes { grid-auto-columns: minmax(176px, 1fr); gap: 10px; padding: 12px 10px 20px; }
-    .ticket { padding: 14px 10px 12px; }
-    .rail { padding: 8px 8px 10px; }
-    .rail h2 { font-size: 1.05rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .lanes { scroll-snap-type: x proximity; }
+    .lanes { grid-auto-columns: minmax(176px, 1fr); gap: 10px; padding: 12px 10px 20px;
+             scroll-snap-type: x proximity; }
+    .top { padding: 10px 12px; gap: 8px 18px; }
+    .brand h1 { font-size: 1.25rem; }
+    .brand .mark-svg { width: 32px; height: 32px; }
+    .stats { gap: 16px; }
+    .stat b { font-size: 1.55rem; }
+    .tools { order: 2; gap: 6px; }
+    .tools input[type=month] { width: 172px; padding: 0 6px; }
+    .tbtn { padding: 0 11px; }
+    .health { order: 3; width: 100%; }
     .lane { scroll-snap-align: start; }
-    .ref { font-size: 1.9rem; }
-    .ref small { font-size: .8rem; }
-    .items { font-size: 1rem; }
-    .go { font-size: 1rem; }
+    .ticket { padding: 12px 10px 12px 14px; }
+    .rail { padding: 8px 9px; }
+    .rail h2 { font-size: 1.08rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ref { font-size: 2.1rem; }
+    .age { font-size: 1rem; padding: 3px 8px; }
+    .items { font-size: 1.02rem; }
+    .go { font-size: 1.02rem; }
     .minor { flex-wrap: wrap; }
     .minor > * { flex: 1 1 70px; }
   }
   @media (max-width: 700px) {
+    .top { gap: 12px 18px; }
     .lanes { grid-auto-flow: row; grid-auto-columns: auto; }
     .tools { margin-left: 0; }
+    .done { overflow-x: auto; }
+  }
+  @media print {
+    .top, .tools, .alerts, .actions, .flash { display: none; }
+    .lanes { display: block; }
+    .ticket { box-shadow: none; border: 1px solid #000; break-inside: avoid; }
   }
 {% endblock %}
 {% block body %}
 <header class="top">
-  <h1>{{ kitchen_name }}<span class="clock num">{{ clock }}</span></h1>
+  <div class="brand">
+    {{ chulo_mark(38) }}
+    <h1>{{ kitchen_name }}<span class="clock num">Kitchen board, {{ clock }}</span></h1>
+  </div>
   <div class="stats">
     <div class="stat"><b class="num">{{ count }}</b><small>orders today</small></div>
     <div class="stat"><b class="num">Rs {{ "{:,}".format(revenue) }}</b><small>confirmed revenue</small></div>
   </div>
-  <div class="health">
+  <div class="health" aria-label="System status">
     <span class="pill {{ '' if printer.startswith('ok') else 'bad' }}" title="Printer ({{ printer_backend }})">Printer: {{ printer }}</span>
-    <span class="pill {{ 'warn' if 'not reachable' in llm or llm.startswith('error') else '' }}">Assistant: {{ llm }}</span>
-    {% if budget and whatsapp_enabled %}
+    <span class="pill {{ 'warn' if 'not reachable' in llm or llm.startswith('error') else ('off' if llm.startswith('off') else '') }}">Assistant: {{ llm }}</span>
+    {% if whatsapp_link %}
+    <span class="pill pill-wa {{ '' if whatsapp_link.state == 'ok' else whatsapp_link.state }}" data-wa="{{ whatsapp_link.state }}" title="WhatsApp connection">WhatsApp: {{ whatsapp_link.text }}</span>
+    {% endif %}
+    {% if budget and whatsapp_enabled and whatsapp_metered %}
     <span class="pill {{ 'bad' if budget.lean else ('warn' if budget.warn else '') }}"
-          title="Free WhatsApp replies used this month">WhatsApp {{ budget.used }}{% if budget.free_quota %} of {{ budget.free_quota }}<span class="meter"><i style="width: {{ [100, (budget.used * 100 // budget.free_quota)]|min }}%"></i></span>{% endif %}{% if budget.lean %} lean mode{% endif %}</span>
+          title="Free WhatsApp replies used this month">Free replies: {{ budget.used }}{% if budget.free_quota %} of {{ budget.free_quota }}<span class="meter"><i style="width: {{ [100, (budget.used * 100 // budget.free_quota)]|min }}%"></i></span>{% endif %}{% if budget.lean %} lean mode{% endif %}</span>
     {% endif %}
   </div>
   <div class="tools">
@@ -167,14 +240,16 @@
 <main class="lanes">
 {% for status, label, cards in columns %}
   <section class="lane" data-s="{{ status }}" aria-label="{{ label }}">
-    <div class="rail"><h2>{{ label }}</h2><span class="n">{{ cards|length }}</span></div>
+    <div class="rail"><h2>{{ label }}</h2><span class="n" aria-label="{{ cards|length }} orders">{{ cards|length }}</span></div>
     {% if not cards %}<p class="empty">No orders here.</p>{% endif %}
     {% for cd in cards %}{% set o = cd.order %}
-    <article class="ticket {{ 'late' if cd.late else '' }}" id="o{{ o.id }}">
+    <article class="ticket {{ 'late' if cd.late else '' }}" id="o{{ o.id }}" data-heat="{{ 'hot' if cd.late else ('warm' if cd.age_minutes >= 15 else 'cool') }}">
       {% set cut = o.order_ref.rfind('-') + 1 %}
-      <a class="ref" href="/kitchen/orders/{{ o.id }}" aria-label="Order {{ o.order_ref }}"><small>{{ o.order_ref[:cut] }}</small>{{ o.order_ref[cut:] }}</a>
-      <div class="meta"><span>{{ cd.time_text }}, {{ channel_names.get(o.channel.value, o.channel.value) }}{% if o.print_count %}, printed {{ o.print_count }}x{% endif %}</span>
-        <span class="age" title="Minutes since {{ 'confirmed' if o.confirmed_at else 'placed' }}">{{ cd.age_minutes }} min</span></div>
+      <div class="head">
+        <a class="ref" href="/kitchen/orders/{{ o.id }}" aria-label="Order {{ o.order_ref }}"><small>{{ o.order_ref[:cut] }}</small>{{ o.order_ref[cut:] }}</a>
+        <span class="age" title="Minutes since {{ 'confirmed' if o.confirmed_at else 'placed' }}">{{ cd.age_minutes }} min</span>
+      </div>
+      <div class="meta">{{ cd.time_text }}, {{ channel_names.get(o.channel.value, o.channel.value) }}{% if o.print_count %}, printed {{ o.print_count }}x{% endif %}</div>
 
       {% if o.payment_alert %}
       <div class="banner"><span>{{ o.payment_alert }}</span>
@@ -191,7 +266,10 @@
         {% for ln in o.lines %}<li><span class="q">{{ ln.qty }}x</span><span>{{ ln.name }}</span></li>{% endfor %}
       </ul>
       {% if o.note %}<p class="note">{{ o.note }}</p>{% endif %}
-      <span class="badge b-{{ cd.badge.tone }}">{{ cd.badge.text }}</span>
+      <div class="badges">
+        <span class="badge b-{{ cd.badge.tone }}">{{ cd.badge.text }}</span>
+        {% if o.handoff %}<span class="badge badge-handoff">Wants to talk to staff</span>{% endif %}
+      </div>
       <p class="who">{{ o.customer_name }}, <a href="tel:{{ o.phone }}">{{ o.phone }}</a><br><span class="addr">{{ o.address }}</span></p>
 
       <div class="actions">

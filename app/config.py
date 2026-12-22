@@ -46,6 +46,9 @@ class Settings(BaseSettings):
     # ---- kitchen / business ----
     kitchen_name: str = "Himalayan Cloud Kitchen"
     kitchen_phone: str = ""
+    # WhatsApp number customers chat with, in international form (9779812345678): the payment
+    # pages show a "Return to WhatsApp" button (wa.me link) when it is set
+    whatsapp_chat_number: str = ""
     timezone: str = "Asia/Kathmandu"
     open_hours: str = "10:00-21:30"
     order_prefix: str = "CK"
