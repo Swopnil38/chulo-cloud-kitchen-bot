@@ -302,3 +302,10 @@ def test_login_page_through_tunnel(web) -> None:
                                   "/kitchen/menu/reload"])
 def test_neighbours_stay_private(path) -> None:
     assert not is_public_path(path)
+
+
+def test_kitchen_board_shows_the_offer_discount_of_a_web_order(web, container) -> None:
+    r = web.post("/checkout", data=checkout(container, cart="MOMO-CHK-STEAM:2"), headers=SAME)
+    assert r.status_code == 303
+    board = web.get("/kitchen", auth=("kitchen", "test")).text
+    assert "Offer -Rs 44" in board

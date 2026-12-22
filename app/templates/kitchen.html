@@ -133,6 +133,7 @@
   /* liquor in the order: the rider must see ID at the door */
   .badge-id { background: var(--soot); color: var(--turmeric); }
   .badge-at { background: var(--turmeric); color: var(--soot); }
+  .badge-offer { background: transparent; color: #1f5c39; box-shadow: inset 0 0 0 1.5px #1f5c39; }
   .who { font-size: .95rem; margin: 0 0 12px; }
   .who a { font-weight: 600; }
   .who .addr { color: var(--ink-soft); }
@@ -283,6 +284,7 @@
       <div class="badges">
         <span class="badge b-{{ cd.badge.tone }}">{{ cd.badge.text }}</span>
         {% if o.handoff %}<span class="badge badge-handoff">Wants to talk to staff</span>{% endif %}
+        {% if o.discount %}<span class="badge badge-offer" title="{{ o.offer_note or 'Web store offer' }}: already taken off the total">Offer -Rs {{ "{:,}".format(o.discount) }}</span>{% endif %}
         {% if cd.deliver_text %}<span class="badge badge-at" title="Scheduled on the website: deliver at this time">Deliver at {{ cd.deliver_text }}</span>{% endif %}
         {% if o.age_check %}<span class="badge badge-id" title="Order has liquor: the rider checks the customer is 18 or older">Liquor: check ID</span>{% endif %}
       </div>
