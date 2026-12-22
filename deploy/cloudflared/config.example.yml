@@ -4,8 +4,10 @@
 # 2. Replace <TUNNEL_ID>, the credentials path and bot.example.com.np (docs/DEPLOYMENT.md).
 # config.yml and the <TUNNEL_ID>.json credentials file are git-ignored: never commit them.
 #
-# Only the customer home page, the privacy policy, the tap-to-order page (/o/...) and the
-# paths Meta and the payment providers need are public. Everything else,
+# Only the web store (home, search, products, cart, checkout, tracking, login, profile and
+# their static files), the privacy policy, the tap-to-order page (/o/...) and the paths Meta
+# and the payment providers need are public. These rules mirror PUBLIC_PREFIXES and
+# PUBLIC_EXACT in app/web/middleware.py (tests/deploy/test_deploy_files.py checks both agree). Everything else,
 # including the kitchen screen (/kitchen), gets a 404 from Cloudflare. The app also
 # refuses non-public paths that arrive through the tunnel (defence in depth).
 
@@ -24,6 +26,15 @@ ingress:
   # Customer home page (menu + "Order on WhatsApp"), privacy policy, link-preview image
   - hostname: bot.example.com.np
     path: ^/(privacy|static/og\.png)?$
+    service: http://127.0.0.1:8000
+  # Web store pages with an id or section: /shop/<section>, /p/<item>, /track/<order>,
+  # the cart quote API, saved profile pages and the store's own static folders
+  - hostname: bot.example.com.np
+    path: ^/(shop|p|track|api/store|profile|static/store|static/icons|static/menu)/.*
+    service: http://127.0.0.1:8000
+  # Web store pages, phone login and the installable-app files
+  - hostname: bot.example.com.np
+    path: ^/(search|cart|checkout|orders|orders/lookup|profile|login|login/verify|logout|manifest\.webmanifest|sw\.js)$
     service: http://127.0.0.1:8000
   # Health check (used by `make doctor` and uptime monitors)
   - hostname: bot.example.com.np
