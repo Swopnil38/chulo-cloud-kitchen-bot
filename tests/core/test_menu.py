@@ -20,7 +20,7 @@ def test_sample_menu_loads() -> None:
     menu = Menu.load(MENU_FILE)
     assert menu.currency == "NPR"
     assert len(menu.version) == 8
-    assert 20 <= len(menu.all_items()) <= 30
+    assert 20 <= len(menu.all_items()) <= 50
     momo = menu.get_category("momo")
     assert momo is not None and len(menu.available_items("momo")) <= 9
     assert menu.get_item("MOMO-CHK-STEAM").price == 220

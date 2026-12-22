@@ -5,6 +5,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.contracts import Channel, OrderStatus, PaymentMethod
@@ -61,6 +62,8 @@ class Settings(BaseSettings):
     order_payment_timeout_minutes: int = 60
     handoff_minutes: int = 30
     menu_file: str = "data/menu.yaml"
+    # web store offers (percent off a category, buy X get Y, free delivery over); "" = none
+    offers_file: str = "data/offers.yaml"
     faq_file: str = "data/faq.md"
     messages_file: str = "data/messages.yaml"
 
@@ -138,12 +141,70 @@ class Settings(BaseSettings):
     web_order_secret: str = ""
     web_order_link_minutes: int = 120
 
+    # ---- web store ("/": search, cart, checkout, order tracking) ----
+    web_store_enabled: bool = True
+    # status changes a web customer hears about on WhatsApp (needs WhatsApp linked)
+    notify_statuses_web: str = "preparing,out_for_delivery"
+    whatsapp_notify_web_orders: bool = True
+    store_max_orders_per_phone_hour: int = 5
+    # "schedule for later today" at checkout: slot length and the earliest slot from now
+    # (DELIVERY_SLOT_MINUTES=0 offers "as soon as possible" only)
+    delivery_slot_minutes: int = 30
+    delivery_lead_minutes: int = 45
+
+    # ---- web store login (phone number + one-time code) ----
+    # test: no SMS is sent and the code is always TEST_OTP_CODE (shown on the login page);
+    # sms: a real SMS provider sends a random code (see docs/WEB_STORE.md, not built in yet)
+    otp_mode: Literal["test", "sms"] = "test"
+    test_otp_code: str = "123456"
+    # in test mode only these numbers (comma separated) may log in; empty = login is off.
+    # Keeps the fixed test code from opening other customers' orders on the live site.
+    test_login_phones: str = ""
+    otp_minutes: int = 10                       # a code is valid this long
+    otp_max_attempts: int = 5                   # wrong codes before the number is locked
+    otp_lockout_minutes: int = 30
+    otp_codes_per_phone_hour: int = 5           # codes one number may request per hour
+    customer_session_days: int = 30
+    sms_provider: str = ""                      # e.g. sparrow, aakash (for OTP_MODE=sms)
+    sms_api_token: str = ""
+    sms_sender_id: str = ""
+
+    # ---- liquor (menu categories with section: liquor) ----
+    liquor_enabled: bool = True
+    liquor_hours: str = "11:00-22:00"           # Kathmandu time; equal times = all day
+    liquor_min_age: int = 18
+    liquor_dry_days: str = ""                   # YYYY-MM-DD,YYYY-MM-DD: no liquor sales
+
     # ---- kitchen screen ----
     kitchen_username: str = "kitchen"
     kitchen_password: str = ""
     kitchen_refresh_seconds: int = 10
 
+    @field_validator("test_otp_code")
+    @classmethod
+    def _otp_code(cls, value: str) -> str:
+        if not (value.isdigit() and 4 <= len(value) <= 8):
+            raise ValueError("TEST_OTP_CODE must be 4 to 8 digits")
+        return value
+
+    @field_validator("liquor_hours")
+    @classmethod
+    def _hours_spec(cls, value: str) -> str:
+        from app.core.clock import parse_open_hours
+
+        parse_open_hours(value)   # ValueError -> a clear settings error at startup
+        return value
+
     # ------------------------------------------------------------------ helpers
+
+    @property
+    def test_login_phone_set(self) -> frozenset[str]:
+        """TEST_LOGIN_PHONES as normalised 98XXXXXXXX numbers (bad entries are dropped)."""
+        from app.core.validators import normalize_np_phone
+
+        return frozenset(p for p in (normalize_np_phone(part.strip())
+                                     for part in self.test_login_phones.split(","))
+                         if p)
 
     @property
     def data_dir(self) -> Path:
@@ -165,6 +226,7 @@ class Settings(BaseSettings):
             Channel.MESSENGER: self.notify_statuses_messenger,
             Channel.INSTAGRAM: self.notify_statuses_instagram,
             Channel.WHATSAPP: self.notify_statuses_whatsapp,
+            Channel.WEB: self.notify_statuses_web,
         }.get(channel, self.notify_statuses_messenger)
         out: set[OrderStatus] = set()
         for name in _csv(raw):

@@ -162,6 +162,14 @@ class SlidingWindowLimiter:
     window: float = 60.0
     _hits: dict[str, deque[float]] = field(default_factory=dict)
 
+    def has_room(self, key: str, now: float | None = None) -> bool:
+        """Would `allow(key)` pass now? Records nothing."""
+        if self.limit <= 0:
+            return True
+        now = time.monotonic() if now is None else now
+        q = self._hits.get(key)
+        return q is None or sum(1 for t in q if now - t < self.window) < self.limit
+
     def allow(self, key: str, now: float | None = None) -> bool:
         if self.limit <= 0:
             return True

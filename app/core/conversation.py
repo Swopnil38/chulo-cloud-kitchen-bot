@@ -30,6 +30,7 @@ from app.core import text
 from app.core.budget import MessageBudget
 from app.core.cart import MAX_LINES, MAX_QTY, Cart, CartFullError
 from app.core.clock import is_open, opening_text, utcnow
+from app.core.liquor import LiquorState, liquor_state
 from app.core.menu import Menu, MenuItem, normalize
 from app.core.messages import t
 from app.core.orders import ACTIVE_CONFIRMED, OrderService, is_unpaid_awaiting
@@ -380,6 +381,8 @@ class ConversationEngine:
                 return await self._pay(w, "change")
         if kind == "PAID":
             return await self._claim_paid(w)
+        if kind == "AGE":
+            return await self._age_answer(w, arg == "yes")
         if kind == "STATUS":
             return self._status(w)
         if kind == "HANDOFF":
@@ -549,7 +552,8 @@ class ConversationEngine:
         unavailable: list[str] = []
         for code, qty in req.quantities.items():
             item = self.menu.get_item(code)
-            if item is None or not item.available:
+            if item is None or not item.available or item.is_liquor:
+                # liquor needs the age check: the web store or the chat, not this page
                 unavailable.append(item.name if item else code)
                 continue
             if qty <= 0:
@@ -651,7 +655,7 @@ class ConversationEngine:
 
     def _categories_msg(self, w: _Work, prefix: str | None = None) -> OutgoingMessage:
         options: list[Option] = []
-        for cat in self.menu.available_categories():
+        for cat in self._categories(w):
             items = self.menu.available_items(cat.id)
             cheapest = min(i.price for i in items)
             options.append(_opt(f"CAT:{cat.id}", cat.title,
@@ -751,6 +755,11 @@ class ConversationEngine:
     def _open_category(self, w: _Work, category_id: str) -> list[OutgoingMessage]:
         if not self.menu.available_items(category_id):
             return self._show_categories(w, t("category_unavailable"))
+        cat = self.menu.get_category(category_id)
+        if cat is not None and cat.is_liquor:
+            blocked = self._liquor_gate(w, f"CAT:{category_id}")
+            if blocked is not None:
+                return blocked
         w.state = ConvState.BROWSE_ITEMS
         w.ctx["category"] = category_id
         return [self._items_msg(w, category_id)]
@@ -759,6 +768,10 @@ class ConversationEngine:
         item = self.menu.get_item(code)
         if item is None or not item.available:
             return self._show_categories(w, t("item_unavailable"))
+        if item.is_liquor:
+            blocked = self._liquor_gate(w, f"ITEM:{code}")
+            if blocked is not None:
+                return blocked
         w.state = ConvState.CHOOSE_QTY
         w.ctx.update(category=item.category_id, qty_item=item.code, qty_mode="add")
         return [self._qty_msg(w, item)]
@@ -814,7 +827,7 @@ class ConversationEngine:
         return [await self._prompt(w)]
 
     def _to_cart(self, w: _Work, prefix: str | None = None) -> list[OutgoingMessage]:
-        removed = w.cart.drop_unavailable(self.menu)
+        removed = w.cart.drop_unavailable(self.menu) + self._drop_liquor(w)
         if removed:
             prefix = _join(prefix, t("items_removed", items=self._names(removed)))
         if w.cart.is_empty():
@@ -868,6 +881,14 @@ class ConversationEngine:
         removed = w.cart.drop_unavailable(self.menu)
         if removed:
             return self._to_cart(w, t("items_removed", items=self._names(removed)))
+        liquor = self._liquor(w)
+        if any(ln for ln in w.cart.lines if self._is_liquor(ln.code)):
+            if not liquor.sellable:
+                dropped = self._drop_liquor(w, force=True)
+                return self._to_cart(w, _join(liquor.note,
+                                              t("items_removed", items=self._names(dropped))))
+            if not w.ctx.get("age_ok"):
+                return self._age_gate(w, "CART:checkout")
         if w.cart.is_empty():
             return self._to_cart(w)
         if not is_open(w.now, self.settings):
@@ -1126,9 +1147,10 @@ class ConversationEngine:
                 return [await self._awaiting_msg(w, t("finish_payment_first"))]
         added: list[str] = []
         note: str | None = None
+        liquor_ok = self._liquor(w).sellable
         for nlu_item in result.items:
             item = self.menu.get_item(nlu_item.code)
-            if item is None or not item.available:
+            if item is None or not item.available or (item.is_liquor and not liquor_ok):
                 continue
             qty = max(1, min(int(nlu_item.qty), MAX_QTY))
             before = w.cart.qty_of(item.code)
@@ -1144,6 +1166,60 @@ class ConversationEngine:
             return None
         w.clear_flow()
         return self._to_cart(w, _join(t("added_many", items=", ".join(added)), note))
+
+    # ================================================================== liquor
+
+    def _liquor(self, w: _Work) -> LiquorState:
+        return liquor_state(w.now, self.settings)
+
+    def _is_liquor(self, code: str) -> bool:
+        item = self.menu.get_item(code)
+        return item is not None and item.is_liquor
+
+    def _categories(self, w: _Work) -> list:
+        """Menu categories the chat offers: liquor only while it may be sold."""
+        sellable = self._liquor(w).sellable
+        return [c for c in self.menu.available_categories() if sellable or not c.is_liquor]
+
+    def _drop_liquor(self, w: _Work, *, force: bool = False) -> list[str]:
+        """Take bottles out of the cart when liquor cannot be sold now (or `force`)."""
+        if not force and self._liquor(w).sellable:
+            return []
+        codes = [ln.code for ln in w.cart.lines if self._is_liquor(ln.code)]
+        for code in codes:
+            w.cart.remove(code)
+        return codes
+
+    def _liquor_gate(self, w: _Work, then: str) -> list[OutgoingMessage] | None:
+        """None when bottles may be shown now; else the reason, or the 18+ question."""
+        liquor = self._liquor(w)
+        if not liquor.sellable:
+            return self._show_categories(w, liquor.note)
+        if not w.ctx.get("age_ok"):
+            return self._age_gate(w, then)
+        return None
+
+    def _age_gate(self, w: _Work, then: str) -> list[OutgoingMessage]:
+        w.ctx["age_next"] = then
+        w.state = ConvState.BROWSE_CATEGORIES
+        return [OutgoingMessage(text=t("age_question", age=self.settings.liquor_min_age),
+                                options=[_opt("AGE:yes", t("opt_age_yes")),
+                                         _opt("AGE:no", t("opt_age_no"))],
+                                style="buttons")]
+
+    async def _age_answer(self, w: _Work, yes: bool) -> list[OutgoingMessage]:
+        then = str(w.ctx.pop("age_next", "") or "")
+        if not yes:
+            w.ctx.pop("age_ok", None)
+            dropped = self._drop_liquor(w, force=True)
+            prefix = t("age_declined")
+            if dropped:
+                prefix = _join(prefix, t("items_removed", items=self._names(dropped)))
+            return self._show_categories(w, prefix)
+        w.ctx["age_ok"] = True
+        if then.startswith(("CAT:", "ITEM:", "CART:")):
+            return await self._on_payload(w, then)
+        return self._show_categories(w)
 
     def _names(self, codes: list[str]) -> str:
         names = []

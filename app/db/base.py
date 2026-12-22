@@ -9,7 +9,16 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 from sqlalchemy.types import TypeDecorator
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 3
+
+# columns added after v1: (table, column, SQLite definition). create_all never alters an existing
+# table, so init_db adds these to databases made by an older version.
+_ADDED_COLUMNS = [
+    ("orders", "age_check", "BOOLEAN NOT NULL DEFAULT 0"),
+    ("orders", "discount", "INTEGER NOT NULL DEFAULT 0"),
+    ("orders", "offer_note", "VARCHAR(300)"),
+    ("orders", "deliver_at", "DATETIME"),
+]
 
 
 class UTCDateTime(TypeDecorator[datetime]):
@@ -83,8 +92,20 @@ def init_db(engine: Engine) -> None:
     from app.db.models import SchemaVersion
 
     Base.metadata.create_all(engine)
+    _add_missing_columns(engine)
     factory = make_session_factory(engine)
     with factory() as db, db.begin():
         row = db.scalar(select(SchemaVersion))
         if row is None:
             db.add(SchemaVersion(version=SCHEMA_VERSION))
+        elif row.version < SCHEMA_VERSION:
+            row.version = SCHEMA_VERSION
+
+
+def _add_missing_columns(engine: Engine) -> None:
+    """Additive upgrade of an older database (new nullable/defaulted columns only)."""
+    with engine.begin() as conn:
+        for table, column, definition in _ADDED_COLUMNS:
+            have = {row[1] for row in conn.exec_driver_sql(f"PRAGMA table_info({table})")}
+            if have and column not in have:
+                conn.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")

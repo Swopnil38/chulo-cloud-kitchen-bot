@@ -67,7 +67,8 @@ def test_menu_page(web, container) -> None:
     assert '<meta name="referrer" content="same-origin">' in html
     assert "Pick your food" in html and container.settings.kitchen_name in html
     for cat in container.menu.available_categories():
-        assert f'href="#c-{cat.id}"' in html
+        # liquor needs the age check, so it is sold in the store and the chat, not here
+        assert (f'href="#c-{cat.id}"' in html) is not cat.is_liquor
     assert 'name="q_MOMO-CHK-STEAM"' in html and "Rs 220" in html
     assert 'class="diet veg"' in html and 'class="diet nonveg"' in html
     assert 'data-fee="100" data-free="2000" data-min="300"' in html

@@ -14,6 +14,10 @@ MAX_CATEGORIES = 9
 MAX_ITEMS_PER_CATEGORY = 9      # available items; a WhatsApp list then fits items + "Back"
 CODE_RE = re.compile(r"^[A-Z0-9-]{2,40}$")
 CATEGORY_RE = re.compile(r"^[a-z0-9_]{2,20}$")
+# product photo: a file under app/static/menu/, e.g. "momo/chicken-steam.webp"
+IMAGE_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*(/[a-z0-9][a-z0-9_-]*)*\.(png|jpe?g|webp)$")
+SECTIONS = ("food", "liquor")
+MAX_TAGS = 5
 _WORD_RE = re.compile(r"[^\w\s]+", re.UNICODE)
 
 
@@ -31,6 +35,16 @@ class MenuItem:
     aliases: tuple[str, ...] = ()
     available: bool = True
     veg: bool = False
+    section: str = "food"   # "food" | "liquor" (liquor follows the LIQUOR_* rules)
+    image: str = ""         # path under app/static/menu/, "" = drawn placeholder
+    size: str = ""          # "650 ml", "Full plate"; <= 16 chars
+    abv: float | None = None  # alcohol by volume in %, liquor only
+    tags: tuple[str, ...] = ()
+    popular: bool = False
+
+    @property
+    def is_liquor(self) -> bool:
+        return self.section == "liquor"
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,6 +52,11 @@ class Category:
     id: str                 # ^[a-z0-9_]{2,20}$
     title: str              # <= 20 chars
     items: tuple[MenuItem, ...]
+    section: str = "food"   # default section of its items
+
+    @property
+    def is_liquor(self) -> bool:
+        return self.section == "liquor"
 
 
 def normalize(text: str) -> str:
@@ -51,7 +70,14 @@ def _bool(value: Any, field: str, where: str) -> bool:
     raise MenuError(f"{where}: '{field}' must be true or false")
 
 
-def _parse_item(raw: Any, category_id: str, where: str) -> MenuItem:
+def _section(value: Any, where: str) -> str:
+    section = str(value).strip().lower()
+    if section not in SECTIONS:
+        raise MenuError(f"{where}: section must be one of {', '.join(SECTIONS)}")
+    return section
+
+
+def _parse_item(raw: Any, category_id: str, where: str, section: str = "food") -> MenuItem:
     if not isinstance(raw, dict):
         raise MenuError(f"{where}: each item must be a mapping")
     code = str(raw.get("code", "")).strip()
@@ -71,11 +97,34 @@ def _parse_item(raw: Any, category_id: str, where: str) -> MenuItem:
     if not isinstance(aliases_raw, list):
         raise MenuError(f"{where}: aliases must be a list")
     aliases = tuple(normalize(str(a)) for a in aliases_raw if normalize(str(a)))
+    if raw.get("section") is not None and _section(raw["section"], where) != section:
+        raise MenuError(f"{where}: section {raw['section']!r} differs from its category "
+                        f"({section}); put liquor items in a category with section: liquor")
+    image = str(raw.get("image", "") or "").strip()
+    if image and (not IMAGE_RE.match(image) or ".." in image):
+        raise MenuError(f"{where}: image must be a .png/.jpg/.webp path under app/static/menu/ "
+                        "in lower case, e.g. momo/chicken-steam.webp")
+    size = str(raw.get("size", "") or "").strip()
+    if len(size) > 16:
+        raise MenuError(f"{where}: size must be <= 16 chars")
+    abv_raw = raw.get("abv")
+    abv: float | None = None
+    if abv_raw is not None:
+        if isinstance(abv_raw, bool) or not isinstance(abv_raw, int | float) \
+                or not 0 <= abv_raw <= 100:
+            raise MenuError(f"{where}: abv must be a number from 0 to 100 (percent)")
+        abv = float(abv_raw)
+    tags_raw = raw.get("tags", []) or []
+    if not isinstance(tags_raw, list) or len(tags_raw) > MAX_TAGS:
+        raise MenuError(f"{where}: tags must be a list of at most {MAX_TAGS} words")
+    tags = tuple(str(t).strip()[:20] for t in tags_raw if str(t).strip())
     return MenuItem(
         code=code, name=name, category_id=category_id, price=price, description=description,
         aliases=aliases,
         available=_bool(raw.get("available", True), "available", where),
         veg=_bool(raw.get("veg", False), "veg", where),
+        section=section, image=image, size=size, abv=abv, tags=tags,
+        popular=_bool(raw.get("popular", False), "popular", where),
     )
 
 
@@ -132,7 +181,8 @@ class Menu:
             items_raw = c.get("items") or []
             if not isinstance(items_raw, list):
                 raise MenuError(f"category {cid}: items must be a list")
-            items = tuple(_parse_item(i, cid, f"category {cid}") for i in items_raw)
+            section = _section(c.get("section", "food"), f"category {cid}")
+            items = tuple(_parse_item(i, cid, f"category {cid}", section) for i in items_raw)
             for item in items:
                 if item.code in seen_codes:
                     raise MenuError(f"duplicate item code {item.code!r}")
@@ -142,7 +192,7 @@ class Menu:
                     f"category {cid}: at most {MAX_ITEMS_PER_CATEGORY} available items "
                     "(split it into two categories)"
                 )
-            categories.append(Category(id=cid, title=title, items=items))
+            categories.append(Category(id=cid, title=title, items=items, section=section))
         return cls(currency, tuple(categories), version)
 
     # ------------------------------------------------------------------ queries
@@ -162,6 +212,27 @@ class Menu:
     def available_items(self, category_id: str) -> list[MenuItem]:
         cat = self._cats.get(category_id)
         return [i for i in cat.items if i.available] if cat else []
+
+    def has_liquor(self) -> bool:
+        return any(i.is_liquor and i.available for i in self._items.values())
+
+    def find(self, text: str) -> list[MenuItem]:
+        """Store search: available items whose name, size, tags, description, category or
+        aliases contain every word of `text` (case and punctuation ignored)."""
+        words = normalize(text).split()
+        if not words:
+            return []
+        out: list[MenuItem] = []
+        for item in self._items.values():
+            if not item.available:
+                continue
+            cat = self._cats.get(item.category_id)
+            hay = normalize(" ".join((item.name, item.size, item.description, " ".join(item.tags),
+                                      cat.title if cat else "", " ".join(item.aliases),
+                                      item.section)))
+            if all(w in hay for w in words):
+                out.append(item)
+        return out
 
     def search(self, text: str, limit: int = 5) -> list[tuple[MenuItem, float]]:
         """Best available items for free text, by alias/name match then difflib ratio."""

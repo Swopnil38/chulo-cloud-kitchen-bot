@@ -28,12 +28,14 @@ def test_home_shows_menu_terms_and_order_button(make_container) -> None:
     html = resp.text
     assert resp.status_code == 200
     assert resp.headers["cache-control"] == "public, max-age=60"
-    assert "<h1>Chitrakala Kitchen</h1>" in html
+    assert '<h1 class="sr-only">Chitrakala Kitchen</h1>' in html
     assert 'href="https://wa.me/9779812345678?text=hi"' in html
     for cat in c.menu.available_categories():
-        assert f'id="{cat.id}"' in html
+        if not cat.is_liquor:            # bottles live on /shop/liquor
+            assert f'id="{cat.id}"' in html
     assert "Chicken Steam Momo" in html and "Rs 220" in html
     assert 'class="diet veg"' in html and 'class="diet nonveg"' in html
+    assert 'href="/shop/food"' in html and 'data-search-input' in html
     assert "Rs 100" in html and "Rs 2,000" in html and "Rs 300" in html  # fee, free, minimum
     assert "Kathmandu valley Ring Road" in html                         # area from faq.md
     assert 'data-open="yes"' in html and "Open now" in html
@@ -50,6 +52,7 @@ def test_home_meta_tags_and_self_contained(make_container) -> None:
     # no web fonts, CDNs or external scripts/styles
     assert "@import" not in html
     assert not re.search(r'(src|href)="https?://(?!wa\.me/|order\.example\.com/)', html)
+    assert 'href="/static/store/store.css?v=' in html and 'src="/static/store/store.js?v=' in html
     assert "prefers-reduced-motion" in html and ":focus-visible" in html
 
 
@@ -69,8 +72,8 @@ def test_home_hides_unavailable_items(make_container) -> None:
 
 def test_home_without_whatsapp_number(make_container) -> None:
     html = _get(make_container(whatsapp_chat_number=""), "/").text
-    assert "wa.me" not in html and 'id="dock"' not in html
-    assert 'data-whatsapp="off"' in html and "WhatsApp ordering starts soon" in html
+    assert "wa.me" not in html
+    assert 'data-whatsapp="off"' in html
     assert 'href="tel:9800000000"' in html
 
 
@@ -78,7 +81,7 @@ def test_home_closed_state(make_container) -> None:
     c = make_container(open_hours="03:00-03:01")
     html = _get(c, "/").text
     assert 'data-open="no"' in html and "Closed now" in html
-    assert 'class="band cold"' in html
+    assert 'class="pill off"' in html
 
 
 @pytest.mark.parametrize(("utc", "hours", "is_open", "line"), [

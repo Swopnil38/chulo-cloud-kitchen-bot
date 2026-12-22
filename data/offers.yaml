@@ -1,0 +1,37 @@
+# Offers on the web store (the "Offers" row on the home page, applied to the cart by the server).
+# After editing, press "Reload menu" on the kitchen board. Full guide: docs/WEB_STORE.md
+#
+# SAMPLE OFFERS: change or delete them before going live. Each offer needs:
+#   id           a-z, 0-9, - or _ (2-30 characters), unique
+#   title        up to 40 characters, the card heading
+#   description  up to 120 characters
+#   type         percent_off        N % off every item of one menu category
+#                                   (category: <id from menu.yaml>, percent: 1-90)
+#                buy_x_get_y        buy X of one item, get Y more of it free
+#                                   (item: <code from menu.yaml>, buy: X, get: Y)
+#                free_delivery_over no delivery charge when the items reach the amount
+#                                   (amount: rupees, after other discounts)
+# Optional: starts / ends (YYYY-MM-DD, ends is the last day) and active: false to pause.
+# A cart line gets at most one item offer (the one that saves most).
+
+offers:
+  - id: momo-monday
+    title: Every plate of momo
+    description: Steam, fried, jhol or C-momo. Taken off in the cart automatically.
+    type: percent_off
+    category: momo
+    percent: 10
+
+  - id: veg-momo-3for2
+    title: Veg Steam Momo
+    description: Add three plates of Veg Steam Momo and pay for two.
+    type: buy_x_get_y
+    item: MOMO-VEG-STEAM
+    buy: 2
+    get: 1
+
+  - id: free-delivery-1200
+    title: On orders over Rs 1,200
+    description: No delivery charge when your food and drinks come to Rs 1,200 or more.
+    type: free_delivery_over
+    amount: 1200

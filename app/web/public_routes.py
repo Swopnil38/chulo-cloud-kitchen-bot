@@ -1,4 +1,4 @@
-"""Public pages for customers: the home page ("/") and the privacy policy ("/privacy").
+"""Public page helpers and the privacy policy ("/privacy"); the store home is store_routes.
 
 Both are reachable through the Cloudflare tunnel. They show only what a customer may see: the
 menu, opening hours, delivery terms and the WhatsApp link. No order or customer data.
@@ -17,7 +17,7 @@ from fastapi.responses import Response
 
 from app.container import Container
 from app.contracts import PaymentMethod
-from app.core import clock, text
+from app.core import clock
 from app.web.deps import get_container
 
 ContainerDep = Annotated[Container, Depends(get_container)]
@@ -86,33 +86,6 @@ def whatsapp_order_url(c: Container) -> str | None:
 def _base_url(c: Container, request: Request) -> str:
     base = c.settings.public_base_url.rstrip("/")
     return base if base.startswith("https://") else str(request.base_url).rstrip("/")
-
-
-@router.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)
-async def home(request: Request, c: ContainerDep) -> Response:
-    s = c.settings
-    menu = [(cat, c.menu.available_items(cat.id)) for cat in c.menu.available_categories()]
-    has_veg = any(i.veg for _, items in menu for i in items)
-    base = _base_url(c, request)
-    return c.templates.TemplateResponse(request, "home.html", {
-        "kitchen_name": s.kitchen_name,
-        "tagline": s.kitchen_tagline.strip(),
-        "state": open_state(c),
-        "order_url": whatsapp_order_url(c),
-        "kitchen_phone": s.kitchen_phone.strip() or None,
-        "menu": menu,
-        "has_veg": has_veg,
-        "money": text.money,
-        "delivery_fee": text.money(s.delivery_fee_npr),
-        "free_above": text.money(s.free_delivery_above_npr) if s.free_delivery_above_npr else None,
-        "min_order": text.money(s.min_order_npr) if s.min_order_npr else None,
-        "area": _first_sentence(faq_answer(c.faq_text, "Delivery area")),
-        "delivery_time": _first_sentence(faq_answer(c.faq_text, "Delivery time")),
-        "payments": [PAYMENT_LABELS[m] for m in c.payments.available_methods()
-                     if m in PAYMENT_LABELS],
-        "page_url": base + "/",
-        "og_image": base + "/static/og.png",
-    }, headers={"Cache-Control": PUBLIC_CACHE})
 
 
 # ---------------------------------------------------------------- privacy

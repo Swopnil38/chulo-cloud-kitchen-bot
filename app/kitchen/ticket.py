@@ -18,7 +18,8 @@ METHOD_LABEL = {
 }
 
 CHANNEL_LABEL = {"whatsapp": "WhatsApp", "messenger": "Messenger", "instagram": "Instagram",
-                 "cli": "Test chat"}
+                 "web": "Web", "cli": "Test chat"}
+RIDER_LIQUOR_NOTE = "LIQUOR - CHECK ID"   # ASCII: cheap printers have no en dash
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,6 +84,15 @@ def render_ticket(order: OrderView, *, kitchen_name: str, columns: int, tz: str,
     when = to_local(order.confirmed_at or order.created_at, tz)
     add(when.strftime("%Y-%m-%d %H:%M"), align="center")
     add(f"via {CHANNEL_LABEL.get(order.channel.value, order.channel.value)}", align="center")
+    if order.deliver_at is not None:
+        add(rule)
+        at = to_local(order.deliver_at, tz)
+        add(f"DELIVER AT {at:%H:%M}", bold=True, double=True, align="center")
+        add("Scheduled order: cook for this time", align="center")
+    if order.age_check:
+        add(rule)
+        add(RIDER_LIQUOR_NOTE, bold=True, align="center")
+        add("Rider: see ID, customer must be 18+", align="center")
     add(rule)
     for line in order.lines:
         for t in _two_col(f"{line.qty} x {line.name}", f"{line.line_total:,}", w):
@@ -94,6 +104,9 @@ def render_ticket(order: OrderView, *, kitchen_name: str, columns: int, tz: str,
     add(rule)
     for t in _two_col("Subtotal", f"{order.subtotal:,}", w):
         add(t)
+    if order.discount:
+        for t in _two_col("Offer discount", f"-{order.discount:,}", w):
+            add(t)
     for t in _two_col("Delivery", f"{order.delivery_fee:,}" if order.delivery_fee else "Free", w):
         add(t)
     for t in _two_col("TOTAL (Rs)", f"{order.total:,}", w):
