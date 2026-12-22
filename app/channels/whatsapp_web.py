@@ -1,9 +1,12 @@
 """WhatsApp through the local linked-device bridge (bridge/whatsapp-web), not the Cloud API.
 
-The bridge links an ordinary WhatsApp number like WhatsApp Web does. It has no buttons or
-lists, so every choice is rendered as a numbered text menu; the conversation engine already
-accepts typed numbers for the options it showed last. Messages are free: no 24 h window,
-no monthly quota. See docs/WHATSAPP_WEB_BRIDGE.md for the risks.
+The bridge links an ordinary WhatsApp number like WhatsApp Web does. WhatsApp shows no buttons
+or lists on such a number, so a choice of 2 to 12 options is sent as a single-choice poll the
+customer taps (WHATSAPP_WEB_POLLS=true, the default); the bridge turns the tap into a
+"poll_vote" message carrying the option's id. Other choices, and every choice when polls are
+off, are a numbered text menu. Typed numbers always work: the engine accepts them for the
+options it showed last. Messages are free: no 24 h window, no monthly quota. See
+docs/WHATSAPP_WEB_BRIDGE.md for the risks.
 """
 from __future__ import annotations
 
@@ -15,7 +18,7 @@ from collections import deque
 from datetime import UTC, datetime
 from typing import Any
 
-from app.channels.base import ChannelAdapter, truncate
+from app.channels.base import CallResult, ChannelAdapter, truncate
 from app.contracts import Channel, IncomingMessage, Option, OutgoingMessage
 from app.core.messages import t
 
@@ -26,6 +29,13 @@ CAPTION_LIMIT = 1024
 MAX_INBOUND_TEXT = 4096
 BACK_ID = "NAV:back"
 DETAIL_INDENT = "    "   # lines a description up under its title
+POLL_MIN_OPTIONS = 2
+POLL_MAX_OPTIONS = 12
+POLL_NAME_LIMIT = 255
+POLL_QUESTION_LIMIT = 200   # a longer last paragraph stays in the text message
+POLL_OPTION_LIMIT = 100
+_PAYLOAD = re.compile(r"^[A-Za-z]+(:[\x21-\x7e]*)?$")
+_FORMATTING = re.compile(r"(?<!\w)[*_~]+|[*_~]+(?!\w)")
 _PHONE = re.compile(r"^\d{6,15}$")
 _USER_JID = re.compile(r"^\d{1,32}@(s\.whatsapp\.net|lid)$")
 
@@ -107,6 +117,80 @@ def render_text(msg: OutgoingMessage) -> str:
     return "\n\n".join(p for p in parts if p)
 
 
+def _plain(value: str) -> str:
+    """Polls show text as typed: drop WhatsApp *bold* / _italic_ markers."""
+    return _FORMATTING.sub("", value).strip()
+
+
+def poll_option_names(options: list[Option]) -> list[str]:
+    """Option texts in the same numbering as the text menu ('1. Momo', '0. Back').
+
+    Quantity choices keep their bare titles (1, 2, 3, Remove): typed numbers are quantities
+    there. Every name is different, as WhatsApp requires.
+    """
+    if all(o.id.startswith("QTY:") for o in options):
+        names = [_plain(o.title) for o in options]
+    else:
+        names, n = [], 0
+        for opt in options:
+            if opt.id == BACK_ID:
+                names.append(f"0. {_plain(opt.title)}")
+                continue
+            n += 1
+            name = f"{n}. {_plain(opt.title)}"
+            if opt.description:
+                name += f" · {_plain(opt.description)}"
+            names.append(name)
+    out: list[str] = []
+    for name in names:
+        name = truncate(name, POLL_OPTION_LIMIT)
+        while name in out:   # identical titles: keep them apart
+            name = truncate(name, POLL_OPTION_LIMIT - 1) + "'"
+        out.append(name)
+    return out
+
+
+def can_poll(msg: OutgoingMessage) -> bool:
+    return POLL_MIN_OPTIONS <= len(msg.options) <= POLL_MAX_OPTIONS
+
+
+def _is_question(paragraph: str) -> bool:
+    plain = _plain(paragraph)
+    return (len(plain) <= POLL_QUESTION_LIMIT and "://" not in plain
+            and ("?" in plain or plain.endswith(":")))
+
+
+def split_question(msg: OutgoingMessage) -> tuple[str, str]:
+    """(text to send before the poll, poll question).
+
+    The last paragraph of the text becomes the question when it is a short question ("...?"
+    or "...:"); the rest (header,
+    earlier paragraphs, pay link, footer) goes in a normal text message first. A lone header
+    joins the question instead of costing a message of its own.
+    """
+    paragraphs = [p for p in (msg.text or "").split("\n\n") if p.strip()]
+    question = ""
+    if paragraphs and _is_question(paragraphs[-1]):
+        question = paragraphs.pop()
+    header = msg.header.strip() if msg.header and msg.header.strip() not in (msg.text or "") \
+        else None
+    before: list[str] = []
+    if paragraphs:
+        if header:
+            before.append(f"*{header}*")
+        before.extend(paragraphs)
+    elif header and question:
+        question = f"{header} · {_plain(question)}"
+    elif header:
+        before.append(f"*{header}*")
+    if msg.url_button:
+        before.append(f"{msg.url_button.title}: {msg.url_button.url}")
+    if msg.footer:
+        before.append(f"_{msg.footer}_")
+    question = _plain(question) or t("poll_question")
+    return "\n\n".join(before), truncate(question, POLL_NAME_LIMIT)
+
+
 class InboundRateLimiter:
     """Gentle per-customer limit: at most `limit` handled messages per rolling minute."""
 
@@ -148,8 +232,16 @@ class WhatsAppWebAdapter(ChannelAdapter):
         return self.settings.bridge_url.rstrip("/")
 
     def endpoint_for(self, body: dict[str, Any]) -> str:
-        path = "/send-image" if body.get("type") == "image" else "/send"
+        path = {"image": "/send-image", "poll": "/send-poll"}.get(str(body.get("type")), "/send")
         return self.endpoint() + path
+
+    @staticmethod
+    def body_kind(body: dict[str, Any]) -> str:
+        return "poll" if body.get("type") == "poll" else ChannelAdapter.body_kind(body)
+
+    @property
+    def polls(self) -> bool:
+        return bool(self.settings.whatsapp_web_polls)
 
     def auth_headers(self) -> dict[str, str]:
         return {"X-Bridge-Token": self.settings.bridge_token}
@@ -182,12 +274,23 @@ class WhatsAppWebAdapter(ChannelAdapter):
                 "timestamp": _timestamp(m.get("timestamp")), "raw": m}
         mtype = str(m.get("type") or "text")
         body = str(m.get("text") or "").strip()[:MAX_INBOUND_TEXT]
+        if mtype == "poll_vote":
+            # a tap on one of our polls: the option id when the bridge has it, else its number
+            payload = str(m.get("payload") or "").strip()
+            if len(payload) <= 64 and _PAYLOAD.match(payload):
+                return IncomingMessage(kind="payload", payload=payload,
+                                       text=str(m.get("option") or "")[:200], **base)
+            if body.isdigit():
+                return IncomingMessage(kind="text", text=body, **base)
+            return None
         if mtype == "text" and body:
             return IncomingMessage(kind="text", text=body, **base)
         return IncomingMessage(kind="unsupported", **base)
 
     # ---------------------------------------------------------------- render
     def render(self, user_id: str, msg: OutgoingMessage) -> list[dict[str, Any]]:
+        if self.polls and can_poll(msg):
+            return self.render_with_poll(user_id, msg)
         text = render_text(msg)
         if msg.image_path:
             image: dict[str, Any] = {"type": "image", "to": user_id}
@@ -206,3 +309,51 @@ class WhatsAppWebAdapter(ChannelAdapter):
         if not text:
             return []
         return [{"type": "text", "to": user_id, "text": truncate(text, TEXT_LIMIT)}]
+
+    def _image_body(self, user_id: str, msg: OutgoingMessage) -> dict[str, Any]:
+        image: dict[str, Any] = {"type": "image", "to": user_id}
+        if msg.image_path and msg.image_path.startswith(("http://", "https://", "/")):
+            image["url"] = msg.image_path
+        else:
+            image["path"] = msg.image_path
+        return image
+
+    def render_with_poll(self, user_id: str, msg: OutgoingMessage) -> list[dict[str, Any]]:
+        """[image], [text before the question], then the poll of the options."""
+        before, question = split_question(msg)
+        bodies: list[dict[str, Any]] = []
+        if msg.image_path:
+            image = self._image_body(user_id, msg)
+            if before and len(before) <= CAPTION_LIMIT:
+                image["caption"] = before
+                before = ""
+            bodies.append(image)
+        if before:
+            bodies.append({"type": "text", "to": user_id, "text": truncate(before, TEXT_LIMIT)})
+        names = poll_option_names(msg.options)
+        bodies.append({"type": "poll", "to": user_id, "name": question, "selectableCount": 1,
+                       "options": [{"name": name, "id": opt.id}
+                                   for name, opt in zip(names, msg.options, strict=True)]})
+        return bodies
+
+    async def send_detailed(self, user_id: str, msg: OutgoingMessage) -> list[CallResult]:
+        """As the base class, but a poll the bridge does not know (an old bridge that was not
+        restarted after an update answers 404) falls back to the numbered text menu."""
+        try:
+            bodies = self.render(user_id, msg)
+        except Exception as exc:
+            log.exception("%s render failed", self.channel)
+            return [CallResult("text", False, None, f"render failed: {exc}"[:200])]
+        results: list[CallResult] = []
+        for body in bodies:
+            res = await self.post(body)
+            if not res.ok and body.get("type") == "poll" and res.status_code == 404:
+                log.warning("whatsapp web: the bridge cannot send polls (update and restart it); "
+                            "sending a numbered menu instead")
+                fallback = render_text(OutgoingMessage(text=body["name"], options=msg.options))
+                res = await self.post({"type": "text", "to": user_id,
+                                       "text": truncate(fallback, TEXT_LIMIT)})
+            results.append(res)
+            if not res.ok:
+                break
+        return results

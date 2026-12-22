@@ -63,6 +63,9 @@ If you get stuck, compare with the original file on GitHub, or copy it back with
 | `status_*` | *status* reply and order updates from the board | `{ref}`, `{amount}` |
 | `handoff`, `handoff_call`, `handoff_closed` | Customer types *staff* | `{minutes}` (`HANDOFF_MINUTES`), `{phone}` (`KITCHEN_PHONE`), `{hours}` |
 | `not_understood`, `text_only`, `generic_error` | Something went wrong | |
+| `web_order_link` | Before the welcome and the menu: the personal tap-to-order link | `{url}` (the link), `{valid}` (`web_order_hours` or `web_order_minutes`, e.g. "2 hours") |
+| `web_order_empty`, `web_order_failed`, `web_order_expired`, `web_order_placed` | Shown on the tap-to-order page | `{ref}` (order number) in `web_order_placed` |
+| `poll_question` | Question of a tap-to-choose poll (web bridge) when the message has no question of its own | |
 
 The full list of keys and placeholders is in `SPEC` in
 [app/core/messages.py](../app/core/messages.py). The file itself has a comment above each group.
@@ -81,8 +84,11 @@ each update counts against the monthly free messages.
 
 ## How menus look on WhatsApp
 
-With the web bridge (`WHATSAPP_PROVIDER=web_bridge`) there are no buttons, so every choice is a
-numbered line, and **0 always means Back** (or the menu when there is nothing to go back to):
+With the web bridge (`WHATSAPP_PROVIDER=web_bridge`) there are no buttons. Each choice is sent as a
+WhatsApp poll the customer taps (`WHATSAPP_WEB_POLLS=true`, the default; see
+[WHATSAPP_WEB_BRIDGE](WHATSAPP_WEB_BRIDGE.md#tap-to-choose-polls)). The poll options are the same
+numbered lines, so typing the number works too. With polls off, or for a single option, the choice is
+a numbered text menu, and **0 always means Back** (or the menu when there is nothing to go back to):
 
 ```text
 *Momo*
@@ -98,7 +104,9 @@ Choose an item (🟢 veg, 🔴 non-veg):
 _Reply with a number, or 0 to go back_
 ```
 
-The hint lines are `reply_hint`, `reply_hint_back`, `qty_hint` and `qty_hint_remove`. With the official
+The hint lines are `reply_hint`, `reply_hint_back`, `qty_hint` and `qty_hint_remove` (numbered menus
+only; polls need no hint). Polls show text as typed, so `*bold*` and `_italic_` markers are removed
+from poll questions and options. With the official
 Cloud API the same options are real buttons and lists, and typed numbers still work.
 
 Full example chats (a Cash on Delivery order and an eSewa order) are kept as test files in

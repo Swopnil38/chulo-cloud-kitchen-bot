@@ -1,4 +1,5 @@
-// Local HTTP API of the bridge: /health, /qr, /send, /send-image. Listens on 127.0.0.1 only.
+// Local HTTP API of the bridge: /health, /qr, /send, /send-image, /send-poll. Listens on 127.0.0.1
+// only.
 // The WhatsApp connection is passed in as `transport`, so this file has no Baileys import.
 import { createServer } from 'node:http'
 import { readFile, realpath } from 'node:fs/promises'
@@ -6,11 +7,13 @@ import { extname, sep } from 'node:path'
 import { timingSafeEqual } from 'node:crypto'
 
 import { toJid } from './filter.js'
+import { parsePollBody } from './polls.js'
 import { ChatRateLimiter, KeyedQueue, humanDelayMs, sleep } from './limits.js'
 
 const MAX_BODY = 64 * 1024
 const MAX_IMAGE = 5 * 1024 * 1024
 const IMAGE_EXT = new Set(['.png', '.jpg', '.jpeg', '.webp'])
+const SEND_PATHS = new Set(['/send', '/send-image', '/send-poll'])
 
 export function tokenMatches(expected, received) {
   if (!expected || typeof received !== 'string' || !received) return false
@@ -103,6 +106,7 @@ async function loadImage(body, config, fetchImpl) {
  *   status(): {connected, me, qr, lastError},
  *   sendText(jid, text) -> Promise<messageId>,
  *   sendImage(jid, buffer, caption) -> Promise<messageId>,
+ *   sendPoll(jid, name, options [{name, id}]) -> Promise<messageId>,
  *   typing(jid, on) -> Promise<void>,
  * }
  */
@@ -142,7 +146,7 @@ export function createBridgeServer({ config, transport, qrToDataUrl, log = conso
       const dataUrl = !s.connected && s.qr ? await qrToDataUrl(s.qr) : null
       return send(res, 200, qrPage(s, dataUrl), 'text/html; charset=utf-8')
     }
-    if (req.method === 'POST' && (url.pathname === '/send' || url.pathname === '/send-image')) {
+    if (req.method === 'POST' && SEND_PATHS.has(url.pathname)) {
       if (!tokenMatches(config.token, req.headers['x-bridge-token'])) {
         return send(res, 403, { ok: false, error: 'bad or missing X-Bridge-Token' })
       }
@@ -157,6 +161,9 @@ export function createBridgeServer({ config, transport, qrToDataUrl, log = conso
         const text = typeof body.text === 'string' ? body.text.slice(0, 4096) : ''
         if (!text.trim()) return send(res, 400, { ok: false, error: 'text is required' })
         id = await deliver(jid, () => transport.sendText(jid, text))
+      } else if (url.pathname === '/send-poll') {
+        const poll = parsePollBody(body)
+        id = await deliver(jid, () => transport.sendPoll(jid, poll.name, poll.options))
       } else {
         const image = await loadImage(body, config, fetchImpl)
         const caption = typeof body.caption === 'string' ? body.caption.slice(0, 1024) : undefined

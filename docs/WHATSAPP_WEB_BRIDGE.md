@@ -33,7 +33,8 @@ switch the provider.
 
 | | Official Cloud API | Web bridge |
 |---|---|---|
-| Buttons and lists | Yes | No: choices are numbered text, "Reply with a number." |
+| Buttons and lists | Yes | No. Choices are WhatsApp polls the customer taps (or numbered text with `WHATSAPP_WEB_POLLS=false`); typed numbers always work |
+| Tap-to-order page | Yes | Yes: the welcome and menu start with a personal order link |
 | Typed numbers and words | Yes | Yes (the same engine) |
 | Payment links | Button | Plain link in the message |
 | Fonepay QR | Image | Image |
@@ -41,7 +42,40 @@ switch the provider.
 | Status updates (`NOTIFY_STATUSES_WHATSAPP`) | Only inside 24 h of the customer's last message | Any time |
 | Risk | None | Number can be banned |
 
-Example of a menu on the bridge:
+### Tap-to-choose polls
+
+WhatsApp does not show buttons or lists on a QR-linked number, but every WhatsApp app shows
+**polls**. With `WHATSAPP_WEB_POLLS=true` (the default) each choice of 2 to 12 options is sent as a
+single-choice poll: first the message text, then the poll with the question and the options. The
+customer taps an option and the bot answers as if they had typed its number.
+
+```text
+Namaste Sita 🙏
+Welcome to *Himalayan Cloud Kitchen*.
+🕙 Open today 10:00 AM - 9:30 PM
+
+[poll] What would you like today? Pick an option or type your order, e.g. 2 chicken momo.
+  ( ) 1. View menu
+  ( ) 2. Talk to staff
+```
+
+- Options keep the numbers of the text menu (`0. Back` is last), so typing `1` still works.
+  Quantity polls show just `1`, `2`, `3` (and `Remove`).
+- Poll text is plain: no bold, no pictures, up to 100 characters per option (prices are included
+  after the dish name).
+- A single option (for example "Use this number") and more than 12 options stay numbered text.
+- The question is the message's last line when it asks something ("...?" or "...:"); otherwise it is
+  `poll_question` from `data/messages.yaml` ("Tap your choice:").
+- The bridge remembers each poll it sent (options and the poll's secret key) in
+  `data/wa-polls.json` for 24 hours (`BRIDGE_POLL_TTL_HOURS`), so a tap still counts after a restart.
+  The file is git-ignored; deleting it only means taps on older polls are ignored.
+- A tap that is changed or withdrawn later is ignored; the customer can tap again on the newest poll.
+
+To go back to numbered text menus set `WHATSAPP_WEB_POLLS=false` and restart the bot.
+
+### Numbered menus
+
+With polls off, or for a single option, a menu on the bridge looks like this:
 
 ```text
 *Momo*
@@ -63,6 +97,16 @@ including these hints, can be reworded in `data/messages.yaml`
 ([CUSTOMIZING_MESSAGES.md](CUSTOMIZING_MESSAGES.md)); try it with
 `python -m scripts.chat_cli --channel whatsapp --no-llm --reset --bridge`.
 
+### The tap-to-order link (optional, off by default)
+
+Ordering happens in the chat with tappable polls. If you also want a web menu, set
+`WEB_ORDER_ENABLED=true`: when a customer says hi or asks for the menu, the bot first sends their **personal order link**
+(`https://<your address>/o/...`, valid 2 hours). It opens a menu page with + / - buttons, a running
+total and a short checkout; the order is placed with the same rules as the chat and the receipt
+comes back in WhatsApp. See [USER_GUIDE](USER_GUIDE.md#orders-from-the-tap-to-order-page). The link
+is not repeated within an hour; typing **link** always sends a new one. Turn it off again with
+`WEB_ORDER_ENABLED=false`.
+
 When a customer types **staff**, the bot goes quiet in that chat and the kitchen board shows a
 **Wants staff** bar: answer from the phone's normal WhatsApp app, then press **Bot back on**
 ([USER_GUIDE](USER_GUIDE.md#a-customer-wants-staff)).
@@ -75,7 +119,10 @@ customer's WhatsApp  <->  WhatsApp servers  <->  bridge (Node.js, 127.0.0.1:3001
 
 - `bridge/whatsapp-web/` is a small Node.js program. It keeps the linked-device session in
   `data/wa-auth/`, forwards each new one-to-one text message to Chulo at
-  `/internal/whatsapp-web/inbound`, and sends Chulo's replies (`/send`, `/send-image`).
+  `/internal/whatsapp-web/inbound`, and sends Chulo's replies (`/send`, `/send-image`,
+  `/send-poll`). A tap on a poll reaches the bridge as an encrypted vote; Baileys decrypts it with
+  the poll's secret and the bridge forwards it to Chulo as a `poll_vote` carrying the option's id
+  (for example `CAT:momo`) and its number.
 - Groups, status updates, broadcasts, channels, reactions and your own messages are ignored. Photos,
   voice notes and stickers get the usual "I can only read text" reply.
 - Both programs listen only on `127.0.0.1`, and they share a secret, `BRIDGE_TOKEN`. The `/internal`
@@ -191,6 +238,8 @@ run it from a Terminal where `node --version` works. Force it on or off with
 | Bridge log: `logged this device out` | You removed the device on the phone, or WhatsApp unlinked it. The bridge clears `data/wa-auth/` and shows a new QR. |
 | Bridge log: `Another bridge or WhatsApp Web session took over` | Only one bridge may run. Stop the other copy (for example `make bridge` in another Terminal while the LaunchAgent runs), then restart. |
 | `cannot listen on port 3001` | Another bridge is already running, or change `BRIDGE_PORT` and `BRIDGE_URL`. |
+| Customers see numbered menus, not polls | Restart the bridge after updating (the bot falls back to numbers while the bridge has no `/send-poll`), and check `WHATSAPP_WEB_POLLS=true`. |
+| Taps on a poll do nothing | The poll is older than 24 hours or `data/wa-polls.json` was deleted: the customer types the number or *menu*. Bridge log level `debug` shows "vote on an unknown or expired poll". |
 | The number was banned | Stop the bridge, delete `data/wa-auth/`, and either link another spare number or switch back to the Cloud API. Do not keep re-linking banned numbers. |
 
 To unlink completely: stop the bridge, remove the device in WhatsApp > Linked devices, delete

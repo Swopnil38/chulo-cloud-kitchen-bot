@@ -33,7 +33,7 @@ SPEC: dict[str, tuple[str, ...]] = {
     "generic_error": (), "closed_now": ("hours",),
     # numbered menus
     "reply_hint": (), "reply_hint_back": (), "qty_hint": ("choices",),
-    "qty_hint_remove": ("choices",), "or_word": (),
+    "qty_hint_remove": ("choices",), "or_word": (), "poll_question": (),
     # menu
     "menu_header": (), "menu_text": (), "menu_list_button": (),
     "category_row": ("count", "price"), "items_text": (), "items_list_button": (),
@@ -89,6 +89,10 @@ SPEC: dict[str, tuple[str, ...]] = {
     "handoff": ("minutes",), "handoff_call": ("phone",), "handoff_closed": ("hours",),
     "handoff_cancel": ("ref", "contact"), "handoff_cancel_claimed": ("ref", "contact"),
     "contact_call": ("phone",), "contact_staff": (),
+    # tap-to-order page
+    "web_order_link": ("url", "valid"), "web_order_hours": ("hours",),
+    "web_order_minutes": ("minutes",), "web_order_empty": (), "web_order_failed": (),
+    "web_order_expired": (), "web_order_placed": ("ref",),
 }
 
 # labels shown on buttons / list buttons: WhatsApp cuts them at 20 characters

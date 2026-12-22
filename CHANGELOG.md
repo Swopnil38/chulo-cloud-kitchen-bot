@@ -15,12 +15,35 @@ and the project uses [Semantic Versioning](https://semver.org/).
   preview image so shared links look right on WhatsApp and Facebook, cached for 60 seconds.
 - `/privacy` shows `PRIVACY.md` on your own domain (use it as the privacy policy URL in Meta).
 - Setting `KITCHEN_TAGLINE` (one line under the kitchen name on the home page).
+- **Tap-to-order page** (`/o/<personal link>`). The WhatsApp welcome and menu now start with the
+  customer's own link to a phone-first menu: category tabs, + / - buttons, a docked order slip with
+  the total, delivery fee, free-delivery progress and minimum order, then a checkout step with name,
+  phone and address filled in for returning customers, a note and the enabled payment methods. The
+  order goes through the same checkout as the chat (opening hours, minimum, confirm once, COD
+  confirmed at once, eSewa/Khalti pay links, Fonepay QR), the receipt shows on the page and in the
+  WhatsApp chat, and *status* / *cancel* work as usual. Customers type *link* for a fresh one.
+  Links are HMAC-signed for one customer, expire after 2 hours (`WEB_ORDER_LINK_MINUTES`) and place
+  at most one order; posts need the page's form key and a same-site origin, are rate limited, and
+  prices always come from the menu. Works without JavaScript as a plain form. New settings
+  `WEB_ORDER_ENABLED`, `WEB_ORDER_CHANNELS`, `WEB_ORDER_SECRET` (setup fills it in; empty = derived
+  from `APP_SECRET_KEY`), `WEB_ORDER_LINK_MINUTES`; new `web_order_*` keys in `data/messages.yaml`.
+- **Tap-to-choose polls on the WhatsApp web bridge** (`WHATSAPP_WEB_POLLS=true`, default). A choice
+  of 2 to 12 options is sent as a WhatsApp poll after the message text; the customer taps an option
+  and the bridge passes the tap on as that option. Typed numbers still work. The bridge has a new
+  `POST /send-poll` and keeps the polls it sent (options and their secret) in `data/wa-polls.json`
+  for 24 hours (`BRIDGE_POLL_TTL_HOURS`), so taps are understood after a restart. New message key
+  `poll_question`.
 
 ### Changed
 
 - The tunnel guard and `deploy/cloudflared/config.example.yml` also expose `/`, `/privacy` and
   `/static/og.png`; `/kitchen`, `/internal` and the rest of `/static` stay hidden. **Existing
   installs:** add the new rule to `deploy/cloudflared/config.yml` (docs/DEPLOYMENT.md, section 4.3).
+- The tunnel also exposes `/o/` (the tap-to-order page). **Existing installs:** change the first
+  ingress rule's path in `deploy/cloudflared/config.yml` to `^/(webhooks|pay|o)/.*`, then restart
+  cloudflared.
+- After updating, restart the bridge (`make bridge` or the LaunchAgent) so it can send polls. A bridge
+  that was not restarted keeps getting numbered menus.
 
 ## [0.3.0] - 2026-12-22
 

@@ -17,6 +17,7 @@ const transport = {
   status: () => ({ ...status }),
   sendText: async (jid, text) => { calls.push(['text', jid, text]); return 'OUT1' },
   sendImage: async (jid, image, caption) => { calls.push(['image', jid, image.length, caption]); return 'OUT2' },
+  sendPoll: async (jid, name, options) => { calls.push(['poll', jid, name, options]); return 'POLL1' },
   typing: async (jid, on) => { calls.push(['typing', jid, on]) },
 }
 const fetchImpl = async (url) => {
@@ -108,6 +109,30 @@ test('not linked: 503 and the QR page shows the code', async () => {
     status.connected = true
     status.qr = null
   }
+})
+
+test('send-poll sends a single-choice poll with option ids', async () => {
+  calls.length = 0
+  const r = await post('/send-poll', {
+    to: '9779800000006', name: 'Choose a category:', selectableCount: 1,
+    options: [{ name: '1. Momo', id: 'CAT:momo' }, { name: '2. Drinks', id: 'CAT:drinks' }, '0. Back'],
+  })
+  assert.equal(r.status, 200)
+  assert.deepEqual(await r.json(), { ok: true, id: 'POLL1' })
+  assert.deepEqual(calls.find((c) => c[0] === 'poll'), ['poll', '9779800000006@s.whatsapp.net',
+    'Choose a category:', [{ name: '1. Momo', id: 'CAT:momo' }, { name: '2. Drinks', id: 'CAT:drinks' },
+      { name: '0. Back', id: null }]])
+})
+
+test('send-poll refuses bad polls', async () => {
+  const to = '9779800000007'
+  assert.equal((await post('/send-poll', { to, name: 'Q', options: ['a', 'b'] }, null)).status, 403)
+  assert.equal((await post('/send-poll', { to, name: '', options: ['a', 'b'] })).status, 400)
+  assert.equal((await post('/send-poll', { to, name: 'Q', options: ['only one'] })).status, 400)
+  assert.equal((await post('/send-poll', { to, name: 'Q', options: ['a', 'a'] })).status, 400)
+  assert.equal((await post('/send-poll', { to, name: 'Q', options: ['a', 'b'], selectableCount: 2 })).status, 400)
+  const many = Array.from({ length: 13 }, (_, i) => `o${i}`)
+  assert.equal((await post('/send-poll', { to: '9779800000008', name: 'Q', options: many })).status, 400)
 })
 
 test('unknown paths 404', async () => {

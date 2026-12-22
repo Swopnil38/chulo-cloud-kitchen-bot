@@ -9,6 +9,11 @@ Customers can also open the kitchen's web address (for example `https://order.my
 the menu, prices, order hours and delivery charge, then tap **Order on WhatsApp**. That page updates by
 itself when the owner changes the menu and presses **Reload menu**; staff do not need to do anything.
 
+Customers on WhatsApp also get a **personal order link** when they say hi or ask for the menu. It
+opens a menu page on their phone where they tap + and -, then place the order. These orders arrive on
+the board and print exactly like chat orders; see
+[Orders from the tap-to-order page](#orders-from-the-tap-to-order-page).
+
 ---
 
 ## Opening the board
@@ -66,6 +71,22 @@ them at the right time.
 paid online, a red *CANCELLED AFTER PAYMENT - refund* alert appears so the owner refunds it.
 
 ---
+
+## Orders from the tap-to-order page
+
+Nothing changes for the kitchen: the order appears in the same lane, prints the same ticket and is
+written to the same Excel file. The customer gets the usual receipt in WhatsApp, and *status* and
+*cancel* in the chat work for it.
+
+What customers should know (tell them if they ask):
+
+* The link is theirs alone and works for **2 hours**. Typing **link** in the chat sends a new one.
+* One link places one order. Pressing *Place order* twice, or reloading, never orders twice; the page
+  shows the receipt instead.
+* Their name, phone and address are filled in from their last order; they can change them.
+* Prices and the total are always worked out by the bot from the menu, never taken from the page.
+* If the kitchen is closed, they can look at the menu but *Place order* is greyed out.
+* "This order link has expired": send *menu* in the chat for a new link.
 
 ## Confirming a Fonepay payment
 
