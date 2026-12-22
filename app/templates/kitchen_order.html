@@ -1,38 +1,89 @@
 {% extends "base.html" %}
+{% from "_macros.html" import chulo_mark %}
 {# same-origin: under no-referrer browsers send `Origin: null` and the CSRF check fails #}
 {% block referrer %}same-origin{% endblock %}
+{% block color_scheme %}dark{% endblock %}
+{% block theme_color %}#1c1714{% endblock %}
 {% block title %}{{ card.order.order_ref }} - {{ kitchen_name }}{% endblock %}
+{% block body_class %}board detail{% endblock %}
 {% block css %}
-  .wrap { max-width: 760px; margin: 0 auto; padding: 16px; }
-  .back { display: inline-grid; place-items: center; min-height: 44px; padding: 0 14px;
-          border-radius: var(--radius-s); background: var(--paper); text-decoration: none;
-          font-weight: 600; color: var(--ink); }
-  .sheet { background: var(--paper); border-radius: var(--radius-m); padding: 20px; margin-top: 14px;
-           border-top: 8px solid var(--flagblue); }
-  h1 { font-family: var(--cond); font-size: 2.4rem; margin: 0; line-height: 1; }
-  .sub { color: var(--ink-soft); margin: 6px 0 16px; }
-  .alert { background: var(--crimson); color: #fff; padding: 8px 12px; border-radius: var(--radius-s);
+  body.detail { min-height: 100vh; background: var(--soot); color: var(--paper); }
+  .wrap { max-width: 800px; margin: 0 auto; padding: 16px 16px 40px; }
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-family: var(--cond);
+           font-weight: 700; font-size: 1.15rem; color: var(--smoke); }
+  .back { display: inline-flex; align-items: center; min-height: 48px; padding: 0 18px;
+          border-radius: var(--radius-s); border: 1px solid var(--smoke); color: var(--paper);
+          text-decoration: none; font-weight: 600; }
+  .back:hover { background: var(--hearth-2); }
+  .sheet { position: relative; background: var(--paper); color: var(--ink);
+           border-radius: 0 0 var(--radius-m) var(--radius-m); padding: 22px 24px 26px;
+           margin-top: 22px; box-shadow: inset 8px 0 0 var(--lane, var(--unfired)),
+                                         0 24px 48px -28px rgba(0, 0, 0, .9); }
+  .sheet::before { content: ""; position: absolute; left: 0; right: 0; top: -7px; height: 7px;
+    background: radial-gradient(circle at 6px -1px, transparent 6px, var(--paper) 6.5px) 0 0 / 12px 7px repeat-x; }
+  .sheet[data-s=confirmed] { --lane: var(--turmeric); }
+  .sheet[data-s=preparing] { --lane: var(--ember); }
+  .sheet[data-s=ready], .sheet[data-s=delivered] { --lane: var(--leaf); }
+  .sheet[data-s=out_for_delivery] { --lane: #5560b8; }
+  .sheet[data-s=cancelled] { --lane: var(--red-hot); }
+  .sheet a { color: var(--clay-deep); }
+  .title { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+           gap: 6px 16px; }
+  h1 { font-family: var(--cond); font-size: 2.8rem; margin: 0; line-height: 1; font-weight: 700;
+       letter-spacing: -.01em; }
+  .status { font-family: var(--cond); font-weight: 700; font-size: 1.1rem; padding: 4px 12px;
+            border-radius: 999px; background: var(--lane, var(--unfired)); color: var(--ink); }
+  .sheet[data-s=ready] .status, .sheet[data-s=delivered] .status,
+  .sheet[data-s=out_for_delivery] .status, .sheet[data-s=cancelled] .status { color: #fff; }
+  .sub { color: var(--ink-soft); margin: 8px 0 18px; }
+  .alert { background: var(--red-hot); color: #fff; padding: 8px 12px; border-radius: var(--radius-s);
            font-weight: 700; margin: 0 0 12px; display: flex; flex-wrap: wrap; gap: 8px;
            justify-content: space-between; align-items: center; }
   .alert form { margin: 0; }
   .alert button { min-height: 44px; padding: 0 14px; border: 0; border-radius: var(--radius-s);
-                  background: #fff; color: var(--crimson); font: inherit; font-weight: 700;
-                  cursor: pointer; }
-  table { width: 100%; border-collapse: collapse; margin: 8px 0 18px; }
-  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--steel); vertical-align: top; }
+                  background: #fff; color: var(--red-hot); font-weight: 700; cursor: pointer; }
+  .badge-handoff { display: inline-block; background: var(--clay); color: #fff; font-weight: 700;
+                   font-size: .85rem; padding: 4px 10px; border-radius: 4px; margin: 0 0 12px; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0 22px; }
+  th, td { text-align: left; padding: 9px 6px; border-bottom: 1px dashed var(--paper-edge);
+           vertical-align: top; }
+  thead th { color: var(--ink-soft); font-weight: 600; font-size: .9rem;
+             border-bottom: 2px solid var(--paper-edge); }
   td.r, th.r { text-align: right; }
-  h2 { font-family: var(--cond); font-size: 1.3rem; margin: 18px 0 4px; }
-  dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
+  tr.total th { font-family: var(--cond); font-size: 1.35rem; border-bottom: 0;
+                border-top: 2px solid var(--ink); }
+  h2 { font-family: var(--cond); font-size: 1.35rem; margin: 26px 0 6px; }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 18px; margin: 0; }
   dt { color: var(--ink-soft); }
-  dd { margin: 0; }
+  dd { margin: 0; font-weight: 500; }
   .scroll { overflow-x: auto; }
+  .scroll table { font-size: .92rem; white-space: nowrap; }
+  .none { color: var(--ink-soft); }
+  @media (max-width: 520px) {
+    .sheet { padding: 18px 16px 20px 20px; }
+    h1 { font-size: 2.3rem; }
+    dl { grid-template-columns: 1fr; gap: 2px; }
+    dd { margin-bottom: 8px; }
+  }
+  @media print {
+    .bar { display: none; }
+    .sheet { box-shadow: none; margin: 0; }
+  }
 {% endblock %}
 {% block body %}{% set o = card.order %}
 <div class="wrap">
-  <a class="back" href="/kitchen#o{{ o.id }}">Back to board</a>
-  <article class="sheet">
-    <h1>{{ o.order_ref }}</h1>
-    <p class="sub">{{ card.status_label }}, placed {{ created }} via {{ channel_names.get(o.channel.value, o.channel.value) }}</p>
+  <div class="bar">
+    <a class="back" href="/kitchen#o{{ o.id }}">Back to board</a>
+    <span class="brand">{{ chulo_mark(26) }}{{ kitchen_name }}</span>
+  </div>
+  <article class="sheet" data-s="{{ o.status.value }}">
+    <div class="title">
+      <h1>{{ o.order_ref }}</h1>
+      <span class="status">{{ card.status_label }}</span>
+    </div>
+    <p class="sub">Placed {{ created }} via {{ channel_names.get(o.channel.value, o.channel.value) }}</p>
+    {% if o.handoff %}<span class="badge-handoff">Wants to talk to staff</span>{% endif %}
     {% if o.payment_alert %}<div class="alert"><span>{{ o.payment_alert }}</span>
       <form method="post" action="/kitchen/orders/{{ o.id }}/clear-alert"><button type="submit">Clear alert</button></form></div>{% endif %}
     {% if o.print_error %}<div class="alert"><span>Print failed: {{ o.print_error }}</span>
@@ -42,7 +93,7 @@
       <tbody>
       {% for ln in o.lines %}<tr><td>{{ ln.name }}</td><td class="r num">{{ ln.qty }}</td><td class="r num">{{ "{:,}".format(ln.unit_price) }}</td><td class="r num">{{ "{:,}".format(ln.line_total) }}</td></tr>{% endfor %}
       <tr><td colspan="3">Delivery</td><td class="r num">{{ "{:,}".format(o.delivery_fee) }}</td></tr>
-      <tr><th colspan="3">Total (Rs)</th><th class="r num">{{ "{:,}".format(o.total) }}</th></tr>
+      <tr class="total"><th colspan="3">Total (Rs)</th><th class="r num">{{ "{:,}".format(o.total) }}</th></tr>
       </tbody>
     </table>
     <dl>
@@ -62,7 +113,7 @@
       {% for p in payments %}<tr><td>{{ p.provider }}</td><td>{{ p.ref }}</td><td>{{ p.txn }}</td><td class="r num">{{ "{:,}".format(p.amount) }}</td><td>{{ p.status }}</td><td>{{ p.created }}</td><td>{{ p.verified }}</td></tr>{% endfor %}
       </tbody>
     </table></div>
-    {% else %}<p>No online payment attempts.</p>{% endif %}
+    {% else %}<p class="none">No online payment attempts.</p>{% endif %}
   </article>
 </div>
 {% endblock %}
