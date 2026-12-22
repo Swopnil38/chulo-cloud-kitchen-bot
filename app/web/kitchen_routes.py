@@ -20,9 +20,11 @@ from sqlalchemy import select
 
 from app.container import Container
 from app.contracts import Channel, OrderStatus, OrderView, PaymentMethod, PaymentStatus
+from app.core import messages
 from app.core.clock import local_day_bounds_utc, to_local, utcnow
 from app.core.menu import Menu, MenuError
 from app.core.orders import InvalidTransition, OrderNotFound
+from app.db import repo
 from app.db.models import Order
 from app.kitchen.excel import ExcelLocked, ExcelLog
 from app.kitchen.ticket import METHOD_LABEL
@@ -199,6 +201,35 @@ async def llm_status(c: Container) -> str:
     return await _cached(f"llm:{id(llm)}", 60, probe)
 
 
+@dataclass(frozen=True, slots=True)
+class Link:
+    """WhatsApp link indicator on the board header."""
+    state: str   # ok | warn | bad | off
+    text: str
+
+
+async def whatsapp_link(c: Container) -> Link:
+    """Is WhatsApp reachable? For the web bridge, ask its local /health (cached 15 s)."""
+    s = c.settings
+    if not s.whatsapp_enabled:
+        return Link("off", "off")
+    if not s.whatsapp_web_bridge:
+        return Link("ok", "Cloud API")
+    base = s.bridge_url.rstrip("/")
+
+    async def probe() -> str:
+        resp = await c.http.get(f"{base}/health", timeout=2)
+        data = resp.json() if resp.status_code == 200 else {}
+        return "connected" if data.get("connected") else "not linked"
+
+    value = await _cached(f"bridge:{base}", 15, probe)
+    if value == "connected":
+        return Link("ok", "connected")
+    if value == "not linked":
+        return Link("warn", "not linked - scan the QR")
+    return Link("bad", "bridge not running")
+
+
 def _redirect(msg: str | None = None, err: str | None = None, to: str = "/kitchen") -> Response:
     params = []
     if msg:
@@ -233,6 +264,7 @@ async def board(c: ContainerDep, request: Request,
     alerts = [cd for cd in cards if cd.order.payment_alert or cd.order.print_error
               or cd.badge.tone == "claimed"]
     count, revenue = c.orders.today_stats()
+    handoffs = _handoff_rows(c, now)
     budget = [b for b in c.budget.status() if b.channel is Channel.WHATSAPP]
     return c.templates.TemplateResponse(request, "kitchen.html", {
         "kitchen_name": s.kitchen_name,
@@ -241,6 +273,7 @@ async def board(c: ContainerDep, request: Request,
         "columns": columns,
         "done": done,
         "alerts": alerts,
+        "handoffs": handoffs,
         "count": count,
         "revenue": revenue,
         "printer": await printer_status(c),
@@ -248,12 +281,39 @@ async def board(c: ContainerDep, request: Request,
         "llm": await llm_status(c),
         "budget": budget[0] if budget else None,
         "whatsapp_enabled": s.whatsapp_enabled,
+        "whatsapp_link": await whatsapp_link(c),
+        "whatsapp_metered": s.whatsapp_metered,
         "menu_version": c.menu.version,
         "month": f"{today:%Y-%m}",
         "clock": to_local(now, s.timezone).strftime("%H:%M"),
         "msg": (msg or "")[:200],
         "err": (err or "")[:200],
     }, headers=PAGE_HEADERS)
+
+
+@dataclass(frozen=True)
+class HandoffRow:
+    session_id: int
+    label: str
+    since: str
+    link: str | None
+
+
+def _handoff_rows(c: Container, now: datetime) -> list[HandoffRow]:
+    """Customers who typed *staff*: the bot is quiet in their chat until staff turn it on."""
+    tz = c.settings.timezone
+    with c.session_factory() as db:
+        handoffs = repo.active_handoffs(db, now)
+    rows = []
+    for h in handoffs:
+        phone = h.phone or (h.user_id if h.user_id.isdigit() else None)
+        link = (f"https://wa.me/{h.user_id}" if h.channel is Channel.WHATSAPP
+                and h.user_id.isdigit() else None)
+        label = f"{h.name} ({phone})" if phone else h.name
+        since = to_local(h.since, tz).strftime("%H:%M") if h.since else ""
+        rows.append(HandoffRow(h.session_id, f"{CHANNEL_NAMES.get(h.channel, h.channel)}: "
+                               f"{label}", since, link))
+    return rows
 
 
 @router.get("/orders/{order_id}")
@@ -368,14 +428,29 @@ async def reprint(c: ContainerDep, order_id: int) -> Response:
     return _redirect(err=f"{o.order_ref}: print failed - {result.print_error or 'unknown'}")
 
 
+@router.post("/handoffs/{session_id}/resume", dependencies=csrf)
+async def resume_bot(c: ContainerDep, session_id: int) -> Response:
+    """Staff finished talking to the customer: the bot answers that chat again."""
+    with c.session_factory() as db, db.begin():
+        ended = repo.end_handoff(db, session_id)
+    if not ended:
+        return _redirect(err="That chat is not waiting for staff any more.")
+    return _redirect(msg="Bot is answering that customer again.")
+
+
 @router.post("/menu/reload", dependencies=csrf)
 async def reload_menu(c: ContainerDep) -> Response:
     try:
         menu = Menu.load(c.settings.menu_file)
     except (MenuError, OSError) as exc:
         return _redirect(err=f"Menu not loaded, old menu kept: {exc}")
+    try:
+        wording = messages.Messages.load(c.settings.messages_file)
+    except messages.MessagesError as exc:
+        return _redirect(err=f"Messages not loaded, old wording kept: {str(exc)[:150]}")
     c.reload_menu(menu)
-    return _redirect(msg=f"Menu reloaded (version {menu.version})")
+    messages.install(wording)
+    return _redirect(msg=f"Menu and messages reloaded (version {menu.version})")
 
 
 def _month_orders(c: Container, year: int, month: int) -> list[OrderView]:

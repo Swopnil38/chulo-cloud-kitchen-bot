@@ -19,7 +19,7 @@ RUN pip install --upgrade pip && pip install .
 
 COPY app ./app
 COPY scripts ./scripts
-COPY data/menu.yaml data/faq.md ./defaults/
+COPY data/menu.yaml data/faq.md data/messages.yaml ./defaults/
 RUN pip install --no-deps . \
     && useradd --create-home --uid 1000 kitchen \
     && mkdir -p /app/data \
@@ -32,5 +32,5 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
     CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=4).status == 200 else 1)"
 
-# Copy the sample menu/FAQ into an empty data volume, then start (one worker, always)
-CMD ["sh", "-c", "for f in menu.yaml faq.md; do [ -f data/$f ] || cp defaults/$f data/$f; done; exec python -m scripts.serve"]
+# Copy the sample menu/FAQ/messages into an empty data volume, then start (one worker, always)
+CMD ["sh", "-c", "for f in menu.yaml faq.md messages.yaml; do [ -f data/$f ] || cp defaults/$f data/$f; done; exec python -m scripts.serve"]

@@ -217,3 +217,52 @@ Short records of choices made where the docs were silent or ambiguous. Newest at
 - **Link previews never start a payment** (release QA): `/pay/{esewa,khalti}/start` answers known
   preview fetchers (`facebookexternalhit`, `meta-externalagent`, `WhatsApp/`, Telegram, Slack ...)
   with a neutral page and creates no attempt and no Khalti session. In-app browsers are not matched.
+
+## WhatsApp web bridge
+
+- **Provider setting, not a new channel.** `WHATSAPP_PROVIDER=cloud_api|web_bridge` swaps the adapter
+  behind `Channel.WHATSAPP` (`build_adapters`). The engine's WhatsApp features ("Use this number",
+  `NOTIFY_STATUSES_WHATSAPP`, kitchen labels) keep working, and customers keep the same id (phone
+  digits, as the Cloud API's `wa_id`), so saved details survive a switch in either direction. A
+  separate `Channel` value would have needed changes in every per-channel table for no gain.
+- **Free means unmetered.** `Settings.whatsapp_metered` is false for the bridge: no billable rows,
+  no lean mode, no hard stop and no 24 hour window check in the registry. The kitchen board shows
+  WhatsApp like Messenger (count only).
+- **Meta's `/webhooks/whatsapp` answers 404 in bridge mode** (`ChannelAdapter.meta_webhook = False`);
+  inbound arrives at `/internal/whatsapp-web/inbound`, which needs `X-Bridge-Token`, a loopback client
+  address and no `CF-Connecting-IP` (the tunnel guard already hides `/internal`).
+- **Message ids are prefixed `waweb.`** before the idempotency check, so they can never collide with
+  Cloud API `wamid.` ids.
+- **Numbered menus everywhere, except quantities.** The engine maps typed `1`..`10` to the last options
+  shown, but in `CHOOSE_QTY` a typed number is a quantity. Quantity options are therefore rendered as a
+  hint ("Reply with a number (1, 2 or 3), or 0 to remove") instead of numbered rows.
+- **Images by app path.** `image_path` values like `/pay/fonepay/qr.png` are sent to the bridge as a URL
+  path; the bridge fetches them from `CHULO_URL` (default `http://127.0.0.1:APP_PORT`), so no public
+  URL is needed. Local `path` values must stay inside the repo folder.
+- **Bridge reads `.env` itself** (environment variables win), like the Python app, so the LaunchAgent
+  and systemd unit need no environment block. It always binds `127.0.0.1`; there is no host setting.
+- **Baileys pinned exactly** (7.2.4) with a committed `package-lock.json`; the doctor and the bridge
+  require Node.js 20+ (Baileys' own engine requirement).
+
+## Customer wording and WhatsApp polish
+
+- **Wording in `data/messages.yaml`, layout in code.** `app/core/messages.py` holds `SPEC` (every key
+  and the placeholders it may use); `app/core/text.py` assembles receipts and carts from those pieces.
+  The file is validated strictly at startup, by the doctor and by `seed --check-messages` (missing or
+  unknown keys, unknown placeholders, `{x.attr}` / format specs, button labels over 20 characters).
+  **Reload menu** on the board reloads it too and keeps the old wording when the new file is invalid.
+  A module-level catalog (`messages.install`) keeps the many `text.*` call sites unchanged.
+- **0 = back.** The web bridge numbers Back as `0` and the other options `1..9`; the engine maps a typed
+  `0` to `NAV:back` when that option was shown, otherwise to the category menu. Quantities keep `0` as a
+  number (remove). Typed `10` still selects Back, so old habits keep working.
+- **Descriptions on a second line** in bridge menus: one-line rows wrapped badly on phones.
+- **Receipts drop the payment-status line** and say the payment once, in words ("please keep Rs 590
+  ready for the rider" / "Payment received: Rs 1,060 by eSewa").
+- **Returning customers** get three choices: same address, new address (keeps name and phone), or
+  change name/phone.
+- **Handoff on the board.** `handoff_since` is stored next to `handoff_until` in the session context;
+  `repo.active_handoffs` scans sessions whose context mentions a handoff (a handful at most), so no
+  migration was needed. **Bot back on** removes both keys. The template change is one small block in
+  the existing alerts area.
+- **Golden transcripts** (`tests/fixtures/transcripts/`) record two whole bridge orders; a wording
+  change shows as a readable diff and is refreshed with `UPDATE_GOLDEN=1`.

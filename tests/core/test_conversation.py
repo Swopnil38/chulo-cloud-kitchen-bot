@@ -117,7 +117,8 @@ async def test_full_cod_order_by_payloads(chat: Chat, container, sink) -> None:
         assert 1 <= len(replies) <= 2
         sent += len(replies)
     assert chat.state is ConvState.ORDER_PLACED
-    assert "Please pay Rs 540 on delivery" in chat.text_out
+    assert "Order confirmed" in chat.text_out
+    assert "please keep *Rs 540* ready" in chat.text_out
     [order] = _orders(container)
     assert order.status is OrderStatus.CONFIRMED
     assert order.payment_status is PaymentStatus.COD_DUE
@@ -134,7 +135,7 @@ async def test_full_cod_order_by_payloads(chat: Chat, container, sink) -> None:
 async def test_full_order_by_typed_numbers_on_messenger(container) -> None:
     chat = Chat(container, channel=Channel.MESSENGER, user_id="psid-1")
     await chat.text("namaste")
-    assert chat.option_ids == ["MENU"]
+    assert chat.option_ids == ["MENU", "HANDOFF"]
     await chat.text("1")                       # View Menu
     assert chat.state is ConvState.BROWSE_CATEGORIES
     await chat.text("1")                       # Momo
@@ -167,7 +168,7 @@ async def test_nlu_add_items_shortcut(core) -> None:
     chat = Chat(core(nlu=nlu))
     replies = await chat.text("2 chicken momo and 1 coke")
     assert chat.state is ConvState.CART_REVIEW
-    assert replies[0].text.startswith("Added 2 x Chicken Steam Momo, 1 x Coke 500ml.")
+    assert replies[0].text.startswith("✅ Added 2 × Chicken Steam Momo, 1 × Coke 500ml.")
     assert "Rs 620" in replies[0].text
     assert chat.option_ids == ["CART:checkout", "CART:add_more", "CART:edit", "CART:clear"]
     assert [(ln.code, ln.qty) for ln in chat.cart.lines] == [("MOMO-CHK-STEAM", 2),
@@ -182,8 +183,9 @@ async def test_saved_details_shortcut(chat: Chat) -> None:
     await _fill_cart(chat, "DRK-LASSI", 3)
     await chat.tap("CART:checkout")
     assert chat.state is ConvState.CONFIRM_DETAILS
-    assert "Sita Sharma, 9800000001, Baneshwor" in chat.text_out
-    assert chat.option_ids == ["DETAILS:use_saved", "DETAILS:change"]
+    assert "Deliver to *Baneshwor" in chat.text_out
+    assert "Sita Sharma · 9800000001" in chat.text_out
+    assert chat.option_ids == ["DETAILS:use_saved", "DETAILS:new_address", "DETAILS:change"]
     await chat.tap("DETAILS:use_saved")
     assert chat.state is ConvState.CHOOSE_PAYMENT
     await chat.tap("PAY:cod")
@@ -263,10 +265,10 @@ async def test_cart_edit_line_set_and_remove(chat: Chat) -> None:
     await chat.tap("CART:edit")
     assert chat.state is ConvState.EDIT_CART
     assert chat.option_ids == ["LINE:MOMO-CHK-STEAM", "LINE:DRK-LASSI", "NAV:back"]
-    assert chat.last[0].options[0].description == "x2 · Rs 440"
+    assert chat.last[0].options[0].description == "×2 · Rs 440"
     await chat.tap("LINE:DRK-LASSI")
     assert chat.option_ids == ["QTY:1", "QTY:2", "QTY:0"]
-    assert "(now 3)" in chat.text_out
+    assert "You have 3 now" in chat.text_out
     await chat.text("5")                       # typed number = quantity, not option index
     assert chat.cart.qty_of("DRK-LASSI") == 5
     assert chat.state is ConvState.CART_REVIEW
@@ -413,7 +415,7 @@ async def test_awaiting_payment_reminder_rebuilds_link(pchat: Chat) -> None:
     await pchat.tap("CONFIRM:yes")
     await pchat.text("hmm what now")
     assert pchat.state is ConvState.AWAITING_PAYMENT
-    assert "waiting for payment" in pchat.text_out
+    assert "waiting for your payment" in pchat.text_out
     assert pchat.last[0].url_button is not None
 
 
@@ -619,14 +621,14 @@ async def test_unknown_text_gives_state_hint(chat: Chat) -> None:
     await chat.text("Sita Sharma")
     await chat.text("my number is secret")
     assert chat.state is ConvState.ASK_PHONE
-    assert "valid Nepali mobile number" in chat.text_out
+    assert "Nepali mobile number" in chat.text_out
     await chat.text("12345")
     assert chat.state is ConvState.ASK_PHONE
 
 
 async def test_unknown_text_in_idle_greets(chat: Chat) -> None:
     await chat.text("asdfgh")
-    assert "Namaste" in chat.text_out and chat.option_ids == ["MENU"]
+    assert "Namaste" in chat.text_out and chat.option_ids == ["MENU", "HANDOFF"]
 
 
 async def test_short_address_rejected(chat: Chat) -> None:
@@ -723,7 +725,7 @@ async def test_profile_name_used_in_greeting(chat: Chat) -> None:
     await chat.send(IncomingMessage(channel=Channel.WHATSAPP, user_id=chat.user_id,
                                     message_id="p1", kind="text", text="hi",
                                     profile_name="Maya Tamang"))
-    assert chat.text_out.startswith("Namaste Maya!")
+    assert chat.text_out.startswith("Namaste Maya 🙏")
 
 
 def test_check_messages_detects_violations() -> None:
@@ -775,7 +777,7 @@ async def test_typed_add_reports_real_quantity_when_capped(core) -> None:
     await chat.text("15 chicken momo")
     await chat.text("15 chicken momo")
     assert chat.cart.qty_of("MOMO-CHK-STEAM") == 20
-    assert chat.last[0].text.startswith("Added Chicken Steam Momo (now 20, max 20).")
+    assert chat.last[0].text.startswith("✅ Added Chicken Steam Momo (now 20, max 20).")
 
 
 async def test_cancel_after_fonepay_claim_keeps_order_for_staff(pchat: Chat,

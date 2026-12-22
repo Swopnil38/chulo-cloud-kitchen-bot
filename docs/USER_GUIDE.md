@@ -29,7 +29,7 @@ The board only works inside the kitchen. It cannot be opened from the internet, 
 | *Printer: ok* | The ticket printer is ready. Red = there is a problem (see below) |
 | *Assistant: ...* | The AI helper that reads typed messages. If it says *not reachable*, ordering still works with buttons |
 | *WhatsApp 120 of 1000* | Free WhatsApp replies used this month. From 800 it shows a warning; at 1,000 the bot sends fewer messages (*lean mode*) |
-| **Reload menu** | Press after the owner changes the menu file |
+| **Reload menu** | Press after the owner changes the menu file or the bot's messages |
 | **Download Excel** | Pick a month, then press it: makes a copy of that month's orders for you to open (see [Excel files](#excel-files)) |
 
 **Columns** (left to right)
@@ -85,6 +85,25 @@ cancelled automatically: staff decide.
   printer (paper, power, cable), then press **Reprint**.
 * To print a ticket again for any order (e.g. a second copy for the rider), press **Reprint** on the card.
 * The order is never lost when printing fails: it is still on the board and in Excel.
+
+---
+
+## A customer wants staff
+
+When a customer types **staff** (or *talk to staff*, *human*, *call me*), the bot tells them someone
+will reply and then **stays quiet in that chat** for 30 minutes (`HANDOFF_MINUTES`). A yellow
+**Wants staff since 12:05: WhatsApp: Sita (9779800000001)** bar appears at the top of the board.
+
+1. Reply to the customer yourself:
+   * **WhatsApp web bridge**: on the kitchen phone, open the chat in the normal WhatsApp app and type.
+     The bot does not answer while you talk.
+   * **Official WhatsApp Cloud API**: the bot's number cannot be used from the phone app. Call the
+     customer on the number shown in the bar.
+   * **Messenger / Instagram**: reply from the Page inbox (Meta Business Suite).
+2. When you are done, press **Bot back on**. The bot answers that customer again.
+
+If you forget, the bot comes back by itself after 30 minutes, or as soon as the customer types
+**menu**. Their cart is kept.
 
 ---
 

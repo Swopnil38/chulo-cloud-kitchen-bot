@@ -6,7 +6,8 @@
 #   scripts/setup.sh --prod     # runtime packages only (no test tools)
 #
 # Steps: find Python 3.11+, create .venv, install packages, create .env (random secrets),
-# load demo data into a NEW database, validate the menu, run the doctor.
+# load demo data into a NEW database, validate the menu, install the WhatsApp web bridge's
+# Node packages when WHATSAPP_PROVIDER=web_bridge, run the doctor.
 # Safe to run again: it never overwrites .env values or an existing database.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -19,7 +20,7 @@ for arg in "$@"; do
     --no-seed) SEED=0 ;;
     --prod) EXTRAS="." ;;
     -y|--yes) ;;  # accepted for scripts; setup never prompts
-    -h|--help) sed -n '2,11p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,12p' "$0"; exit 0 ;;
     *) echo "Unknown option: $arg" >&2; exit 2 ;;
   esac
 done
@@ -72,6 +73,22 @@ elif [ "$SEED" = "1" ]; then
 else
   "$VPY" -c 'from app.config import get_settings; from app.db.base import init_db, make_engine; e = make_engine(get_settings().database_url); init_db(e); e.dispose()'
   echo "Empty database created"
+fi
+
+PROVIDER="$("$VPY" -c 'from app.config import get_settings; print(get_settings().whatsapp_provider)')"
+if [ "$PROVIDER" = "web_bridge" ]; then
+  step "WhatsApp web bridge (Node.js 20+)"
+  if command -v node >/dev/null 2>&1 && \
+     node -e 'process.exit(+process.versions.node.split(".")[0] >= 20 ? 0 : 1)'; then
+    echo "Using Node.js $(node --version)"
+    (cd bridge/whatsapp-web && npm ci --omit=dev --no-audit --no-fund)
+    echo "Start it with: make bridge   (then scan the QR: make bridge-qr)"
+  else
+    echo "Node.js 20 or newer is needed for WHATSAPP_PROVIDER=web_bridge." >&2
+    echo "  Download the macOS installer (.pkg) from https://nodejs.org/en/download" >&2
+    echo "  (no Homebrew needed), then run scripts/setup.sh again." >&2
+    echo "  Steps: docs/WHATSAPP_WEB_BRIDGE.md" >&2
+  fi
 fi
 
 step "Doctor"

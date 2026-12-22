@@ -3,14 +3,17 @@
     python -m scripts.doctor [--offline] [--env .env]
 
 Checks: Python version, .env, configuration, menu, database, Excel folder, printer, AI model
-(Ollama), payments, Meta tokens for each enabled channel, public URL / Cloudflare tunnel.
+(Ollama), payments, Meta tokens for each enabled channel, the WhatsApp web bridge (when
+WHATSAPP_PROVIDER=web_bridge), public URL / Cloudflare tunnel.
 Exit code 1 when any check FAILs (WARN does not fail).
 """
 from __future__ import annotations
 
 import argparse
 import os
+import re
 import shutil
+import subprocess
 import sys
 import tempfile
 from collections.abc import Callable, Sequence
@@ -74,8 +77,8 @@ def check_secrets(settings) -> list[Check]:
 def check_meta_channels(settings) -> list[Check]:
     """One row per channel: SKIP when disabled, FAIL when enabled with missing values."""
     rows: list[Check] = []
-    enabled_any = settings.messenger_enabled or settings.instagram_enabled \
-        or settings.whatsapp_enabled
+    whatsapp_cloud = settings.whatsapp_enabled and not settings.whatsapp_web_bridge
+    enabled_any = settings.messenger_enabled or settings.instagram_enabled or whatsapp_cloud
     if enabled_any:
         rows.append(Check("META_VERIFY_TOKEN", PASS, "set") if settings.meta_verify_token else
                     Check("META_VERIFY_TOKEN", FAIL, "empty: Meta cannot verify the webhook",
@@ -95,6 +98,9 @@ def check_meta_channels(settings) -> list[Check]:
     ]
     for name, enabled, needs in channels:
         label = f"Meta: {name}"
+        if name == "WhatsApp" and settings.whatsapp_web_bridge:
+            rows.append(Check(label, SKIP, "WHATSAPP_PROVIDER=web_bridge (see the bridge rows)"))
+            continue
         if not enabled:
             rows.append(Check(label, SKIP, "disabled"))
             continue
@@ -104,6 +110,71 @@ def check_meta_channels(settings) -> list[Check]:
                               "See docs/META_SETUP.md"))
         else:
             rows.append(Check(label, PASS, "enabled, tokens present"))
+    return rows
+
+
+BRIDGE_DIR = ROOT / "bridge" / "whatsapp-web"
+BRIDGE_DOC = "docs/WHATSAPP_WEB_BRIDGE.md"
+
+
+def node_major(which: Callable[[str], str | None] = shutil.which) -> int | None:
+    """Major version of the `node` on PATH, or None when it is missing or broken."""
+    node = which("node")
+    if not node:
+        return None
+    try:
+        res = subprocess.run([node, "--version"], capture_output=True, text=True, timeout=5,
+                             check=False)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    m = re.match(r"v(\d+)\.", res.stdout.strip())
+    return int(m.group(1)) if m else None
+
+
+def check_whatsapp_bridge(settings, http: httpx.Client | None, offline: bool, *,
+                          node_version: Callable[[], int | None] = node_major,
+                          bridge_dir: Path = BRIDGE_DIR) -> list[Check]:
+    """Rows for WHATSAPP_PROVIDER=web_bridge: token, Node.js, packages, link status."""
+    if not settings.whatsapp_web_bridge:
+        return []
+    rows: list[Check] = [Check("WhatsApp bridge", WARN,
+                               "UNOFFICIAL linked-device mode: the number may be banned",
+                               f"Use a spare number, keep volume low ({BRIDGE_DOC})")]
+    if not settings.whatsapp_enabled:
+        rows.append(Check("WhatsApp", FAIL, "WHATSAPP_PROVIDER=web_bridge but "
+                          "WHATSAPP_ENABLED=false", "Set WHATSAPP_ENABLED=true in .env"))
+    rows.append(Check("BRIDGE_TOKEN", PASS, "set") if settings.bridge_token else
+                Check("BRIDGE_TOKEN", FAIL, "empty: the bridge cannot talk to the app",
+                      "Run scripts/setup.sh (or set BRIDGE_TOKEN to long random text)"))
+    major = node_version()
+    if major is None:
+        rows.append(Check("Node.js", FAIL, "node not found",
+                          f"Install Node.js 20 or newer ({BRIDGE_DOC})"))
+    elif major < 20:
+        rows.append(Check("Node.js", FAIL, f"Node.js {major} is too old",
+                          f"Install Node.js 20 or newer ({BRIDGE_DOC})"))
+    else:
+        rows.append(Check("Node.js", PASS, f"Node.js {major}"))
+    if (bridge_dir / "node_modules" / "@whiskeysockets" / "baileys").is_dir():
+        rows.append(Check("Bridge packages", PASS, "installed"))
+    else:
+        rows.append(Check("Bridge packages", FAIL, "not installed", "Run: make bridge-install"))
+    base = settings.bridge_url.rstrip("/")
+    if offline or http is None:
+        rows.append(Check("Bridge link", SKIP, f"{base}: not checked (--offline)"))
+        return rows
+    try:
+        resp = http.get(f"{base}/health", timeout=3)
+        data = resp.json() if resp.status_code == 200 else {}
+    except Exception as exc:
+        rows.append(Check("Bridge link", WARN, f"bridge not running at {base} "
+                          f"({exc.__class__.__name__})", "Start it: make bridge"))
+        return rows
+    if data.get("connected"):
+        rows.append(Check("Bridge link", PASS, f"linked as {data.get('me') or '?'}"))
+    else:
+        rows.append(Check("Bridge link", WARN, "bridge running but WhatsApp is not linked",
+                          f"Scan the QR: open {base}/qr (make bridge-qr)"))
     return rows
 
 
@@ -118,6 +189,15 @@ def check_menu(settings) -> list[Check]:
     except (MenuError, OSError) as exc:
         rows.append(Check("Menu", FAIL, f"{settings.menu_file}: {exc}",
                           "Fix data/menu.yaml (python -m scripts.seed --check-menu)"))
+    from app.core.messages import Messages, MessagesError
+
+    try:
+        wording = Messages.load(settings.messages_file)
+        rows.append(Check("Messages", PASS,
+                          f"{settings.messages_file}: {len(wording.texts)} texts"))
+    except MessagesError as exc:
+        rows.append(Check("Messages", FAIL, str(exc)[:300],
+                          "Fix data/messages.yaml (python -m scripts.seed --check-messages)"))
     if Path(settings.faq_file).exists():
         rows.append(Check("FAQ", PASS, settings.faq_file))
     else:
@@ -269,10 +349,18 @@ def check_public_url(settings, http: httpx.Client | None, offline: bool,
     prod = settings.app_env == "prod"
     url = settings.public_base_url.rstrip("/")
     host = urlparse(url).hostname or ""
+    bridge_only = (settings.whatsapp_enabled and settings.whatsapp_web_bridge
+                   and not settings.messenger_enabled and not settings.instagram_enabled)
     if host in ("localhost", "127.0.0.1", "") or not url.startswith("https://"):
-        rows.append(Check("Public URL", FAIL if prod else WARN,
-                          f"{url} is not a public https address (Meta cannot reach it)",
-                          "Start a tunnel and set PUBLIC_BASE_URL (docs/DEPLOYMENT.md)"))
+        if not bridge_only:
+            rows.append(Check("Public URL", FAIL if prod else WARN,
+                              f"{url} is not a public https address (Meta cannot reach it)",
+                              "Start a tunnel and set PUBLIC_BASE_URL (docs/DEPLOYMENT.md)"))
+        else:
+            rows.append(Check("Public URL", WARN,
+                              f"{url} is not public: fine for the WhatsApp bridge, but eSewa "
+                              "and Khalti cannot send customers back after paying",
+                              "Start a tunnel and set PUBLIC_BASE_URL (docs/DEPLOYMENT.md)"))
     elif offline or http is None:
         rows.append(Check("Public URL", SKIP, f"{url}: not checked (--offline)"))
     else:
@@ -311,6 +399,7 @@ def run_checks(settings, *, env_path: Path, http: httpx.Client | None,
         lambda: check_llm(settings, http, offline),
         lambda: check_payments(settings),
         lambda: check_meta_channels(settings),
+        lambda: check_whatsapp_bridge(settings, http, offline),
         lambda: check_public_url(settings, http, offline),
     ]
     for section in sections:

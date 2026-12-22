@@ -1,0 +1,196 @@
+# Every message the bot sends to customers. Edit the wording here, then restart Chulo
+# (or press "Reload menu" on the kitchen board). See docs/CUSTOMIZING_MESSAGES.md.
+#
+# Rules (checked at startup and by `python -m scripts.seed --check-messages`):
+#   - keep every key; an unknown or missing key stops the app with a clear error
+#   - {name} style placeholders: only the ones listed in the guide for that key
+#   - *bold*  _italic_  work on WhatsApp; Messenger and Instagram show plain text
+#   - option labels (keys starting with opt_) must be 20 characters or less
+#   - keep emoji sparing: one per message is plenty
+#   - |- starts a multi-line text; keep the two-space indent on every line
+
+# ---------- welcome ----------
+hello: "Namaste 🙏"
+hello_named: "Namaste {name} 🙏"
+welcome: "Welcome to *{kitchen}*."
+hours_open: "🕙 Open today {hours}"
+hours_closed: "🌙 We're closed right now. We take orders {hours}; you can still browse the menu."
+delivery_info: "🛵 Delivery {fee}, free above {free_above}"
+delivery_info_flat: "🛵 Delivery {fee}"
+delivery_info_free: "🛵 Free delivery"
+greeting_prompt: "What would you like today? Pick an option or type your order, e.g. *2 chicken momo*."
+home_prompt: "What would you like next?"
+opt_menu: "View menu"
+opt_cart: "My cart"
+opt_status: "Order status"
+opt_staff: "Talk to staff"
+
+# ---------- help and errors ----------
+help: |-
+  *How to order*
+  • Reply with the *number* of an option
+  • Or type your order, e.g. *2 chicken momo, 1 coke*
+
+  *Type anytime:* *menu* · *cart* · *status* · *cancel* · *staff* · *help*
+  Reply *0* to go back.
+not_understood: "Sorry, I didn't get that."
+text_only: "Sorry, I can only read text messages. Please type your reply."
+media_received: "Thanks! I can only read text messages, so please type your reply."
+generic_error: "Sorry, something went wrong on our side. Type *menu* to start again."
+closed_now: "🌙 Sorry, we're closed right now. We take orders {hours}. You can browse the menu and order when we open."
+
+# ---------- numbered menus (WhatsApp web bridge) ----------
+reply_hint: "_Reply with a number_"
+reply_hint_back: "_Reply with a number, or 0 to go back_"
+qty_hint: "_Reply with a number ({choices})_"
+qty_hint_remove: "_Reply with a number ({choices}), or 0 to remove_"
+or_word: "or"
+
+# ---------- menu ----------
+menu_header: "Our menu"
+menu_text: "Choose a category:"
+menu_list_button: "View menu"
+category_row: "{count} items, from {price}"
+items_text: "Choose an item (🟢 veg, 🔴 non-veg):"
+items_list_button: "Choose item"
+item_row: "{marker} {price} · {description}"
+item_row_short: "{marker} {price}"
+veg_marker: "🟢"
+nonveg_marker: "🔴"
+opt_back: "Back"
+back_to_categories: "Back to categories"
+back_to_cart: "Back to cart"
+opt_view_cart: "View cart"
+view_cart_row: "{count} items · {total}"
+category_unavailable: "Sorry, that category is not available right now."
+item_unavailable: "Sorry, that item is not available right now."
+items_removed: "Sorry, {items} is no longer available and was removed."
+choose_item_first: "Please choose an item first."
+
+# ---------- quantity ----------
+qty_add: "How many *{item}*? ({price} each)"
+qty_set: "How many *{item}* do you want? You have {qty} now."
+qty_invalid: "Please send a number from {low} to {high}."
+opt_remove: "Remove"
+
+# ---------- cart ----------
+added: "✅ Added {qty} × {item}."
+added_many: "✅ Added {items}."
+added_capped: "You now have {qty} × {item} (max {max} per item)."
+updated: "✅ Updated: {qty} × {item}."
+removed: "Removed {item}."
+cart_full: "Your cart already has {max} different items."
+cart_title: "🛒 *Your cart*"
+line: "{qty} × {item} — {amount}"
+line_short: "{qty} × {item}"
+line_capped: "{item} (now {qty}, max {max})"
+subtotal: "Subtotal: {amount}"
+delivery: "Delivery: {amount}"
+delivery_free: "Delivery: Free"
+total: "*Total: {amount}*"
+free_delivery_progress: "Add {amount} more for free delivery."
+cart_empty: "Your cart is empty."
+cart_cleared: "Your cart is cleared."
+opt_checkout: "Checkout"
+opt_add_more: "Add more"
+opt_edit_cart: "Edit cart"
+opt_clear_cart: "Clear cart"
+cart_list_button: "Choose"
+edit_cart_header: "Edit cart"
+edit_cart_text: "Which item do you want to change?"
+edit_cart_more: "(showing {shown} of {count})"
+edit_row: "×{qty} · {amount}"
+not_in_cart: "That item is not in your cart."
+below_minimum: "Minimum order is {minimum}. Please add {missing} more."
+
+# ---------- delivery details ----------
+saved_details: |-
+  📍 Deliver to *{address}* again?
+  {name} · {phone}
+opt_same_address: "Yes, same address"
+opt_new_address: "New address"
+opt_change_details: "Change name/phone"
+ask_name: "👤 Please type your *name* for the delivery."
+thanks_name: "Thanks {name}!"
+ask_phone: "📞 Please type your *mobile number* (98XXXXXXXX) for the rider."
+ask_phone_wa: |-
+  📞 Which *mobile number* should the rider call?
+  Type it (98XXXXXXXX), or use this WhatsApp number ({masked}).
+opt_use_number: "Use this number"
+ask_address: "📍 Please send your full *delivery address* with a landmark, e.g. *Baneshwor, near Everest Bank*."
+invalid_name: "Please type a real name (letters only), e.g. *Sita Sharma*."
+invalid_phone: "That doesn't look like a Nepali mobile number. Please send 10 digits, e.g. *98XXXXXXXX*."
+invalid_address: "Please send a longer address with your area and a landmark (at least 8 characters)."
+
+# ---------- payment choice and review ----------
+choose_payment: "💳 How would you like to pay? Total *{total}*"
+method_cod: "Cash on Delivery"
+method_esewa: "eSewa"
+method_khalti: "Khalti"
+method_fonepay: "Fonepay QR"
+pay_method_unavailable: "Sorry, that payment method is not available."
+pay_method_failed: "Sorry, that payment method is not working right now. Please choose another."
+review_title: "📝 *Please check your order*"
+payment_line: "💳 {method}"
+deliver_line: |-
+  📍 {name} · {phone}
+  {address}
+note_line: "🗒️ Note: {note}"
+review_prompt: "Need something special? Type a note for the kitchen (e.g. *less spicy*). Otherwise, confirm below."
+note_saved: "✅ Note added: {note}"
+opt_confirm: "Confirm order"
+opt_change_payment: "Change payment"
+replaced_order: "Your unpaid order {ref} was cancelled; this new order replaces it."
+
+# ---------- receipts ----------
+order_ref: "🧾 *Order {ref}*"
+order_confirmed: "✅ *Order confirmed!* Dhanyabad {name} 🙏"
+cod_due: "💵 Cash on Delivery: please keep *{amount}* ready for the rider."
+eta: "⏱️ Delivery in about 30–45 minutes."
+track_hint: "Type *status* anytime to track your order."
+online_pay: "💳 Pay *{amount}* with {method} using the link below. Your order is confirmed as soon as the payment goes through."
+pay_button: "Pay with {method}"
+pay_footer: "Type change to pay another way"
+fonepay_qr: |-
+  📲 *Scan this QR to pay {amount}* with any bank or wallet app.
+  Write *{ref}* in the remarks, then choose *I have paid*.
+opt_paid: "I have paid"
+opt_other_method: "Other method"
+payment_received: "✅ *Payment received:* {amount} by {method}. Dhanyabad {name} 🙏 Your order is confirmed."
+payment_failed: "Payment for order *{ref}* was not completed{reason}. Please choose a payment method to try again."
+payment_claimed: "🙏 Thanks! Our staff will check your payment for *{ref}* and confirm here shortly."
+online_auto_confirm: "Online payments are confirmed automatically once complete."
+awaiting_payment: "⏳ Order *{ref}* is waiting for your payment of *{amount}* by {method}."
+finish_payment_first: "Please finish this payment first, or type *cancel* to start a new order."
+already_placed: "Your order *{ref}* is already placed."
+
+# ---------- order status ----------
+no_orders: "You have no orders yet."
+status_awaiting_payment: "⏳ Order *{ref}* is waiting for payment of {amount}."
+status_confirmed: "✅ Order *{ref}* is confirmed. Our kitchen will start cooking soon."
+status_preparing: "👩‍🍳 Your order *{ref}* is being prepared."
+status_ready: "📦 Your order *{ref}* is packed and will leave the kitchen soon."
+status_out_for_delivery: "🛵 Your order *{ref}* is on the way! It will reach you soon."
+status_out_for_delivery_cod: "🛵 Your order *{ref}* is on the way! Please keep *{amount}* ready for the rider."
+status_delivered: "🎉 Order *{ref}* delivered. Dhanyabad, enjoy your meal! Type *menu* to order again."
+status_cancelled: "❌ Order *{ref}* was cancelled. Type *menu* to order again, or *staff* if you have a question."
+order_expired: "Order *{ref}* was cancelled because payment was not received. Type *menu* to order again."
+
+# ---------- cancel ----------
+order_cancelled: "Order *{ref}* cancelled."
+cart_cleared_cancel: "Cart cleared."
+cancelled: "Okay, cancelled."
+order_again: "Type *menu* to order again."
+
+# ---------- staff (human handoff) ----------
+handoff: |-
+  🙋 Sure! I've told our staff. Someone will reply in this chat shortly.
+  I'll stay quiet for {minutes} minutes. Type *menu* anytime to order again.
+handoff_call: "For anything urgent, call {phone}."
+handoff_closed: |-
+  🙋 I've told our staff. We're closed right now ({hours}), so they will reply when we open.
+  Type *menu* anytime to browse.
+handoff_cancel: "Your order *{ref}* is already confirmed. To change or cancel it, {contact}."
+handoff_cancel_claimed: "You told us you paid for order *{ref}*, so our staff are checking it. To cancel it, {contact}."
+contact_call: "please call {phone}"
+contact_staff: "please type *staff*"

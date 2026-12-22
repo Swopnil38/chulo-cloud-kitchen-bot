@@ -1,0 +1,20 @@
+# Chulo WhatsApp web bridge as a systemd service (Linux).
+# Only installed when WHATSAPP_PROVIDER=web_bridge; see docs/WHATSAPP_WEB_BRIDGE.md.
+# The bridge reads .env itself from WorkingDirectory.
+[Unit]
+Description=Chulo WhatsApp web bridge (unofficial linked device)
+After=network-online.target kitchen-bot.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{USER}}
+WorkingDirectory={{REPO}}
+ExecStart="{{NODE}}" bridge/whatsapp-web/index.js
+Restart=always
+RestartSec=30
+StandardOutput=append:{{LOG_DIR}}/systemd-bridge.log
+StandardError=append:{{LOG_DIR}}/systemd-bridge.log
+
+[Install]
+WantedBy=multi-user.target

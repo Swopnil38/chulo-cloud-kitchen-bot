@@ -433,6 +433,7 @@ The sink runs only if `rowcount == 1`; a concurrent second confirm sees `rowcoun
 | `LOG_LEVEL` | `INFO` | |
 | `KITCHEN_NAME` | `Himalayan Cloud Kitchen` | ticket/bot text |
 | `KITCHEN_PHONE` | — | hand-off number |
+| `WHATSAPP_CHAT_NUMBER` | — | international number for the "Return to WhatsApp" button on payment pages |
 | `TIMEZONE` | `Asia/Kathmandu` | |
 | `OPEN_HOURS` | `10:00-21:30` | |
 | `ORDER_PREFIX` | `CK` | |
@@ -443,6 +444,7 @@ The sink runs only if `rowcount == 1`; a concurrent second confirm sees `rowcoun
 | `ORDER_PAYMENT_TIMEOUT_MINUTES` | `60` | unpaid, unclaimed orders auto-cancelled after this |
 | `HANDOFF_MINUTES` | `30` | |
 | `MENU_FILE` / `FAQ_FILE` | `data/menu.yaml` / `data/faq.md` | |
+| `MESSAGES_FILE` | `data/messages.yaml` | Customer wording ([CUSTOMIZING_MESSAGES](CUSTOMIZING_MESSAGES.md)) |
 | `META_GRAPH_VERSION` | `v26.0` | |
 | `META_VERIFY_TOKEN` | — | webhook GET handshake |
 | `META_APP_SECRET` | — | X-Hub-Signature-256 for Messenger + WhatsApp (and IG in `facebook_login` mode) |
@@ -519,7 +521,7 @@ In `APP_ENV=prod` the app refuses to start if `APP_SECRET_KEY`, `META_VERIFY_TOK
 
 ## 13. Security notes
 
-* Repo is **public**: secrets only in `.env` (git-ignored); `.env.example` holds placeholders and the public eSewa test key only. `data/` (DB, Excel, tickets, logs, QR) is git-ignored except `data/menu.yaml`, `data/faq.md`, `data/.gitkeep`.
+* Repo is **public**: secrets only in `.env` (git-ignored); `.env.example` holds placeholders and the public eSewa test key only. `data/` (DB, Excel, tickets, logs, QR) is git-ignored except `data/menu.yaml`, `data/faq.md`, `data/messages.yaml`, `data/.gitkeep`.
 * Webhooks: `X-Hub-Signature-256: sha256=<hex HMAC-SHA256(app_secret, raw_body)>`, compared with `hmac.compare_digest` on the **raw bytes** before JSON parsing. GET handshake: `hub.mode == "subscribe"` and `hub.verify_token == META_VERIFY_TOKEN` → return `hub.challenge` as plain text, else 403.
 * Tunnel ingress exposes only `/webhooks/*`, `/pay/*` and `/healthz`; everything else returns 404 at Cloudflare. Defence in depth in the app (`app/web/middleware.py`, core): any request carrying a `CF-Connecting-IP` header whose path does not start with `/webhooks/`, `/pay/` or equal `/healthz` gets **404**, so a tunnel misconfiguration never exposes `/kitchen`. Kitchen screen additionally behind Basic auth (always on), CSRF-checked POSTs, and should be accessed on localhost/LAN.
 * Pay links carry an HMAC token; payment status only changes after server-to-server verification.

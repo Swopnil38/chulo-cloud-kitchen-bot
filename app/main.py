@@ -18,7 +18,7 @@ from app import __version__
 from app.container import Container, build_container
 from app.db import repo
 from app.logging_setup import setup_logging
-from app.web import health, kitchen_routes, payment_routes, webhooks
+from app.web import bridge_routes, errors, health, kitchen_routes, payment_routes, webhooks
 from app.web.middleware import TunnelGuardMiddleware
 
 log = logging.getLogger(__name__)
@@ -42,10 +42,11 @@ def _prepare(container: Container) -> None:
               file=sys.stderr)
         log.warning("Kitchen password not set; a random one was generated for this run")
     log.info(
-        "chulo %s env=%s menu=%s channels: messenger=%s instagram=%s whatsapp=%s "
+        "chulo %s env=%s menu=%s channels: messenger=%s instagram=%s whatsapp=%s (%s) "
         "llm=%s printer=%s payments=%s",
         __version__, s.app_env, container.menu.version, s.messenger_enabled,
-        s.instagram_enabled, s.whatsapp_enabled, s.llm_provider, s.printer_backend,
+        s.instagram_enabled, s.whatsapp_enabled, s.whatsapp_provider, s.llm_provider,
+        s.printer_backend,
         ",".join(m.value for m in container.payments.available_methods()),
     )
 
@@ -107,8 +108,10 @@ def create_app(container: Container | None = None) -> FastAPI:
     if container is not None:
         app.state.container = container
     app.add_middleware(TunnelGuardMiddleware)
+    errors.install(app)
     app.include_router(health.router)
     app.include_router(webhooks.router)
+    app.include_router(bridge_routes.router)
     app.include_router(payment_routes.router)
     app.include_router(kitchen_routes.router)
     STATIC_DIR.mkdir(parents=True, exist_ok=True)

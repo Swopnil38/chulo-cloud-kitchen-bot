@@ -29,8 +29,9 @@ from app.contracts import (
 from app.core import text
 from app.core.budget import MessageBudget
 from app.core.cart import MAX_LINES, MAX_QTY, Cart, CartFullError
-from app.core.clock import is_open, utcnow
+from app.core.clock import is_open, opening_text, utcnow
 from app.core.menu import Menu, MenuItem, normalize
+from app.core.messages import t
 from app.core.orders import ACTIVE_CONFIRMED, OrderService, is_unpaid_awaiting
 from app.core.validators import (
     clean_address,
@@ -137,7 +138,8 @@ def _opt(id_: str, title: str, description: str | None = None) -> Option:
 
 
 def _join(*parts: str | None) -> str:
-    return "\n".join(p for p in parts if p)
+    """Prefix + body as separate paragraphs, so each reads on its own."""
+    return "\n\n".join(p for p in parts if p)
 
 
 class ConversationEngine:
@@ -278,6 +280,7 @@ class ConversationEngine:
             if active and not self._is_menu_request(msg):
                 return []
             w.ctx.pop("handoff_until", None)
+            w.ctx.pop("handoff_since", None)
 
         if msg.kind == "payload" and msg.payload:
             return await self._on_payload(w, msg.payload.strip())
@@ -285,13 +288,17 @@ class ConversationEngine:
             return await self._on_media(w)
         body = (msg.text or "").strip()[:MAX_INBOUND_TEXT]
         if msg.kind == "unsupported" or not body:
-            return [await self._prompt(w, "Sorry, I can only read text messages and button taps.")]
+            return [await self._prompt(w, t("text_only"))]
 
         command = GLOBAL_COMMANDS.get(normalize(body))
         if command:
             return await self._on_command(w, command)
 
         # typed numbers in CHOOSE_QTY are quantities, never option indexes
+        if w.state is not ConvState.CHOOSE_QTY and body in ("0", "०"):
+            if any(o.get("id") == "NAV:back" for o in w.last_options):
+                return await self._back(w)
+            return self._show_categories(w)
         if w.state is not ConvState.CHOOSE_QTY and w.last_options:
             idx = parse_option_index(body, len(w.last_options))
             if idx is not None:
@@ -318,6 +325,9 @@ class ConversationEngine:
             return self._status(w)
         if command == "handoff":
             return self._handoff(w)
+        if w.state is ConvState.IDLE:
+            return [OutgoingMessage(text=text.help_text(), options=self._home_options(w),
+                                    style="buttons")]
         return [await self._prompt(w, text.help_text())]
 
     async def _on_payload(self, w: _Work, payload: str) -> list[OutgoingMessage]:
@@ -350,6 +360,8 @@ class ConversationEngine:
                 return await self._use_saved(w)
             if arg == "change":
                 return self._ask_name(w)
+            if arg == "new_address":
+                return self._new_address(w)
         if kind == "PHONE" and arg == "use_wa":
             return await self._use_wa_phone(w)
         if kind == "PAY":
@@ -359,6 +371,8 @@ class ConversationEngine:
                 return await self._confirm_yes(w)
             if arg == "edit":
                 return self._to_cart(w)
+            if arg == "payment":
+                return await self._pay(w, "change")
         if kind == "PAID":
             return await self._claim_paid(w)
         if kind == "STATUS":
@@ -391,6 +405,8 @@ class ConversationEngine:
                 return await self._use_saved(w)
             if norm in CHANGE_WORDS or norm == "no":
                 return self._ask_name(w)
+            if norm in {"new address", "new", "address", "change address"}:
+                return self._new_address(w)
             return None
         if s is ConvState.ASK_NAME:
             name = None if norm in NOT_NAMES else clean_name(body)
@@ -421,7 +437,7 @@ class ConversationEngine:
             if note is None:
                 return None
             w.ctx["note"] = note
-            return [self._confirm_order_msg(w, f"Noted: {text.clip(note, 100)}")]
+            return [self._confirm_order_msg(w, t("note_saved", note=text.clip(note, 100)))]
         if s is ConvState.AWAITING_PAYMENT:
             if norm in CHANGE_WORDS:
                 return await self._pay(w, "change")
@@ -441,7 +457,7 @@ class ConversationEngine:
         if intent is Intent.GREET:
             if w.state is ConvState.IDLE:
                 return [self._greeting_msg(w)]
-            return [await self._prompt(w, "Namaste!")]
+            return [await self._prompt(w, t("hello"))]
         if intent is Intent.SHOW_MENU:
             return self._show_categories(w)
         if intent is Intent.ADD_ITEMS:
@@ -471,7 +487,8 @@ class ConversationEngine:
             ConvState.ASK_ADDRESS: text.invalid_address(),
         }
         if w.state is ConvState.IDLE:
-            return self._greeting_msg(w)
+            # a fresh hello gets the welcome; a reply to options we showed gets an apology
+            return self._greeting_msg(w, text.not_understood() if w.last_options else None)
         return await self._prompt(w, hints.get(w.state, text.not_understood()))
 
     # ================================================================== prompts
@@ -514,14 +531,24 @@ class ConversationEngine:
         w.state = ConvState.IDLE
         return self._greeting_msg(w, prefix)
 
-    def _greeting_msg(self, w: _Work, prefix: str | None = None) -> OutgoingMessage:
-        options = [_opt("MENU", "View Menu")]
+    def _home_options(self, w: _Work) -> list[Option]:
+        options = [_opt("MENU", t("opt_menu"))]
         if not w.cart.is_empty():
-            options.append(_opt("CART:view", "My Cart"))
+            options.append(_opt("CART:view", t("opt_cart")))
         if self.orders.latest_for_user(w.msg.channel, w.msg.user_id) is not None:
-            options.append(_opt("STATUS", "Order Status"))
-        body = text.greeting(self.settings.kitchen_name, w.saved_name or w.display_name)
-        return OutgoingMessage(text=_join(prefix, body), options=options, style="buttons")
+            options.append(_opt("STATUS", t("opt_status")))
+        if len(options) < 3:
+            options.append(_opt("HANDOFF", t("opt_staff")))
+        return options
+
+    def _greeting_msg(self, w: _Work, prefix: str | None = None) -> OutgoingMessage:
+        """Full welcome on a fresh hello; a short 'what next?' after a prefix."""
+        if prefix:
+            body = text.home(prefix)
+        else:
+            body = text.greeting(self.settings, w.saved_name or w.display_name,
+                                 open_now=is_open(w.now, self.settings))
+        return OutgoingMessage(text=body, options=self._home_options(w), style="buttons")
 
     def _categories_msg(self, w: _Work, prefix: str | None = None) -> OutgoingMessage:
         options: list[Option] = []
@@ -529,36 +556,43 @@ class ConversationEngine:
             items = self.menu.available_items(cat.id)
             cheapest = min(i.price for i in items)
             options.append(_opt(f"CAT:{cat.id}", cat.title,
-                                f"{len(items)} items, from {text.money(cheapest)}"))
+                                t("category_row", count=len(items),
+                                  price=text.money(cheapest))))
         if not w.cart.is_empty() and len(options) < MAX_OPTIONS:
             priced = w.cart.price(self.menu, self.settings)
-            options.append(_opt("CART:view", "View cart",
-                                f"{priced.item_count} items · {text.money(priced.subtotal)}"))
-        return OutgoingMessage(text=_join(prefix, "Here is our menu. Choose a category:"),
-                               options=options, style="list", list_button="View menu",
-                               header="Menu")
+            options.append(_opt("CART:view", t("opt_view_cart"),
+                                t("view_cart_row", count=priced.item_count,
+                                  total=text.money(priced.subtotal))))
+        return OutgoingMessage(text=_join(prefix, t("menu_text")), options=options,
+                               style="list", list_button=t("menu_list_button"),
+                               header=t("menu_header"))
+
+    @staticmethod
+    def _item_row(item: MenuItem) -> str:
+        marker = t("veg_marker") if item.veg else t("nonveg_marker")
+        if item.description:
+            return t("item_row", marker=marker, price=text.money(item.price),
+                     description=item.description)
+        return t("item_row_short", marker=marker, price=text.money(item.price))
 
     def _items_msg(self, w: _Work, category_id: str,
                    prefix: str | None = None) -> OutgoingMessage:
         cat = self.menu.get_category(category_id)
-        title = cat.title if cat else "Menu"
-        options = []
-        for item in self.menu.available_items(category_id)[:MAX_OPTIONS - 1]:
-            desc = f"{text.money(item.price)} · {item.description}" if item.description \
-                else text.money(item.price)
-            options.append(_opt(f"ITEM:{item.code}", item.name, desc))
-        options.append(_opt("NAV:back", "Back", "Back to categories"))
-        return OutgoingMessage(text=_join(prefix, f"*{title}*: choose an item"),
-                               options=options, style="list", list_button="Choose item",
+        title = cat.title if cat else t("menu_header")
+        options = [_opt(f"ITEM:{item.code}", item.name, self._item_row(item))
+                   for item in self.menu.available_items(category_id)[:MAX_OPTIONS - 1]]
+        options.append(_opt("NAV:back", t("opt_back"), t("back_to_categories")))
+        return OutgoingMessage(text=_join(prefix, t("items_text")),
+                               options=options, style="list",
+                               list_button=t("items_list_button"),
                                header=text.clip(title, 60))
 
     def _qty_msg(self, w: _Work, item: MenuItem, prefix: str | None = None) -> OutgoingMessage:
         if w.ctx.get("qty_mode") == "set":
-            body = f"How many *{item.name}*? (now {w.cart.qty_of(item.code)})"
-            options = [_opt("QTY:1", "1"), _opt("QTY:2", "2"), _opt("QTY:0", "Remove")]
+            body = t("qty_set", item=item.name, qty=w.cart.qty_of(item.code))
+            options = [_opt("QTY:1", "1"), _opt("QTY:2", "2"), _opt("QTY:0", t("opt_remove"))]
         else:
-            body = (f"How many *{item.name}* ({text.money(item.price)})? "
-                    "Type a number or tap.")
+            body = t("qty_add", item=item.name, price=text.money(item.price))
             options = [_opt("QTY:1", "1"), _opt("QTY:2", "2"), _opt("QTY:3", "3")]
         return OutgoingMessage(text=_join(prefix, body), options=options, style="buttons")
 
@@ -566,8 +600,9 @@ class ConversationEngine:
         body = text.confirm_saved_details(w.saved_name or "", w.saved_phone or "",
                                           w.saved_address or "")
         return OutgoingMessage(text=_join(prefix, body), style="buttons",
-                               options=[_opt("DETAILS:use_saved", "Yes, deliver here"),
-                                        _opt("DETAILS:change", "Change")])
+                               options=[_opt("DETAILS:use_saved", t("opt_same_address")),
+                                        _opt("DETAILS:new_address", t("opt_new_address")),
+                                        _opt("DETAILS:change", t("opt_change_details"))])
 
     def _confirm_order_msg(self, w: _Work, prefix: str | None = None) -> OutgoingMessage:
         priced = w.cart.price(self.menu, self.settings)
@@ -579,9 +614,11 @@ class ConversationEngine:
                                   phone=w.ctx.get("draft_phone", ""),
                                   address=w.ctx.get("draft_address", ""),
                                   method=method, note=w.ctx.get("note"))
+        options = [_opt("CONFIRM:yes", t("opt_confirm")), _opt("CONFIRM:edit", t("opt_edit_cart"))]
+        if len(self._methods()) > 1:
+            options.append(_opt("CONFIRM:payment", t("opt_change_payment")))
         return OutgoingMessage(text=text.clip(_join(prefix, body), MAX_TEXT), style="buttons",
-                               options=[_opt("CONFIRM:yes", "Confirm order"),
-                                        _opt("CONFIRM:edit", "Edit cart")])
+                               options=options)
 
     async def _awaiting_msg(self, w: _Work, prefix: str | None = None) -> OutgoingMessage:
         order = self._pending_order(w)
@@ -599,9 +636,9 @@ class ConversationEngine:
                     return first
             except Exception:
                 log.exception("could not rebuild pay link for %s", order.order_ref)
-        options = [_opt("PAY:change", "Other method")]
+        options = [_opt("PAY:change", t("opt_other_method"))]
         if order.payment_method is PaymentMethod.FONEPAY:
-            options.insert(0, _opt("PAID:fonepay", "I have paid"))
+            options.insert(0, _opt("PAID:fonepay", t("opt_paid")))
         return OutgoingMessage(text=_join(prefix, reminder), options=options, style="buttons")
 
     # ================================================================== transitions
@@ -614,7 +651,7 @@ class ConversationEngine:
 
     def _open_category(self, w: _Work, category_id: str) -> list[OutgoingMessage]:
         if not self.menu.available_items(category_id):
-            return self._show_categories(w, "Sorry, that category is not available right now.")
+            return self._show_categories(w, t("category_unavailable"))
         w.state = ConvState.BROWSE_ITEMS
         w.ctx["category"] = category_id
         return [self._items_msg(w, category_id)]
@@ -622,7 +659,7 @@ class ConversationEngine:
     def _choose_item(self, w: _Work, code: str) -> list[OutgoingMessage]:
         item = self.menu.get_item(code)
         if item is None or not item.available:
-            return self._show_categories(w, "Sorry, that item is not available right now.")
+            return self._show_categories(w, t("item_unavailable"))
         w.state = ConvState.CHOOSE_QTY
         w.ctx.update(category=item.category_id, qty_item=item.code, qty_mode="add")
         return [self._qty_msg(w, item)]
@@ -630,35 +667,35 @@ class ConversationEngine:
     def _apply_qty(self, w: _Work, qty: int | None) -> list[OutgoingMessage]:
         code = w.ctx.get("qty_item")
         if w.state is not ConvState.CHOOSE_QTY or not code:
-            return self._show_categories(w, "Please choose an item first.")
+            return self._show_categories(w, t("choose_item_first"))
         item = self.menu.get_item(code)
         if item is None or not item.available:
-            return self._show_categories(w, "Sorry, that item is not available right now.")
+            return self._show_categories(w, t("item_unavailable"))
         mode = w.ctx.get("qty_mode", "add")
         low = 0 if mode == "set" else 1
         if qty is None or not low <= qty <= 20:
-            return [self._qty_msg(w, item, f"Please send a number from {low} to 20.")]
+            return [self._qty_msg(w, item, t("qty_invalid", low=low, high=20))]
         for key in ("qty_item", "qty_mode"):
             w.ctx.pop(key, None)
         if mode == "set":
             if qty == 0:
                 w.cart.remove(code)
-                return self._to_cart(w, f"Removed {item.name}.")
+                return self._to_cart(w, t("removed", item=item.name))
             w.cart.set_qty(code, qty)
-            return self._to_cart(w, f"Updated: {qty} x {item.name}.")
+            return self._to_cart(w, t("updated", qty=qty, item=item.name))
         before = w.cart.qty_of(code)
         try:
             w.cart.add(code, qty)
         except CartFullError:
-            return self._to_cart(w, f"Your cart already has {MAX_LINES} different items.")
+            return self._to_cart(w, t("cart_full", max=MAX_LINES))
         return self._to_cart(w, self._added_text(w, code, item.name, qty, before))
 
     @staticmethod
     def _added_text(w: _Work, code: str, name: str, qty: int, before: int) -> str:
         now = w.cart.qty_of(code)
         if now - before < qty:
-            return f"You now have {now} x {name} (max {MAX_QTY} per item)."
-        return f"Added {qty} x {name}."
+            return t("added_capped", qty=now, item=name, max=MAX_QTY)
+        return t("added", qty=qty, item=name)
 
     async def _back(self, w: _Work) -> list[OutgoingMessage]:
         s = w.state
@@ -680,18 +717,20 @@ class ConversationEngine:
     def _to_cart(self, w: _Work, prefix: str | None = None) -> list[OutgoingMessage]:
         removed = w.cart.drop_unavailable(self.menu)
         if removed:
-            prefix = _join(prefix, f"Sorry, {self._names(removed)} is no longer available "
-                                   "and was removed.")
+            prefix = _join(prefix, t("items_removed", items=self._names(removed)))
         if w.cart.is_empty():
             w.state = ConvState.IDLE
             return [self._greeting_msg(w, _join(prefix, text.cart_empty()))]
         w.state = ConvState.CART_REVIEW
         priced = w.cart.price(self.menu, self.settings)
+        summary = text.cart_summary(priced, free_above=self.settings.free_delivery_above_npr)
         return [OutgoingMessage(
-            text=text.clip(_join(prefix, text.cart_summary(priced)), MAX_TEXT),
-            options=[_opt("CART:checkout", "Checkout"), _opt("CART:add_more", "Add more"),
-                     _opt("CART:edit", "Edit cart"), _opt("CART:clear", "Clear cart")],
-            list_button="Choose",
+            text=text.clip(_join(prefix, summary), MAX_TEXT),
+            options=[_opt("CART:checkout", t("opt_checkout")),
+                     _opt("CART:add_more", t("opt_add_more")),
+                     _opt("CART:edit", t("opt_edit_cart")),
+                     _opt("CART:clear", t("opt_clear_cart"))],
+            list_button=t("cart_list_button"),
         )]
 
     def _edit_cart(self, w: _Work, prefix: str | None = None) -> list[OutgoingMessage]:
@@ -701,19 +740,20 @@ class ConversationEngine:
         w.state = ConvState.EDIT_CART
         priced = w.cart.price(self.menu, self.settings)
         options = [_opt(f"LINE:{p.item.code}", p.item.name,
-                        f"x{p.qty} · {text.money(p.line_total)}")
+                        t("edit_row", qty=p.qty, amount=text.money(p.line_total)))
                    for p in priced.lines[:MAX_OPTIONS - 1]]
-        options.append(_opt("NAV:back", "Back", "Back to cart"))
-        body = "Which item do you want to change?"
+        options.append(_opt("NAV:back", t("opt_back"), t("back_to_cart")))
+        body = t("edit_cart_text")
         if len(priced.lines) > MAX_OPTIONS - 1:
-            body += f" (showing {MAX_OPTIONS - 1} of {len(priced.lines)})"
+            body += " " + t("edit_cart_more", shown=MAX_OPTIONS - 1, count=len(priced.lines))
         return [OutgoingMessage(text=_join(prefix, body), options=options, style="list",
-                                list_button="Choose item", header="Edit cart")]
+                                list_button=t("items_list_button"),
+                                header=t("edit_cart_header"))]
 
     def _edit_line(self, w: _Work, code: str) -> list[OutgoingMessage]:
         item = self.menu.get_item(code)
         if item is None or w.cart.qty_of(code) == 0:
-            return self._edit_cart(w, "That item is not in your cart.")
+            return self._edit_cart(w, t("not_in_cart"))
         w.state = ConvState.CHOOSE_QTY
         w.ctx.update(qty_item=code, qty_mode="set")
         return [self._qty_msg(w, item)]
@@ -722,27 +762,27 @@ class ConversationEngine:
         w.cart.clear()
         w.clear_flow()
         w.state = ConvState.IDLE
-        return [self._greeting_msg(w, "Your cart is cleared.")]
+        return [self._greeting_msg(w, t("cart_cleared"))]
 
     def _checkout_blocker(self, w: _Work) -> list[OutgoingMessage] | None:
         """Shared checks for checkout and Confirm: availability, hours, minimum."""
         removed = w.cart.drop_unavailable(self.menu)
         if removed:
-            return self._to_cart(w, f"Sorry, {self._names(removed)} is no longer available "
-                                    "and was removed. Please check your cart.")
+            return self._to_cart(w, t("items_removed", items=self._names(removed)))
         if w.cart.is_empty():
             return self._to_cart(w)
         if not is_open(w.now, self.settings):
             w.state = ConvState.CART_REVIEW
             return [OutgoingMessage(text=text.closed_now(self.settings), style="buttons",
-                                    options=[_opt("MENU", "View Menu"),
-                                             _opt("CART:view", "My Cart")])]
+                                    options=[_opt("MENU", t("opt_menu")),
+                                             _opt("CART:view", t("opt_cart"))])]
         priced = w.cart.price(self.menu, self.settings)
         if priced.subtotal < self.settings.min_order_npr:
             w.state = ConvState.CART_REVIEW
             return [OutgoingMessage(
                 text=text.below_minimum(self.settings.min_order_npr, priced.subtotal),
-                options=[_opt("CART:add_more", "Add more"), _opt("CART:view", "View cart")],
+                options=[_opt("CART:add_more", t("opt_add_more")),
+                         _opt("CART:view", t("opt_view_cart"))],
                 style="buttons")]
         return None
 
@@ -764,7 +804,7 @@ class ConversationEngine:
         if pending is None or not is_unpaid_awaiting(pending) or pending.payment_claimed:
             return None
         await self.orders.cancel(pending.id, reason="replaced by new checkout", notify=False)
-        return f"Your unpaid order {pending.order_ref} was cancelled; this new order replaces it."
+        return t("replaced_order", ref=pending.order_ref)
 
     async def _use_saved(self, w: _Work) -> list[OutgoingMessage]:
         if w.state is not ConvState.CONFIRM_DETAILS or not (
@@ -773,6 +813,13 @@ class ConversationEngine:
         w.ctx.update(draft_name=w.saved_name, draft_phone=w.saved_phone,
                      draft_address=w.saved_address)
         return self._choose_payment(w)
+
+    def _new_address(self, w: _Work) -> list[OutgoingMessage]:
+        """Returning customer, same name and phone, new place."""
+        if w.state is not ConvState.CONFIRM_DETAILS or not (w.saved_name and w.saved_phone):
+            return self._ask_name(w)
+        w.ctx.update(draft_name=w.saved_name, draft_phone=w.saved_phone)
+        return self._ask_address(w)
 
     def _ask_name(self, w: _Work, prefix: str | None = None) -> list[OutgoingMessage]:
         w.state = ConvState.ASK_NAME
@@ -787,7 +834,7 @@ class ConversationEngine:
         w.state = ConvState.ASK_PHONE
         wa = self._wa_phone(w)
         body = text.ask_phone(w.ctx.get("draft_name"), mask_phone(wa) if wa else None)
-        options = [_opt("PHONE:use_wa", "Use this number")] if wa else []
+        options = [_opt("PHONE:use_wa", t("opt_use_number"))] if wa else []
         return [OutgoingMessage(text=_join(prefix, body), options=options, style="buttons")]
 
     async def _use_wa_phone(self, w: _Work) -> list[OutgoingMessage]:
@@ -831,7 +878,7 @@ class ConversationEngine:
         if w.state not in payable_states:
             return [await self._prompt(w, text.not_understood())]
         if method not in self._methods():
-            return self._choose_payment(w, "Sorry, that payment method is not available.")
+            return self._choose_payment(w, t("pay_method_unavailable"))
 
         pending = self._pending_order(w)
         if pending is not None and is_unpaid_awaiting(pending):
@@ -857,8 +904,7 @@ class ConversationEngine:
         except Exception:
             log.exception("payment start failed for %s (%s)", order.order_ref,
                           order.payment_method)
-            return self._choose_payment(
-                w, "Sorry, that payment method is not working right now. Please choose another.")
+            return self._choose_payment(w, t("pay_method_failed"))
         if start.confirmed_now:
             w.state = ConvState.ORDER_PLACED
             w.ctx.pop("pending_order_id", None)
@@ -872,9 +918,9 @@ class ConversationEngine:
             if latest is not None and latest.status is not OrderStatus.CANCELLED \
                     and w.cart.is_empty():
                 return [OutgoingMessage(
-                    text=f"Your order *{latest.order_ref}* is already placed.\n"
-                         f"{text.status_update(latest)}",
-                    options=[_opt("MENU", "View Menu")])]
+                    text=_join(t("already_placed", ref=latest.order_ref),
+                               text.status_update(latest)),
+                    options=self._after_order_options())]
             return [await self._prompt(w, text.not_understood())]
         blocked = self._checkout_blocker(w)
         if blocked is not None:
@@ -884,7 +930,7 @@ class ConversationEngine:
         except ValueError:
             return self._choose_payment(w)
         if method not in self._methods():
-            return self._choose_payment(w, "Sorry, that payment method is not available.")
+            return self._choose_payment(w, t("pay_method_unavailable"))
         if not self._details_complete(w):
             return self._ask_name(w)
         order = self.orders.create_order(
@@ -910,8 +956,7 @@ class ConversationEngine:
         if order is None or not is_unpaid_awaiting(order):
             return self._status(w)
         if order.payment_method is not PaymentMethod.FONEPAY:
-            return [await self._awaiting_msg(
-                w, "Online payments are confirmed automatically once complete.")]
+            return [await self._awaiting_msg(w, t("online_auto_confirm"))]
         self.orders.set_payment_claimed(order.id)
         w.state = ConvState.AWAITING_PAYMENT
         return [OutgoingMessage(text=text.payment_claimed(order))]
@@ -919,24 +964,33 @@ class ConversationEngine:
     async def _on_media(self, w: _Work) -> list[OutgoingMessage]:
         if w.state is ConvState.AWAITING_PAYMENT:
             return await self._claim_paid(w)
-        return [await self._prompt(w, "Thanks! I can only read text messages and button taps.")]
+        return [await self._prompt(w, t("media_received"))]
+
+    def _after_order_options(self) -> list[Option]:
+        return [_opt("MENU", t("opt_menu")), _opt("HANDOFF", t("opt_staff"))]
 
     def _status(self, w: _Work) -> list[OutgoingMessage]:
         latest = self.orders.latest_for_user(w.msg.channel, w.msg.user_id)
         if latest is None:
-            return [OutgoingMessage(text="You have no orders yet.",
-                                    options=[_opt("MENU", "View Menu")])]
+            return [OutgoingMessage(text=t("no_orders"), options=[_opt("MENU", t("opt_menu"))])]
         return [OutgoingMessage(text=text.status_update(latest),
-                                options=[_opt("MENU", "View Menu")])]
+                                options=self._after_order_options(), style="buttons")]
 
     def _handoff(self, w: _Work) -> list[OutgoingMessage]:
-        until = w.now + timedelta(minutes=self.settings.handoff_minutes)
+        """Pause the bot for this chat and flag it on the kitchen board."""
+        minutes = self.settings.handoff_minutes
+        until = w.now + timedelta(minutes=minutes)
         w.ctx["handoff_until"] = until.isoformat()
-        return [OutgoingMessage(text=text.handoff(self.settings.kitchen_phone or None))]
+        w.ctx["handoff_since"] = w.now.isoformat()
+        log.info("handoff: %s customer asked for staff (bot paused %d min)",
+                 w.msg.channel, minutes)
+        closed = None if is_open(w.now, self.settings) else opening_text(self.settings)
+        return [OutgoingMessage(text=text.handoff(self.settings.kitchen_phone or None,
+                                                  minutes=minutes, closed_hours=closed))]
 
     async def _cancel(self, w: _Work) -> list[OutgoingMessage]:
         phone = self.settings.kitchen_phone or None
-        menu_opt = [_opt("MENU", "View Menu")]
+        menu_opt = [_opt("MENU", t("opt_menu"))]
         pending = self._pending_order(w)
         if pending is not None:
             if is_unpaid_awaiting(pending) and pending.payment_claimed:
@@ -945,9 +999,7 @@ class ConversationEngine:
             if is_unpaid_awaiting(pending):
                 await self.orders.cancel(pending.id, reason="customer", notify=False)
                 self._reset(w)
-                return [OutgoingMessage(
-                    text=f"{text.order_cancelled(pending)} Type *menu* to order again.",
-                    options=menu_opt)]
+                return [OutgoingMessage(text=text.order_cancelled(pending), options=menu_opt)]
             if pending.status in ACTIVE_CONFIRMED:
                 self._reset(w)
                 return [OutgoingMessage(text=text.handoff_cancel(pending, phone))]
@@ -958,23 +1010,21 @@ class ConversationEngine:
                 return [OutgoingMessage(text=text.handoff_cancel(latest, phone))]
         had_cart = not w.cart.is_empty()
         self._reset(w)
-        body = "Cart cleared." if had_cart else "Okay, cancelled."
-        return [OutgoingMessage(text=f"{body} Type *menu* to order again.", options=menu_opt)]
+        body = t("cart_cleared_cancel") if had_cart else t("cancelled")
+        return [OutgoingMessage(text=body, options=menu_opt)]
 
     def _reset(self, w: _Work) -> None:
         w.cart.clear()
-        handoff = w.ctx.get("handoff_until")
+        keep = {k: w.ctx[k] for k in ("handoff_until", "handoff_since") if k in w.ctx}
         w.ctx.clear()
-        if handoff:
-            w.ctx["handoff_until"] = handoff
+        w.ctx.update(keep)
         w.state = ConvState.IDLE
 
     async def _add_items(self, w: _Work, result: NLUResult) -> list[OutgoingMessage] | None:
         if w.state is ConvState.AWAITING_PAYMENT:
             order = self._pending_order(w)
             if order is not None and is_unpaid_awaiting(order):
-                return [await self._awaiting_msg(
-                    w, "Please finish this payment first, or type *cancel* to start a new order.")]
+                return [await self._awaiting_msg(w, t("finish_payment_first"))]
         added: list[str] = []
         note: str | None = None
         for nlu_item in result.items:
@@ -986,15 +1036,15 @@ class ConversationEngine:
             try:
                 w.cart.add(item.code, qty)
             except CartFullError:
-                note = f"Your cart already has {MAX_LINES} different items."
+                note = t("cart_full", max=MAX_LINES)
                 break
             now = w.cart.qty_of(item.code)
-            added.append(f"{qty} x {item.name}" if now - before == qty
-                         else f"{item.name} (now {now}, max {MAX_QTY})")
+            added.append(text.line_short(qty, item.name) if now - before == qty
+                         else t("line_capped", qty=now, item=item.name, max=MAX_QTY))
         if not added:
             return None
         w.clear_flow()
-        return self._to_cart(w, _join(f"Added {', '.join(added)}.", note))
+        return self._to_cart(w, _join(t("added_many", items=", ".join(added)), note))
 
     def _names(self, codes: list[str]) -> str:
         names = []

@@ -14,6 +14,7 @@ from app.ai.nlu import build_nlu
 from app.channels.registry import build_notifier
 from app.config import Settings, get_settings
 from app.contracts import NLU, Notifier, OrderSink, PaymentService
+from app.core import messages
 from app.core.budget import MessageBudget
 from app.core.conversation import ConversationEngine
 from app.core.menu import Menu
@@ -67,6 +68,7 @@ def build_container(settings: Settings | None = None, *,
     init_db(engine_db)
     session_factory = make_session_factory(engine_db)
     menu = Menu.load(settings.menu_file)
+    messages.install(messages.Messages.load(settings.messages_file))
     faq_text = _read_faq(settings.faq_file)
     budget = MessageBudget(session_factory, settings)
     notifier = notifier or build_notifier(settings, http, session_factory, budget)

@@ -16,6 +16,7 @@ from app.core.stubs import LoggingNotifier, NullSink, StaticNLU
 REPO_ROOT = Path(__file__).resolve().parent.parent
 MENU_FILE = REPO_ROOT / "data" / "menu.yaml"
 FAQ_FILE = REPO_ROOT / "data" / "faq.md"
+MESSAGES_FILE = REPO_ROOT / "data" / "messages.yaml"
 
 _BUILD_KWARGS = {
     name for name, p in inspect.signature(build_container).parameters.items()
@@ -37,6 +38,7 @@ def settings(tmp_path: Path) -> Settings:
         fonepay_qr_image=str(tmp_path / "fonepay_qr.png"),
         menu_file=str(MENU_FILE),
         faq_file=str(FAQ_FILE),
+        messages_file=str(MESSAGES_FILE),
         printer_backend="file",
         llm_provider="none",
         kitchen_password="test",

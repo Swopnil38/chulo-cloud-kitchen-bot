@@ -46,16 +46,19 @@ def test_clip() -> None:
 
 
 def test_greeting() -> None:
-    assert text.greeting("Kitchen", "Sita Sharma").startswith("Namaste Sita!")
-    assert text.greeting("Kitchen", None).startswith("Namaste!")
+    s = Settings(_env_file=None, kitchen_name="Chulo Kitchen", open_hours="10:00-21:30")
+    hello = text.greeting(s, "Sita Sharma")
+    assert hello.startswith("Namaste Sita 🙏") and "*Chulo Kitchen*" in hello
+    assert "10:00 AM - 9:30 PM" in hello and "free above Rs 2,000" in hello
+    assert text.greeting(s, None).startswith("Namaste 🙏")
+    assert "closed right now" in text.greeting(s, None, open_now=False)
 
 
 def test_order_summary() -> None:
     s = text.order_summary(_order(note="less spicy", total=1250, subtotal=1150))
     assert "CK-261219-007" in s
-    assert "2 x Chicken Steam Momo - Rs 440" in s
+    assert "2 × Chicken Steam Momo — Rs 440" in s
     assert "Rs 1,250" in s
-    assert "Cash on Delivery" in s
     assert "Baneshwor" in s and "less spicy" in s
     assert "Free" in text.order_summary(_order(delivery_fee=0))
 

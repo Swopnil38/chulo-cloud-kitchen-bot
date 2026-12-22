@@ -1,7 +1,8 @@
 """Seed the database with demo customers and today's orders, or validate the menu.
 
 Usage:
-    python -m scripts.seed [--reset [--yes]] [--orders 12] [--with-excel] [--check-menu]
+    python -m scripts.seed [--reset [--yes]] [--orders 12] [--with-excel]
+                           [--check-menu] [--check-messages]
 """
 from __future__ import annotations
 
@@ -80,6 +81,18 @@ def check_menu(settings: Settings, out: TextIO) -> int:
                                               ("HIDDEN", not item.available)) if on)
             out.write(f"{item.code:<16} {item.name:<24} {item.price:>7}  {cat.title:<18} "
                       f"{flags}\n")
+    return 0
+
+
+def check_messages(settings: Settings, out: TextIO) -> int:
+    from app.core.messages import Messages, MessagesError
+
+    try:
+        wording = Messages.load(settings.messages_file)
+    except MessagesError as exc:
+        out.write("MESSAGES INVALID:\n  " + str(exc).replace("; ", "\n  ") + "\n")
+        return 1
+    out.write(f"Messages {settings.messages_file} OK ({len(wording.texts)} texts)\n")
     return 0
 
 
@@ -218,11 +231,15 @@ def main(argv: Sequence[str] | None = None, *, settings: Settings | None = None,
                         help="write confirmed demo orders to the monthly Excel file")
     parser.add_argument("--check-menu", action="store_true",
                         help="only validate menu.yaml and print it")
+    parser.add_argument("--check-messages", action="store_true",
+                        help="only validate messages.yaml (the bot's wording)")
     args = parser.parse_args(argv)
     settings = settings or get_settings()
 
     if args.check_menu:
         return check_menu(settings, out)
+    if args.check_messages:
+        return check_messages(settings, out)
     if args.reset:
         if settings.app_env == "prod" and not args.yes:
             out.write("Refusing to --reset in prod without --yes\n")

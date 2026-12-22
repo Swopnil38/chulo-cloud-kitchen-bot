@@ -59,12 +59,18 @@ QR**, then adds the order to a monthly **Excel** file, **prints a kitchen ticket
 * **Easy to run**: one-command setup, a doctor that checks everything, auto-start on macOS/Linux/Windows,
   daily backups, optional Docker.
 
-## Screenshot
+## Screenshots
 
-![Chulo kitchen board with orders in the Awaiting payment, New, Preparing, Ready and Out for delivery lanes](docs/images/kitchen-board.png)
+![Chulo kitchen board on a dark background: paper tickets in the Awaiting payment, New, Preparing, Ready and Out for delivery lanes, older tickets marked amber and red](docs/images/kitchen-board.png)
 
 *The kitchen board (`/kitchen`) with demo orders from `make seed`. Staff tap one big button to move a
-ticket to the next lane; payment state, notes and the customer's phone are on every ticket.*
+ticket to the next lane. Each ticket heats up as it waits: amber after 15 minutes, red after 30. The
+header shows the printer, assistant and WhatsApp connection at a glance.*
+
+<img src="docs/images/payment-success-mobile.png" width="300" alt="Payment received page on a phone: kitchen name, a green check, order number, amount and a Return to WhatsApp button">
+
+*What the customer sees on their phone after paying with eSewa or Khalti. Set `WHATSAPP_CHAT_NUMBER`
+to show the "Return to WhatsApp" button.*
 
 ## Architecture
 
@@ -117,9 +123,12 @@ Windows: `powershell -ExecutionPolicy Bypass -File scripts\setup.ps1`, then
 Start with the one-page **[owner checklist](docs/OWNER_CHECKLIST.md)**: everything you must do yourself,
 in order, with costs. In short:
 
-1. Real menu in `data/menu.yaml` and answers in `data/faq.md`.
+1. Real menu in `data/menu.yaml`, answers in `data/faq.md` and, if you like, your own wording in
+   `data/messages.yaml` ([CUSTOMIZING_MESSAGES](docs/CUSTOMIZING_MESSAGES.md)).
 2. Domain + free Cloudflare Tunnel, auto-start on the kitchen computer: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 3. Meta business portfolio, app, tokens and App Review: [docs/META_SETUP.md](docs/META_SETUP.md).
+   Meta blocked your WhatsApp? The unofficial QR-code bridge is a stopgap:
+   [docs/WHATSAPP_WEB_BRIDGE.md](docs/WHATSAPP_WEB_BRIDGE.md) (read the risks first).
 4. eSewa / Khalti merchant keys, Fonepay QR, thermal printer: [docs/PAYMENTS_PRINTING_SETUP.md](docs/PAYMENTS_PRINTING_SETUP.md).
 5. Optional local AI model: [docs/AI_SETUP.md](docs/AI_SETUP.md).
 6. `APP_ENV=prod` in `.env`, `make reset-db`, `make doctor`, `make autostart-install`.
@@ -150,7 +159,8 @@ app/
   web/               webhooks, payment pages, kitchen board, health check
   templates/         kitchen board and payment pages (server-rendered HTML)
 data/
-  menu.yaml, faq.md  your menu and FAQ (the only tracked files in data/)
+  menu.yaml, faq.md  your menu and FAQ
+  messages.yaml      every customer message (the only tracked files in data/)
 scripts/
   setup.sh/.ps1      one-command setup        doctor.py     readiness checks
   run.sh/.ps1        start the app            serve.py      uvicorn entry point (1 worker)
@@ -180,6 +190,7 @@ The most important ones:
 | `APP_SECRET_KEY` | generated | Signs pay links |
 | `APP_HOST` / `APP_PORT` | `127.0.0.1` / `8000` | `0.0.0.0` lets tablets on the Wi-Fi open the board |
 | `KITCHEN_NAME`, `KITCHEN_PHONE` | sample | Shown to customers and on tickets |
+| `WHATSAPP_CHAT_NUMBER` | empty | Adds a "Return to WhatsApp" button to the payment pages (e.g. 9779812345678) |
 | `OPEN_HOURS` | `10:00-21:30` | Kathmandu time |
 | `MIN_ORDER_NPR`, `DELIVERY_FEE_NPR`, `FREE_DELIVERY_ABOVE_NPR` | `300`, `100`, `2000` | Order rules |
 | `MESSENGER_ENABLED`, `INSTAGRAM_ENABLED`, `WHATSAPP_ENABLED` | `false` | Turn channels on |
@@ -214,6 +225,8 @@ webhooks. CI runs lint, tests, the docs check and the doctor on Python 3.11 and 
 | [docs/OWNER_CHECKLIST.md](docs/OWNER_CHECKLIST.md) | Owner | Everything to do yourself, in order, with costs |
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Owner / IT | Install, Cloudflare Tunnel, auto-start, updates, backups, troubleshooting |
 | [docs/META_SETUP.md](docs/META_SETUP.md) | Owner | Meta business portfolio, app, tokens, webhooks, App Review |
+| [docs/WHATSAPP_WEB_BRIDGE.md](docs/WHATSAPP_WEB_BRIDGE.md) | Owner | Unofficial WhatsApp by QR code when the Cloud API is blocked: risks, setup, troubleshooting |
+| [docs/CUSTOMIZING_MESSAGES.md](docs/CUSTOMIZING_MESSAGES.md) | Owner | Change the bot's wording (greeting, receipt, delivery time) in `data/messages.yaml` |
 | [docs/PAYMENTS_PRINTING_SETUP.md](docs/PAYMENTS_PRINTING_SETUP.md) | Owner | eSewa, Khalti, Fonepay, printer, Excel |
 | [docs/AI_SETUP.md](docs/AI_SETUP.md) | Owner | Ollama and free open-source models |
 | [docs/USER_GUIDE.md](docs/USER_GUIDE.md) | Kitchen staff | Using the kitchen board, Fonepay, reprint, alerts, Excel |

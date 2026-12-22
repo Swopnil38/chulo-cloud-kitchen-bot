@@ -125,6 +125,7 @@ class ChannelAdapter(ABC):
 
     channel: ClassVar[Channel]
     retry_delay: ClassVar[float] = 1.0
+    meta_webhook: ClassVar[bool] = True   # False: inbound arrives another way (web bridge)
 
     def __init__(self, settings: Settings, http: httpx.AsyncClient) -> None:
         self.settings = settings
@@ -149,6 +150,10 @@ class ChannelAdapter(ABC):
 
     @abstractmethod
     def auth_headers(self) -> dict[str, str]: ...
+
+    def endpoint_for(self, body: dict[str, Any]) -> str:
+        """URL for one rendered body; Meta adapters post every body to one endpoint."""
+        return self.endpoint()
 
     # ---------------------------------------------------------------- helpers
     @property
@@ -183,7 +188,7 @@ class ChannelAdapter(ABC):
     async def post(self, body: dict[str, Any], *, kind: str | None = None) -> CallResult:
         """POST one body; retry once on 5xx / timeout / network error. Never raises."""
         kind = kind or self.body_kind(body)
-        url = self.endpoint()
+        url = self.endpoint_for(body)
         last_error = "not sent"
         status: int | None = None
         for attempt in range(2):
