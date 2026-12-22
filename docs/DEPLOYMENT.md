@@ -169,6 +169,7 @@ Only these addresses are public; everything else (including the kitchen board) g
 | `/`, `/privacy`, `/static/og.png` | Customers: home page with the menu, hours and an "Order on WhatsApp" button; privacy policy; the link-preview image |
 | `/webhooks/messenger`, `/webhooks/instagram`, `/webhooks/whatsapp` | Meta |
 | `/pay/...` | Customers' browsers for eSewa/Khalti pages and returns, the Fonepay QR image |
+| `/o/...` | Customers' personal tap-to-order links (signed, valid 2 hours; `PUBLIC_BASE_URL` must be this `https://` address) |
 | `/healthz` | `make doctor`, uptime monitors |
 
 The app itself also refuses any other path that arrives through Cloudflare, so a tunnel mistake can never

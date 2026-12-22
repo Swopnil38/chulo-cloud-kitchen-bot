@@ -41,6 +41,11 @@ QR**, then adds the order to a monthly **Excel** file, **prints a kitchen ticket
   (quick replies, buttons, lists, payment links, QR images) within each channel's limits.
 * **Guided ordering**: categories, dishes, quantities, cart editing, saved customer details, order notes,
   minimum order, delivery fee and free-delivery threshold, opening hours.
+* **Tap-to-order page**: WhatsApp customers get a personal, signed link (valid 2 hours) to a phone-first
+  menu with + / - buttons, a running total and a short checkout; the order follows the same rules as the
+  chat and the receipt arrives in WhatsApp.
+* **Tap instead of type on the free WhatsApp bridge**: choices arrive as WhatsApp polls the customer taps;
+  typed numbers keep working.
 * **Understands typed orders** in English and romanised Nepali (*"2 chicken momo ra 1 coke"*,
   *"delivery kati time lagcha?"*) with a local open-source model (Ollama, `qwen2.5:1.5b`) and an always-on
   keyword fallback. Works with no AI at all.
@@ -55,7 +60,7 @@ QR**, then adds the order to a monthly **Excel** file, **prints a kitchen ticket
 * **Keeps WhatsApp free**: counts every billable reply, goes lean near the free 1,000 per month, never
   sends paid templates or messages outside the 24-hour window.
 * **Safe by default**: webhook signatures checked, signed pay links, only the customer home page, `/privacy`,
-  `/webhooks`, `/pay` and `/healthz` exposed through the tunnel, phone numbers masked in logs, PII purge script.
+  `/webhooks`, `/pay`, the signed `/o/` order links and `/healthz` exposed through the tunnel, phone numbers masked in logs, PII purge script.
 * **Easy to run**: one-command setup, a doctor that checks everything, auto-start on macOS/Linux/Windows,
   daily backups, optional Docker.
 
@@ -66,6 +71,11 @@ QR**, then adds the order to a monthly **Excel** file, **prints a kitchen ticket
 *The public home page (`/`) at your tunnel address, e.g. `https://order.mykitchen.com`: open or
 closed right now, delivery terms, the full menu with prices and veg marks, and an "Order on WhatsApp"
 button (set `WHATSAPP_CHAT_NUMBER`). The stove's flame is lit only during order hours.*
+
+<img src="docs/images/order-page-mobile.png" width="300" alt="Tap-to-order page on a phone: kitchen name, Pick your food, category tabs, momo dishes with veg and non-veg marks, prices and plus/minus buttons, and a dark order slip at the bottom with Rs 610, 3 dishes, Add Rs 1,390 for free delivery and a green Review order button">
+
+*The tap-to-order page (`/o/...`) a WhatsApp customer opens from their personal link: tap + / - on the
+dishes, watch the total and the free-delivery bar, then review and place the order.*
 
 ![Chulo kitchen board on a dark background: paper tickets in the Awaiting payment, New, Preparing, Ready and Out for delivery lanes, older tickets marked amber and red](docs/images/kitchen-board.png)
 
@@ -206,6 +216,8 @@ The most important ones:
 | `ESEWA_ENV`, `KHALTI_ENV` and keys | `test` | `live` with your merchant keys |
 | `PRINTER_BACKEND` | `file` | `escpos_network`, `escpos_usb`, `system`, `file` or `none` |
 | `KITCHEN_PASSWORD` | generated | Kitchen board login |
+| `WEB_ORDER_ENABLED`, `WEB_ORDER_LINK_MINUTES` | `true`, `120` | Personal tap-to-order links for WhatsApp customers |
+| `WHATSAPP_WEB_POLLS` | `true` | Web bridge: choices as tappable WhatsApp polls |
 
 The full list with explanations is in [.env.example](.env.example) and
 [ARCHITECTURE §10](docs/ARCHITECTURE.md#10-configuration-env).
