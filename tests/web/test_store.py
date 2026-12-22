@@ -482,6 +482,13 @@ async def test_registry_sends_web_notices_to_whatsapp(make_container) -> None:
                           adapters={Channel.WHATSAPP: wa})
     from app.contracts import Option
     msg = OutgoingMessage(text="hello", options=[Option("PAY:change", "Other")])
+    # a number that never wrote to the QR-linked WhatsApp gets nothing (ban risk)
+    assert not await reg.send(Channel.WEB, "9800000001", [msg])
+    assert wa.sent == []
+    from app.db import repo
+    with c.session_factory() as db:
+        repo.touch_inbound(db, Channel.WHATSAPP, "9779800000001", reg.clock())
+        db.commit()
     assert await reg.send(Channel.WEB, "9800000001", [msg])
     assert wa.sent[0][0] == "9779800000001" and not wa.sent[0][1].options
     reg.settings.whatsapp_notify_web_orders = False

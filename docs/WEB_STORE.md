@@ -37,7 +37,9 @@ Web orders land on the same kitchen board, ticket printer and Excel file as chat
 6. If WhatsApp is linked (`WHATSAPP_NOTIFY_WEB_ORDERS=true`, the default), the customer also gets the
    order number and the tracking link on WhatsApp, at the number they typed, plus updates for the
    statuses in `NOTIFY_STATUSES_WEB` (default: cooking and on the way). If WhatsApp is not linked
-   nothing breaks: the order page is always up to date. With the official Cloud API, Meta only lets
+   nothing breaks: the order page is always up to date. With the QR-linked number, only customers who
+   have messaged the kitchen on WhatsApp in the last 90 days get these notices, so the bot never writes
+   first to a stranger's number (that gets linked numbers banned). With the official Cloud API, Meta only lets
    you write to people who messaged you in the last 24 hours, so first-time web customers get no
    WhatsApp message.
 

@@ -123,6 +123,21 @@ class ChannelRegistry:
             return False
         if not (len(phone) == 10 and phone.isdigit()):
             return False
+        user_id = "977" + phone
+        if not self._metered(Channel.WHATSAPP):
+            # The QR-linked number has no 24 h window, but writing first to a stranger (any
+            # number typed at checkout) gets linked numbers banned. Only write to people who
+            # have messaged the kitchen before.
+            try:
+                with self.session_factory() as db:
+                    known = repo.within_window(db, Channel.WHATSAPP, user_id, self.clock(),
+                                               hours=24 * 90)
+            except Exception:
+                log.exception("known-customer check failed")
+                known = False
+            if not known:
+                log.info("web order: customer never wrote to us on WhatsApp, no notice sent")
+                return False
         plain = [OutgoingMessage(text=m.text, url_button=m.url_button, optional=m.optional)
                  for m in messages]
         try:
