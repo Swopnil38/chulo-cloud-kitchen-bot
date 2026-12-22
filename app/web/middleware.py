@@ -6,7 +6,9 @@ from starlette.requests import Request
 from starlette.responses import PlainTextResponse, Response
 
 PUBLIC_PREFIXES = ("/webhooks/", "/pay/")
-PUBLIC_EXACT = ("/healthz",)
+# "/" is the customer home page (menu + WhatsApp button), "/privacy" the privacy policy and
+# /static/og.png the link-preview image. Nothing else under /static is public.
+PUBLIC_EXACT = ("/", "/privacy", "/static/og.png", "/healthz")
 
 
 def is_public_path(path: str) -> bool:
