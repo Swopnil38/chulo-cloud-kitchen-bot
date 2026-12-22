@@ -85,6 +85,7 @@
     </div>
     <p class="sub">Placed {{ created }} via {{ channel_names.get(o.channel.value, o.channel.value) }}</p>
     {% if o.handoff %}<span class="badge-handoff">Wants to talk to staff</span>{% endif %}
+    {% if card.deliver_text %}<p class="alert id-check"><span>Scheduled: deliver at {{ card.deliver_text }}</span></p>{% endif %}
     {% if o.age_check %}<p class="alert id-check"><span>Liquor: rider checks ID, customer must be 18+</span></p>{% endif %}
     {% if o.payment_alert %}<div class="alert"><span>{{ o.payment_alert }}</span>
       <form method="post" action="/kitchen/orders/{{ o.id }}/clear-alert"><button type="submit">Clear alert</button></form></div>{% endif %}
@@ -94,6 +95,7 @@
       <thead><tr><th>Item</th><th class="r">Qty</th><th class="r">Price</th><th class="r">Total</th></tr></thead>
       <tbody>
       {% for ln in o.lines %}<tr><td>{{ ln.name }}</td><td class="r num">{{ ln.qty }}</td><td class="r num">{{ "{:,}".format(ln.unit_price) }}</td><td class="r num">{{ "{:,}".format(ln.line_total) }}</td></tr>{% endfor %}
+      {% if o.discount %}<tr><td colspan="3">Offer discount{% if o.offer_note %} ({{ o.offer_note }}){% endif %}</td><td class="r num">-{{ "{:,}".format(o.discount) }}</td></tr>{% endif %}
       <tr><td colspan="3">Delivery</td><td class="r num">{{ "{:,}".format(o.delivery_fee) }}</td></tr>
       <tr class="total"><th colspan="3">Total (Rs)</th><th class="r num">{{ "{:,}".format(o.total) }}</th></tr>
       </tbody>

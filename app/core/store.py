@@ -28,6 +28,8 @@ from app.core.cart import MAX_LINES, MAX_QTY, Cart, delivery_fee
 from app.core.liquor import LiquorState, liquor_state
 from app.core.menu import Menu, MenuItem
 from app.core.messages import t
+from app.core.offers import NO_OFFERS, Applied, Offer, apply_offers, load_offers
+from app.core.slots import Slot, pick_slot
 from app.core.weborder import link_secret as _web_secret
 from app.payments.base import link_secret as _pay_secret
 from app.payments.base import link_token, verify_link_token
@@ -108,6 +110,17 @@ class Quote:
     hours: str
     liquor: LiquorState
     problems: tuple[str, ...] = field(default=())
+    offers: Applied = NO_OFFERS
+    free_offer_above: int = 0          # lowest live "free delivery over" threshold (0 = none)
+
+    @property
+    def discount(self) -> int:
+        return self.offers.total
+
+    @property
+    def items_total(self) -> int:
+        """Items after discounts (what free delivery is measured against)."""
+        return self.subtotal - self.discount
 
     @property
     def item_count(self) -> int:
@@ -125,9 +138,10 @@ class Quote:
     @property
     def to_free_delivery(self) -> int:
         """Rupees still missing for free delivery (0 = free or never free)."""
-        if self.free_above <= 0 or not self.lines:
+        thresholds = [t for t in (self.free_above, self.free_offer_above) if t > 0]
+        if not thresholds or not self.lines or self.delivery_fee == 0:
             return 0
-        return max(self.free_above - self.subtotal, 0)
+        return max(min(thresholds) - self.items_total, 0)
 
     @property
     def can_checkout(self) -> bool:
@@ -141,6 +155,11 @@ class Quote:
                       for ln in self.lines],
             "removed": list(self.removed),
             "subtotal": self.subtotal, "delivery_fee": self.delivery_fee, "total": self.total,
+            "discount": self.discount,
+            "offers": [{"id": d.offer_id, "label": d.label, "amount": d.amount}
+                       for d in self.offers.discounts],
+            "free_delivery_offer": (self.offers.free_delivery.title
+                                    if self.offers.free_delivery else ""),
             "count": self.item_count, "min_order": self.min_order,
             "below_minimum": self.below_minimum if self.lines else 0,
             "free_above": self.free_above, "to_free_delivery": self.to_free_delivery,
@@ -165,7 +184,7 @@ def visible(item: MenuItem, settings: Settings) -> bool:
 
 
 def quote(menu: Menu, settings: Settings, quantities: dict[str, int],
-          now: datetime) -> Quote:
+          now: datetime, offers: list[Offer] | None = None) -> Quote:
     liquor = liquor_state(now, settings)
     lines: list[QuoteLine] = []
     removed: list[str] = []
@@ -176,7 +195,12 @@ def quote(menu: Menu, settings: Settings, quantities: dict[str, int],
             continue
         lines.append(QuoteLine(item, qty, item.price * qty, item_blocked(item, liquor)))
     subtotal = sum(ln.line_total for ln in lines if not ln.blocked)
-    fee = delivery_fee(subtotal, settings)
+    today = clock.to_local(now, settings.timezone).date()
+    applied, after = apply_offers(offers or [], [(ln.item, ln.qty) for ln in lines
+                                                 if not ln.blocked], today, menu)
+    fee = 0 if applied.free_delivery is not None else delivery_fee(after, settings)
+    free_offer = min((o.amount for o in offers or [] if o.live(today)
+                      and o.kind == "free_delivery_over"), default=0)
     open_now = clock.is_open(now, settings)
     problems: list[str] = []
     if not lines:
@@ -190,10 +214,10 @@ def quote(menu: Menu, settings: Settings, quantities: dict[str, int],
         problems.append(f"Minimum order is {text.money(settings.min_order_npr)}. Add "
                         f"{text.money(settings.min_order_npr - subtotal)} more.")
     return Quote(lines=tuple(lines), removed=tuple(removed), subtotal=subtotal,
-                 delivery_fee=fee, total=subtotal + fee, min_order=settings.min_order_npr,
+                 delivery_fee=fee, total=after + fee, min_order=settings.min_order_npr,
                  free_above=settings.free_delivery_above_npr, is_open=open_now,
                  hours=clock.opening_text(settings), liquor=liquor,
-                 problems=tuple(problems))
+                 problems=tuple(problems), offers=applied, free_offer_above=free_offer)
 
 
 # ---------------------------------------------------------------- signed tokens
@@ -262,6 +286,7 @@ class Checkout:
     note: str | None
     method: PaymentMethod
     age_confirmed: bool
+    slot: str = ""        # "" / "asap" or "HH:MM" later today (app/core/slots.py)
 
 
 def delivery_address(address: str, landmark: str) -> str:
@@ -269,9 +294,9 @@ def delivery_address(address: str, landmark: str) -> str:
 
 
 def check(menu: Menu, settings: Settings, methods: list[PaymentMethod], co: Checkout,
-          now: datetime) -> Quote:
+          now: datetime, offers: list[Offer] | None = None) -> tuple[Quote, Slot | None]:
     """Every rule a web order must pass; raises StoreError with the customer's next step."""
-    q = quote(menu, settings, co.quantities, now)
+    q = quote(menu, settings, co.quantities, now, offers)
     if q.removed:
         raise StoreError({"form": "Some items are no longer available and were taken out of "
                                   "your cart. Check your cart and order again."})
@@ -282,7 +307,14 @@ def check(menu: Menu, settings: Settings, methods: list[PaymentMethod], co: Chec
                                  f"{settings.liquor_min_age} or older and will show ID."})
     if co.method not in methods:
         raise StoreError({"method": t("pay_method_unavailable").replace("*", "")})
-    return q
+    slot, ok = pick_slot(co.slot, now, settings)
+    if not ok:
+        raise StoreError({"slot": "That delivery time is no longer available. Choose another "
+                                  "time."})
+    if slot is not None and q.has_liquor and not liquor_state(slot.at, settings).sellable:
+        raise StoreError({"slot": f"Liquor is delivered {q.liquor.hours} only. Choose an "
+                                  f"earlier time or remove the liquor."})
+    return q, slot
 
 
 def placed_message(settings: Settings, order: OrderView) -> OutgoingMessage:
@@ -312,13 +344,28 @@ class StoreService:
         self.payments = payments
         self.notifier = notifier
         self.now = now
+        self.offers: list[Offer] = []
+        self.offer_problems: list[str] = []
+        self.reload_offers()
+
+    def reload_offers(self) -> None:
+        """Reads data/offers.yaml again (the kitchen board's Reload menu calls this)."""
+        if self.settings.offers_file:
+            self.offers, self.offer_problems = load_offers(self.settings.offers_file,
+                                                           self.menu)
+        else:
+            self.offers, self.offer_problems = [], []
+
+    def live_offers(self) -> list[Offer]:
+        today = clock.to_local(self.now(), self.settings.timezone).date()
+        return [o for o in self.offers if o.live(today)]
 
     @property
     def menu(self) -> Menu:
         return self.orders.menu      # follows "Reload menu" on the kitchen board
 
     def quote(self, quantities: dict[str, int]) -> Quote:
-        return quote(self.menu, self.settings, quantities, self.now())
+        return quote(self.menu, self.settings, quantities, self.now(), self.offers)
 
     async def place(self, co: Checkout) -> tuple[OrderView, bool]:
         """(order, created now). A repeated form (same nonce) returns the first order."""
@@ -326,14 +373,16 @@ class StoreService:
         existing = self.orders.get_by_source(source)
         if existing is not None:
             return existing, False
-        q = check(self.menu, self.settings, self.payments.available_methods(), co, self.now())
+        q, slot = check(self.menu, self.settings, self.payments.available_methods(), co,
+                        self.now(), self.offers)
         cart = Cart()
         for ln in q.lines:
             cart.add(ln.item.code, ln.qty)
         order = self.orders.create_order(
             channel=Channel.WEB, user_id=co.phone, cart=cart, name=co.name, phone=co.phone,
             address=delivery_address(co.address, co.landmark), note=co.note, method=co.method,
-            source_message_id=source)
+            source_message_id=source, discount=q.discount, offer_note=q.offers.note or None,
+            delivery_fee=q.delivery_fee, deliver_at=slot.at if slot else None)
         try:
             await self.payments.start(order)       # COD: confirmed, printed, logged now
         except Exception:

@@ -85,6 +85,9 @@ class Order(Base):
     paid_ref: Mapped[str | None] = mapped_column(String(64), nullable=True)
     source_message_id: Mapped[str | None] = mapped_column(String(128), unique=True, nullable=True)
     age_check: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    discount: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    offer_note: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    deliver_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     last_printed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_now)
     confirmed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
@@ -130,6 +133,9 @@ class Order(Base):
             print_error=self.print_error,
             paid_ref=self.paid_ref,
             age_check=bool(self.age_check),
+            discount=self.discount or 0,
+            offer_note=self.offer_note,
+            deliver_at=self.deliver_at,
         )
 
 
@@ -182,3 +188,47 @@ class SchemaVersion(Base):
     __tablename__ = "schema_version"
 
     version: Mapped[int] = mapped_column(Integer, primary_key=True)
+
+
+# ---------- web store accounts (phone + one-time code) ----------
+
+class OtpChallenge(Base):
+    """A login code sent (or, in test mode, shown) for one phone. Only a hash is stored."""
+
+    __tablename__ = "otp_challenges"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    phone: Mapped[str] = mapped_column(String(20), index=True)
+    code_hash: Mapped[str] = mapped_column(String(64))
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    used: Mapped[bool] = mapped_column(Boolean, default=False)
+    locked_until: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_now, index=True)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime)
+
+
+class CustomerLogin(Base):
+    """A signed-in browser: the cookie holds a random token, the table only its hash."""
+
+    __tablename__ = "customer_logins"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    customer_id: Mapped[int] = mapped_column(ForeignKey("customers.id", ondelete="CASCADE"))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_now)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    last_seen_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_now)
+
+
+class CustomerAddress(Base):
+    """Saved delivery addresses of a signed-in web customer."""
+
+    __tablename__ = "customer_addresses"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    customer_id: Mapped[int] = mapped_column(ForeignKey("customers.id", ondelete="CASCADE"),
+                                             index=True)
+    label: Mapped[str] = mapped_column(String(30), default="")
+    address: Mapped[str] = mapped_column(Text)
+    landmark: Mapped[str] = mapped_column(String(80), default="")
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=_now)

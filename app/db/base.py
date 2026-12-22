@@ -9,12 +9,15 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 from sqlalchemy.types import TypeDecorator
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 # columns added after v1: (table, column, SQLite definition). create_all never alters an existing
 # table, so init_db adds these to databases made by an older version.
 _ADDED_COLUMNS = [
     ("orders", "age_check", "BOOLEAN NOT NULL DEFAULT 0"),
+    ("orders", "discount", "INTEGER NOT NULL DEFAULT 0"),
+    ("orders", "offer_note", "VARCHAR(300)"),
+    ("orders", "deliver_at", "DATETIME"),
 ]
 
 

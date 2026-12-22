@@ -37,6 +37,8 @@ def settings(tmp_path: Path) -> Settings:
         log_dir=str(tmp_path / "logs"),
         fonepay_qr_image=str(tmp_path / "fonepay_qr.png"),
         menu_file=str(MENU_FILE),
+        # offers change totals; they have their own tests (tests/core/test_offers.py)
+        offers_file="",
         faq_file=str(FAQ_FILE),
         messages_file=str(MESSAGES_FILE),
         printer_backend="file",

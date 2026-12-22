@@ -10,7 +10,7 @@ from app.contracts import Channel, ConvState, PaymentMethod
 from app.core.cart import Cart
 from app.core.liquor import RIDER_NOTE, bad_dry_days, liquor_state
 from app.core.menu import Menu, MenuError
-from app.db.base import init_db
+from app.db.base import SCHEMA_VERSION, init_db
 from app.kitchen.excel import ORDERS_HEADERS, ExcelLog
 from app.kitchen.ticket import render_ticket, ticket_to_text
 from tests.conftest import MENU_FILE
@@ -239,8 +239,9 @@ def test_excel_has_age_check_and_web_channel(container, tmp_path) -> None:
     ws = load_workbook(path)["Orders"]
     header = [c.value for c in ws[1]]
     row = [c.value for c in ws[2]]
-    assert header == ORDERS_HEADERS and header[-1] == "Age Check"
-    assert row[3] == "web" and row[-1] == RIDER_NOTE
+    age = header.index("Age Check")
+    assert header == ORDERS_HEADERS
+    assert row[3] == "web" and row[age] == RIDER_NOTE
 
 
 def test_excel_names_new_column_in_an_old_file(container, tmp_path) -> None:
@@ -249,11 +250,11 @@ def test_excel_names_new_column_in_an_old_file(container, tmp_path) -> None:
     order = _liquor_order(container)
     old = Workbook()
     old.active.title = "Orders"
-    old.active.append(ORDERS_HEADERS[:-1])
+    old.active.append(ORDERS_HEADERS[:ORDERS_HEADERS.index("Age Check")])
     old.create_sheet("Items").append(["Order Ref"])
     old.save(log.path_for(order.created_at))
     ws = load_workbook(log.append(order))["Orders"]
-    assert ws.cell(row=1, column=len(ORDERS_HEADERS)).value == "Age Check"
+    assert [c.value for c in ws[1]] == ORDERS_HEADERS
 
 
 def test_old_database_gets_the_new_column(tmp_path) -> None:
@@ -267,5 +268,6 @@ def test_old_database_gets_the_new_column(tmp_path) -> None:
     with new.begin() as conn:
         cols = {row[1] for row in conn.execute(text("PRAGMA table_info(orders)"))}
         version = conn.execute(text("SELECT version FROM schema_version")).scalar()
-    assert "age_check" in cols and version == 2
+    assert {"age_check", "discount", "offer_note", "deliver_at"} <= cols
+    assert version == SCHEMA_VERSION
     init_db(new)   # idempotent

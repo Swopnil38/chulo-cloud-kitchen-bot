@@ -18,11 +18,11 @@ from app.kitchen.ticket import METHOD_LABEL, RIDER_LIQUOR_NOTE
 
 ORDERS_HEADERS = ["Order Ref", "Date", "Time", "Channel", "Customer", "Phone", "Address", "Items",
                   "Subtotal", "Delivery", "Total", "Payment Method", "Payment Status", "Status",
-                  "Note", "Age Check"]
+                  "Note", "Age Check", "Discount", "Offer", "Deliver At"]
 ITEMS_HEADERS = ["Order Ref", "Item Code", "Item", "Qty", "Unit Price", "Line Total"]
 _WIDTHS = {"Order Ref": 16, "Date": 11, "Time": 7, "Customer": 20, "Phone": 12, "Address": 36,
            "Items": 44, "Note": 24, "Item": 24, "Item Code": 16, "Payment Method": 16,
-           "Payment Status": 14}
+           "Payment Status": 14, "Offer": 30, "Deliver At": 16}
 
 _EXCEL_LOCK = threading.Lock()   # process-wide: one writer at a time
 _FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
@@ -73,6 +73,9 @@ class ExcelLog:
             METHOD_LABEL[order.payment_method], order.payment_status.value,
             order.status.value, order.note or "",
             RIDER_LIQUOR_NOTE if order.age_check else "",
+            order.discount, order.offer_note or "",
+            to_local(order.deliver_at, self.tz).strftime("%Y-%m-%d %H:%M")
+            if order.deliver_at else "",
         ]
         return [self.safe_cell(v) for v in values]
 

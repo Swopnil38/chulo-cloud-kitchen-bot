@@ -140,6 +140,7 @@ class Card:
     can_cancel: bool
     can_confirm_payment: bool
     status_label: str
+    deliver_text: str = ""                  # "18:30" for a scheduled web order, "" = ASAP
 
 
 def _card(o: OrderView, now: datetime, tz: str) -> Card:
@@ -155,6 +156,7 @@ def _card(o: OrderView, now: datetime, tz: str) -> Card:
                              and o.payment_method is PaymentMethod.FONEPAY
                              and o.payment_status is not PaymentStatus.PAID),
         status_label=STATUS_LABEL[o.status],
+        deliver_text=to_local(o.deliver_at, tz).strftime("%H:%M") if o.deliver_at else "",
     )
 
 

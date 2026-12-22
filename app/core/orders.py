@@ -145,8 +145,15 @@ class OrderService:
 
     def create_order(self, *, channel: Channel, user_id: str, cart: Cart,
                      name: str, phone: str, address: str, note: str | None,
-                     method: PaymentMethod, source_message_id: str | None = None) -> OrderView:
+                     method: PaymentMethod, source_message_id: str | None = None,
+                     discount: int = 0, offer_note: str | None = None,
+                     delivery_fee: int | None = None,
+                     deliver_at: datetime | None = None) -> OrderView:
+        """`discount`, `delivery_fee` and `deliver_at` come from the web store's quote
+        (offers, scheduled delivery); chat orders leave them at their defaults."""
         priced = cart.price(self.menu, self.settings)
+        fee = priced.delivery_fee if delivery_fee is None else delivery_fee
+        discount = max(0, min(discount, priced.subtotal))
         if not priced.lines:
             raise ValueError("cannot create an order from an empty cart")
         last_exc: IntegrityError | None = None
@@ -167,12 +174,14 @@ class OrderService:
                         order_ref=ref, customer_id=customer.id, channel=str(channel),
                         channel_user_id=user_id, customer_name=name, phone=phone,
                         address=address, note=note or None, subtotal=priced.subtotal,
-                        delivery_fee=priced.delivery_fee, total=priced.total,
+                        delivery_fee=fee, total=priced.subtotal - discount + fee,
                         payment_method=method.value, payment_status=PaymentStatus.UNPAID.value,
                         status=OrderStatus.AWAITING_PAYMENT.value, excel_written=False,
                         print_count=0, payment_claimed=False,
                         source_message_id=source_message_id, created_at=now, updated_at=now,
                         age_check=any(p.item.is_liquor for p in priced.lines),
+                        discount=discount, offer_note=(offer_note or None) and offer_note[:300],
+                        deliver_at=deliver_at,
                     )
                     order.items = [
                         OrderItem(item_code=p.item.code, name=p.item.name,
@@ -209,6 +218,13 @@ class OrderService:
             order = db.scalar(select(Order).where(
                 Order.source_message_id == source_message_id))
             return order.to_view() if order else None
+
+    def list_for_phone(self, phone: str, limit: int = 20) -> list[OrderView]:
+        """Newest orders placed with this mobile number, on any channel (web Orders tab)."""
+        with self.session_factory() as db:
+            rows = db.scalars(select(Order).where(Order.phone == phone)
+                              .order_by(Order.created_at.desc(), Order.id.desc()).limit(limit))
+            return [o.to_view() for o in rows]
 
     def latest_for_user(self, channel: Channel, user_id: str) -> OrderView | None:
         with self.session_factory() as db:

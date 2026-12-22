@@ -15,6 +15,7 @@ from app.channels.registry import build_notifier
 from app.config import Settings, get_settings
 from app.contracts import NLU, Notifier, OrderSink, PaymentService
 from app.core import messages
+from app.core.accounts import AccountService
 from app.core.budget import MessageBudget
 from app.core.conversation import ConversationEngine
 from app.core.menu import Menu
@@ -44,6 +45,7 @@ class Container:
     engine: ConversationEngine
     templates: Jinja2Templates
     store: StoreService | None = None
+    accounts: AccountService | None = None
 
     def reload_menu(self, menu: Menu) -> None:
         """The only way to swap the menu at runtime."""
@@ -51,6 +53,8 @@ class Container:
         self.engine.reload_menu(menu)
         self.orders.reload_menu(menu)
         self.nlu.reload_menu(menu)
+        if self.store is not None:
+            self.store.reload_offers()
 
 
 def _read_faq(path: str) -> str:
@@ -92,4 +96,6 @@ def build_container(settings: Settings | None = None, *,
                      session_factory=session_factory, menu=menu, faq_text=faq_text,
                      budget=budget, notifier=notifier, sink=sink, orders=orders,
                      payments=payments, nlu=nlu, engine=engine, templates=templates,
-                     store=store)
+                     store=store,
+                     accounts=AccountService(settings=settings,
+                                             session_factory=session_factory))

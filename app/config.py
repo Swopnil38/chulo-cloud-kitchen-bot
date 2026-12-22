@@ -62,6 +62,8 @@ class Settings(BaseSettings):
     order_payment_timeout_minutes: int = 60
     handoff_minutes: int = 30
     menu_file: str = "data/menu.yaml"
+    # web store offers (percent off a category, buy X get Y, free delivery over); "" = none
+    offers_file: str = "data/offers.yaml"
     faq_file: str = "data/faq.md"
     messages_file: str = "data/messages.yaml"
 
@@ -145,6 +147,24 @@ class Settings(BaseSettings):
     notify_statuses_web: str = "preparing,out_for_delivery"
     whatsapp_notify_web_orders: bool = True
     store_max_orders_per_phone_hour: int = 5
+    # "schedule for later today" at checkout: slot length and the earliest slot from now
+    # (DELIVERY_SLOT_MINUTES=0 offers "as soon as possible" only)
+    delivery_slot_minutes: int = 30
+    delivery_lead_minutes: int = 45
+
+    # ---- web store login (phone number + one-time code) ----
+    # test: no SMS is sent and the code is always TEST_OTP_CODE (shown on the login page);
+    # sms: a real SMS provider sends a random code (see docs/WEB_STORE.md, not built in yet)
+    otp_mode: Literal["test", "sms"] = "test"
+    test_otp_code: str = "123456"
+    otp_minutes: int = 10                       # a code is valid this long
+    otp_max_attempts: int = 5                   # wrong codes before the number is locked
+    otp_lockout_minutes: int = 30
+    otp_codes_per_phone_hour: int = 5           # codes one number may request per hour
+    customer_session_days: int = 30
+    sms_provider: str = ""                      # e.g. sparrow, aakash (for OTP_MODE=sms)
+    sms_api_token: str = ""
+    sms_sender_id: str = ""
 
     # ---- liquor (menu categories with section: liquor) ----
     liquor_enabled: bool = True
@@ -156,6 +176,13 @@ class Settings(BaseSettings):
     kitchen_username: str = "kitchen"
     kitchen_password: str = ""
     kitchen_refresh_seconds: int = 10
+
+    @field_validator("test_otp_code")
+    @classmethod
+    def _otp_code(cls, value: str) -> str:
+        if not (value.isdigit() and 4 <= len(value) <= 8):
+            raise ValueError("TEST_OTP_CODE must be 4 to 8 digits")
+        return value
 
     @field_validator("liquor_hours")
     @classmethod
